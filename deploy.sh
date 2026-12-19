@@ -43,18 +43,35 @@ if [ "$1" = "install" ]; then
   (cd deploy && docker compose up -d)
 
   say "④ 安装 launchd（登录自启 + 崩溃拉起）…"
-  KEY=$(grep -E '^DEEPSEEK_API_KEY=' .env 2>/dev/null | cut -d= -f2)
-  [ -n "$KEY" ] || die ".env 里没有 DEEPSEEK_API_KEY"
+  [ -f .env ] || die "缺少 .env（至少需要 DEEPSEEK_API_KEY 与 WB_* 路径）"
   mkdir -p "$HOME/Library/LaunchAgents"
-  launchctl unload "$PLIST_DST" 2>/dev/null || true
-  find "$HOME/Library/LaunchAgents" -name "com.*workbench.plist" -not -name "com.workbench.plist" \
-    -execdir launchctl unload {} \; -exec rm -f {} \; 2>/dev/null || true
-  sed -e "s|__DEEPSEEK_API_KEY__|$KEY|" \
-      -e "s|__JAVA_BIN__|$JAVA_HOME/bin/java|" \
-      -e "s|__JAR_PATH__|$PWD/$JAR|" \
-      -e "s|__PROJECT_ROOT__|$PWD|" \
-      -e "s|__MEMORY_ROOT__|${WB_MEMORY_ROOT:-$HOME/Documents/workbench-memory}|" \
-      "$PLIST_SRC" > "$PLIST_DST"
+  # 统一卸载新旧 label 的实例并清掉历史 plist 文件（避免双服务抢 8080）
+  for f in "$HOME/Library/LaunchAgents"/com.*workbench.plist; do
+    [ -f "$f" ] || continue
+    launchctl unload "$f" 2>/dev/null || true
+    rm -f "$f"
+  done
+  # 生成 plist：环境变量（DEEPSEEK_API_KEY + 全部 WB_*）从 .env 注入——本机真实路径不进 git
+  python3 - "$PLIST_SRC" "$PLIST_DST" "$JAVA_HOME/bin/java" "$PWD/$JAR" "$PWD" << 'PY'
+import sys
+src, dst, java_bin, jar_path, root = sys.argv[1:6]
+env_lines = []
+for line in open('.env', encoding='utf-8'):
+    line = line.strip()
+    if not line or line.startswith('#') or '=' not in line:
+        continue
+    k, v = line.split('=', 1)
+    if k == 'DEEPSEEK_API_KEY' or k.startswith('WB_'):
+        v = v.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+        env_lines.append(f'        <key>{k}</key>\n        <string>{v}</string>')
+tpl = open(src, encoding='utf-8').read()
+tpl = tpl.replace('__JAVA_BIN__', java_bin)
+tpl = tpl.replace('__JAR_PATH__', jar_path)
+tpl = tpl.replace('__PROJECT_ROOT__', root)
+tpl = tpl.replace('<!--__WB_ENV_VARS__-->', '\n'.join(env_lines))
+open(dst, 'w', encoding='utf-8').write(tpl)
+print('plist 已生成（环境变量来自 .env）')
+PY
   launchctl load "$PLIST_DST"
 
   say "⑤ 等服务就绪…"
