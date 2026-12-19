@@ -1,5 +1,6 @@
 import type { Panel } from '../../types/api';
 import ActLogPanel from './ActLogPanel';
+import AuthorityPanel from './AuthorityPanel';
 import BookshelfPanel from './BookshelfPanel';
 import ChatPanel from './ChatPanel';
 import IndexmapPanel from './IndexmapPanel';
@@ -12,6 +13,7 @@ import MarkdownPanel from './MarkdownPanel';
 import PlaceholderPanel from './PlaceholderPanel';
 import ProjectInfoPanel from './ProjectInfoPanel';
 import ScorecardPanel from './ScorecardPanel';
+import TodoPanel from './TodoPanel';
 import SettingsPanel from './SettingsPanel';
 
 /**
@@ -39,6 +41,12 @@ export function PanelRenderer({ panel, sceneId }: { panel: Panel; sceneId: strin
       return <ChatPanel sceneId={sceneId} />;
     case 'dispatch':
       return <DispatchPanel sceneId={sceneId} />;
+    case 'todo':
+      // 待办板（命令场景）：共享待办板 _待办.md 的 checkbox 列表
+      return <TodoPanel />;
+    case 'authority':
+      // 修改权分档：五档规则表 + 写痕审计
+      return <AuthorityPanel />;
     case 'ideas':
       return <IdeasPanel />;
     case 'actlog':

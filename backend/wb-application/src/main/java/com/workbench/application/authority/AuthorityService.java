@@ -11,7 +11,9 @@ import com.workbench.domain.memory.MemoryWriter;
 import org.springframework.stereotype.Service;
 
 import java.time.Instant;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.NoSuchElementException;
 import java.util.UUID;
 
@@ -144,6 +146,31 @@ public class AuthorityService {
 
     public List<WriteLog> recentWrites(String sceneId, int limit) {
         return repo.recentWriteLogs(sceneId, limit);
+    }
+
+    /**
+     * 机主的面板直写（勾待办等人的操作）：不走权限门（门是管 AI 的），但留写痕。
+     * 路径仍限记忆仓库内（MemoryWriter 物理防线）。
+     */
+    public WriteOutcome ownerWrite(String relPath, String content) {
+        int bytes = writer.writeText(relPath, content);
+        repo.appendWriteLog(WriteLog.ok(null, null, relPath, bytes, null));
+        return WriteOutcome.done("D", "✓ 已写入 " + relPath + "（" + bytes + " 字节）");
+    }
+
+    /** 分档规则表（authority 面板展示用）。 */
+    public Map<String, Object> rules() {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("ruleOwner", RULE_OWNER);
+        m.put("ruleFiles", RULE_FILES);
+        m.put("boardPaths", BOARD_PATHS);
+        m.put("tiers", List.of(
+                Map.of("tier", "A", "name", "规则文件", "desc", "只有规则负责人（" + RULE_OWNER + "）可改，且需审批"),
+                Map.of("tier", "B", "name", "共享板", "desc", "大家的账本，写入前过一道确认"),
+                Map.of("tier", "D", "name", "自己的地盘", "desc", "memory/{场景}/ 下直接写，留写痕"),
+                Map.of("tier", "E", "name", "别人的地盘", "desc", "禁写，跨场景协作走派单"),
+                Map.of("tier", "C", "name", "工具与运行时", "desc", "记忆仓库之外，物理禁止")));
+        return m;
     }
 
     private static String normalize(String p) {

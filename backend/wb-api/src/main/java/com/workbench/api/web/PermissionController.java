@@ -60,4 +60,21 @@ public class PermissionController {
                                  @RequestParam(defaultValue = "50") int limit) {
         return authority.recentWrites(scene, limit);
     }
+
+    /** 分档规则表（authority 面板）。 */
+    @GetMapping("/api/authority/rules")
+    public Map<String, Object> rules() {
+        return authority.rules();
+    }
+
+    /**
+     * 机主的面板直写（勾待办等人的操作）：不走权限门，留写痕。
+     * path 相对记忆仓库根（如 _共享记忆/_待办.md）。
+     */
+    @PostMapping("/api/memory/write")
+    public Map<String, String> ownerWrite(@RequestBody Map<String, String> body) {
+        var out = authority.ownerWrite(body.getOrDefault("path", ""),
+                body.getOrDefault("content", ""));
+        return Map.of("result", out.message());
+    }
 }
