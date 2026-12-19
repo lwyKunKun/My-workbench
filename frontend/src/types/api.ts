@@ -223,6 +223,20 @@ export interface OverviewData {
   };
 }
 
+/** 修改权分档规则 */
+export interface TierRule {
+  tier: string;
+  name: string;
+  desc: string;
+}
+
+export interface AuthorityRules {
+  ruleOwner: string;
+  ruleFiles: string[];
+  boardPaths: string[];
+  tiers: TierRule[];
+}
+
 /** 书架：书条目（书条目目录） */
 export interface Book {
   path: string;

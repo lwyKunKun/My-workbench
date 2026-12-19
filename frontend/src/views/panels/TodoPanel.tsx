@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { api } from '../../services/api';
 
 interface TodoItem {
   text: string;
@@ -19,9 +20,7 @@ export default function TodoPanel() {
 
   const reload = useCallback(async () => {
     try {
-      const r = await fetch(`/api/fs/read?path=${encodeURIComponent(TODO_PATH)}`);
-      if (!r.ok) { setItems([]); return; }
-      const d = await r.json() as { content: string };
+      const d = await api.fsRead(TODO_PATH);
       setItems(parse(d.content));
       setError('');
     } catch (e) { setError(String(e)); }
@@ -34,12 +33,7 @@ export default function TodoPanel() {
     setItems(next);
     try {
       const md = '# 待办板\n\n' + next.map((it) => `- [${it.done ? 'x' : ' '}] ${it.text}`).join('\n') + '\n';
-      const res = await fetch('/api/memory/write', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: TODO_PATH, content: md }),
-      });
-      if (!res.ok) throw new Error(`写回失败 ${res.status}`);
+      await api.memoryWrite(TODO_PATH, md);
     } catch (e) { setError(String(e)); }
     setBusy(false);
   }

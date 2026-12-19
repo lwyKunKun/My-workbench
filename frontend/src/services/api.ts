@@ -1,8 +1,9 @@
 // API 调用层——前端只经此层访问后端；类型来自 ../types
 
 import type {
-  ActLog, Book, BookshelfData, ChatMessage, ChatSession, CheckItem, DashboardStats, DispatchOrder,
-  FileNode, Health, Idea, OverviewData, Panel, PermissionRequest, Scene, Scorecard, Settings, WriteLog,
+  ActLog, AuthorityRules, Book, BookshelfData, ChatMessage, ChatSession, CheckItem,
+  DashboardStats, DispatchOrder, FileNode, Health, Idea, OverviewData, Panel,
+  PermissionRequest, Scene, Scorecard, Settings, WriteLog,
 } from '../types/api';
 
 export interface AuthUser {
@@ -114,6 +115,11 @@ export const api = {
   scorecards: () => get<Scorecard[]>('/api/scorecards'),
   buildWeekly: () => post<{ result: string }>('/api/review/weekly', {}),
   overview: () => get<OverviewData>('/api/overview'),
+  authorityRules: () => get<AuthorityRules>('/api/authority/rules'),
+  memoryWrite: (path: string, content: string) =>
+    post<{ result: string }>('/api/memory/write', { path, content }),
+  fsRead: (path: string) => get<{ path: string; content: string }>(
+    `/api/fs/read?path=${encodeURIComponent(path)}`),
   books: () => get<BookshelfData>('/api/books'),
   createBook: (fields: { title: string; author?: string; totalPage?: number; status?: string; cover?: string }) =>
     post<Book>('/api/books', fields),

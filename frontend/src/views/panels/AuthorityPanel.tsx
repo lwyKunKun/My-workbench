@@ -1,30 +1,17 @@
 import { useCallback, useEffect, useState } from 'react';
 import { api } from '../../services/api';
-import type { WriteLog } from '../../types/api';
-
-interface TierRule {
-  tier: string;
-  name: string;
-  desc: string;
-}
-
-interface Rules {
-  ruleOwner: string;
-  ruleFiles: string[];
-  boardPaths: string[];
-  tiers: TierRule[];
-}
+import type { AuthorityRules, WriteLog } from '../../types/api';
 
 /** 修改权分档面板：五档规则表 + 最近写痕审计（denied 标红）——地盘表 · 越界审计。 */
 export default function AuthorityPanel() {
-  const [rules, setRules] = useState<Rules | null>(null);
+  const [rules, setRules] = useState<AuthorityRules | null>(null);
   const [writes, setWrites] = useState<WriteLog[]>([]);
   const [error, setError] = useState('');
 
   const reload = useCallback(async () => {
     try {
       const [r, w] = await Promise.all([
-        fetch('/api/authority/rules').then((x) => x.json() as Promise<Rules>),
+        api.authorityRules(),
         api.recentWrites(undefined, 20),
       ]);
       setRules(r);
