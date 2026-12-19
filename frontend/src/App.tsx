@@ -17,6 +17,29 @@ export default function App() {
   const [error, setError] = useState('');
   const [activeId, setActiveId] = useState('');   // '' = 总览页
   const [refreshKey, setRefreshKey] = useState(0); // 切回总览时刷新
+  // 菜单树：收起的分类集合（localStorage 记忆，键 wb_tree_collapsed）
+  const [collapsed, setCollapsed] = useState<Set<string>>(() => {
+    try {
+      const saved = localStorage.getItem('wb_tree_collapsed');
+      return saved ? new Set(JSON.parse(saved) as string[]) : new Set();
+    } catch { return new Set(); }
+  });
+
+  function toggleCat(cat: string) {
+    setCollapsed((prev) => {
+      const next = new Set(prev);
+      if (next.has(cat)) next.delete(cat); else next.add(cat);
+      localStorage.setItem('wb_tree_collapsed', JSON.stringify([...next]));
+      return next;
+    });
+  }
+
+  function openScene(id: string) {
+    setActiveId(id);
+    // 自动展开该场景所在分类（若被收起）
+    const sc = scenes.find((x) => x.id === id);
+    if (sc && collapsed.has(sc.category || '未分类')) toggleCat(sc.category || '未分类');
+  }
 
   // 启动：有 token 就换用户信息；401 → 回登录页
   useEffect(() => {
@@ -67,21 +90,29 @@ export default function App() {
         </button>
         <div className="rail-sep" />
         {byCategory.size === 0 && <div className="rail-empty">{error ? '后端未就绪' : '加载中…'}</div>}
-        {[...byCategory.entries()].map(([cat, list]) => (
-          <div key={cat} className="rail-group">
-            <div className="rail-cat">{cat}</div>
-            {list.map((s) => (
-              <button
-                key={s.id}
-                className={'rail-item' + (s.id === activeId ? ' active' : '')}
-                onClick={() => setActiveId(s.id)}
-              >
-                <span className="rail-icon">{s.icon}</span>
-                <span className="rail-name">{s.name}</span>
+        {[...byCategory.entries()].map(([cat, list]) => {
+          const isCollapsed = collapsed.has(cat);
+          return (
+            <div key={cat} className="rail-group">
+              <button className="rail-cat" onClick={() => toggleCat(cat)}
+                      title={isCollapsed ? '展开' : '收起'}>
+                <span className="rail-arrow">{isCollapsed ? '▸' : '▾'}</span>
+                <span className="rail-cat-name">{cat}</span>
+                <span className="rail-cat-n">{list.length}</span>
               </button>
-            ))}
-          </div>
-        ))}
+              {!isCollapsed && list.map((s) => (
+                <button
+                  key={s.id}
+                  className={'rail-item' + (s.id === activeId ? ' active' : '')}
+                  onClick={() => openScene(s.id)}
+                >
+                  <span className="rail-icon">{s.icon}</span>
+                  <span className="rail-name">{s.name}</span>
+                </button>
+              ))}
+            </div>
+          );
+        })}
         <div className="rail-user">
           <div className="rail-user-line">
             <span className={'rail-role ' + user.role}>{user.role === 'admin' ? '管' : '员'}</span>

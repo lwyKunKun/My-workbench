@@ -50,17 +50,39 @@ body {
 .rail-group { display: flex; flex-direction: column; gap: 2px; margin-bottom: 10px; }
 
 .rail-cat {
-  font-size: 11px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  width: 100%;
+  border: 0;
+  background: transparent;
   color: var(--text-dim);
-  padding: 6px 8px 2px;
+  font: inherit;
+  font-size: 11px;
+  padding: 5px 8px;
+  border-radius: 7px;
+  cursor: pointer;
   letter-spacing: 0.05em;
+  text-align: left;
+}
+.rail-cat:hover { color: var(--text); background: var(--bg-soft); }
+.rail-arrow { flex: none; font-size: 9px; width: 10px; }
+.rail-cat-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rail-cat-n {
+  flex: none;
+  font-size: 9.5px;
+  color: var(--text-dim);
+  background: var(--border);
+  border-radius: 999px;
+  padding: 0 6px;
+  line-height: 14px;
 }
 
 .rail-item {
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 7px 8px;
+  padding: 7px 8px 7px 22px;   /* 树形子项缩进 */
   border: 0;
   border-radius: 8px;
   background: transparent;
