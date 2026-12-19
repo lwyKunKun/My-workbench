@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 应用层：用例编排，只依赖领域层端口 -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+  <parent>
+    <groupId>com.workbench</groupId>
+    <artifactId>workbench-server</artifactId>
+    <version>0.1.0-SNAPSHOT</version>
+  </parent>
+
+  <artifactId>wb-application</artifactId>
+  <name>wb-application</name>
+  <description>用例编排（派单、开聊、导入、周报等流程）</description>
+
+  <dependencies>
+    <dependency>
+      <groupId>com.workbench</groupId>
+      <artifactId>wb-domain</artifactId>
+    </dependency>
+    <!-- 用例服务用 @Service 注解（比启动类 @Bean 装配直观） -->
+    <dependency>
+      <groupId>org.springframework</groupId>
+      <artifactId>spring-context</artifactId>
+    </dependency>
+    <!-- 权限申请的 argsJson 序列化 -->
+    <dependency>
+      <groupId>com.fasterxml.jackson.core</groupId>
+      <artifactId>jackson-databind</artifactId>
+    </dependency>
+    <!-- 注册密码哈希（BCrypt） -->
+    <dependency>
+      <groupId>org.springframework.security</groupId>
+      <artifactId>spring-security-crypto</artifactId>
+    </dependency>
+  </dependencies>
+</project>

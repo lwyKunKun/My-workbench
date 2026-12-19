@@ -1,0 +1,71 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 工作台后端父 POM —— 多模块，版本统一钉在这里 -->
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>4.2.1</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>com.workbench</groupId>
+  <artifactId>workbench-server</artifactId>
+  <version>0.1.0-SNAPSHOT</version>
+  <packaging>pom</packaging>
+  <name>workbench-server</name>
+  <description>个人 AI 工作台后端（阶段 0：地基）</description>
+
+  <modules>
+    <module>wb-domain</module>
+    <module>wb-application</module>
+    <module>wb-infra</module>
+    <module>wb-ai</module>
+    <module>wb-api</module>
+  </modules>
+
+  <properties>
+    <java.version>21</java.version>
+    <maven.compiler.release>21</maven.compiler.release>
+    <!-- Spring AI：阶段 2（AI 闭环）启用，版本先钉死 -->
+    <spring-ai.version>2.1.1</spring-ai.version>
+    <jjwt.version>0.12.6</jjwt.version>
+  </properties>
+
+  <dependencyManagement>
+    <dependencies>
+      <!-- 模块间内部依赖版本 -->
+      <dependency>
+        <groupId>com.workbench</groupId>
+        <artifactId>wb-domain</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.workbench</groupId>
+        <artifactId>wb-application</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.workbench</groupId>
+        <artifactId>wb-infra</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.workbench</groupId>
+        <artifactId>wb-ai</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <!-- Spring AI BOM：阶段 2 启用 -->
+      <dependency>
+        <groupId>org.springframework.ai</groupId>
+        <artifactId>spring-ai-bom</artifactId>
+        <version>${spring-ai.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
+</project>

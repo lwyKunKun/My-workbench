@@ -1,0 +1,16 @@
+package com.workbench.domain.scene;
+
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * 场景仓储端口 —— 领域层只声明「需要什么」，实现（JPA/PG）在 infra 层。
+ */
+public interface SceneRepository {
+
+    List<Scene> findAll();
+
+    Optional<Scene> findById(String id);
+
+    Scene save(Scene scene);
+}

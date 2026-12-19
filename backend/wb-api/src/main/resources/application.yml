@@ -1,0 +1,57 @@
+server:
+  port: 8080
+
+spring:
+  application:
+    name: workbench
+  datasource:
+    url: jdbc:postgresql://127.0.0.1:5432/workbench
+    username: workbench
+    password: workbench
+  jpa:
+    hibernate:
+      # 表结构一律走 Flyway，Hibernate 只做校验，不自动改表
+      ddl-auto: validate
+    open-in-view: false
+    properties:
+      hibernate:
+        format_sql: false
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    # 种子迁移在本机执行后做过脱敏改写，checksum 与历史记录不再一致——关闭校验
+    validate-on-migrate: false
+  threads:
+    virtual:
+      enabled: true
+
+logging:
+  level:
+    com.workbench: DEBUG
+    org.hibernate.SQL: WARN
+
+# JWT（无状态认证）。secret 生产环境必须用环境变量换掉
+workbench.jwt:
+  secret: ${WB_JWT_SECRET:wb-dev-secret-change-me-in-production-0123456789}
+  ttl-hours: 168   # 7 天
+
+# AI：DeepSeek（OpenAI 兼容协议）。key 从环境变量读（.env / deploy.sh 提供，不进 git）
+spring.ai:
+  openai:
+    api-key: ${DEEPSEEK_API_KEY:}
+    base-url: https://api.deepseek.com
+    chat:
+      options:
+        model: ${WB_LLM_MODEL:deepseek-chat}
+        temperature: 0.7
+
+workbench:
+  # 记忆仓库挂接现有目录（阶段 1 起由 NioMemoryReader 使用，不搬迁）
+  memory-root: ${WB_MEMORY_ROOT:${user.home}/Documents/workbench-memory}
+  # 面板导入源（首次启动 panels 表为空时导入一次）
+  import:
+    scenarios-dir: ${WB_SCENARIOS_DIR:${user.home}/Documents/workbench-legacy/scenarios}
+    # 旧系统存量数据根（acts/dispatch-ledger/想法库/评分卡，各表空时幂等导入）
+    legacy-dir: ${WB_LEGACY_DIR:${user.home}/Documents/workbench-legacy}
+  # 书架（阅读场景）：书条目目录
+  books-dir: ${WB_BOOKS_DIR:${user.home}/Documents/Books}

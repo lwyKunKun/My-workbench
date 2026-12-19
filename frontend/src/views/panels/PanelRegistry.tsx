@@ -1,0 +1,57 @@
+import type { Panel } from '../../types/api';
+import ActLogPanel from './ActLogPanel';
+import BookshelfPanel from './BookshelfPanel';
+import ChatPanel from './ChatPanel';
+import IndexmapPanel from './IndexmapPanel';
+import DashboardPanel from './DashboardPanel';
+import DispatchPanel from './DispatchPanel';
+import FileTreePanel from './FileTreePanel';
+import HealthPanel from './HealthPanel';
+import IdeasPanel from './IdeasPanel';
+import MarkdownPanel from './MarkdownPanel';
+import PlaceholderPanel from './PlaceholderPanel';
+import ProjectInfoPanel from './ProjectInfoPanel';
+import ScorecardPanel from './ScorecardPanel';
+import SettingsPanel from './SettingsPanel';
+
+/**
+ * 面板注册表——type → 渲染器（对齐旧系统 PANELS.* 的机制）。
+ * 阶段 1：identity / memory / indexmap 三种只读 Markdown 面板 + 文件树；
+ * harness 等，由 PlaceholderPanel 占位。
+ */
+export function PanelRenderer({ panel, sceneId }: { panel: Panel; sceneId: string }) {
+  switch (panel.type) {
+    case 'identity':
+      return <MarkdownPanel sceneId={sceneId} fileName="身份卡.md" />;
+    case 'memory':
+      // 项目信息按 ## 小节拆成 tab 卡片（§〇 当前交接 / §一 场景清单 / §二 资产路径…）
+      return <ProjectInfoPanel sceneId={sceneId} />;
+    case 'indexmap':
+      // 排版对齐旧工作台：文件名 + 路径 + 大小的等宽列表（来自记忆目录树）
+      return <IndexmapPanel sceneId={sceneId} />;
+    case 'file':
+      return <FileTreePanel sceneId={sceneId} />;
+    case 'bookshelf':
+      // 书架（阅读场景）：书条目目录
+      return <BookshelfPanel />;
+    case 'harness':
+      // 旧系统 AI 面板位（iframe 内嵌 dsh）→ 自建 ChatPanel 替代
+      return <ChatPanel sceneId={sceneId} />;
+    case 'dispatch':
+      return <DispatchPanel sceneId={sceneId} />;
+    case 'ideas':
+      return <IdeasPanel />;
+    case 'actlog':
+      return <ActLogPanel sceneId={sceneId} />;
+    case 'health':
+      return <HealthPanel sceneId={sceneId} />;
+    case 'scorecard':
+      return <ScorecardPanel />;
+    case 'dashboard':
+      return <DashboardPanel />;
+    case 'settings':
+      return <SettingsPanel />;
+    default:
+      return <PlaceholderPanel type={panel.type} title={panel.title} />;
+  }
+}

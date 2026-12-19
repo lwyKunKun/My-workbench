@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- 工作台常驻（登录自启 + 崩溃拉起）。由 deploy.sh install 生成安装，
+     __DEEPSEEK_API_KEY__ 占位符在安装时从项目 .env 注入。 -->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.workbench</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>__JAVA_BIN__</string>
+        <string>-Xms128m</string>
+        <string>-Xmx512m</string>
+        <string>-jar</string>
+        <string>__JAR_PATH__</string>
+    </array>
+
+    <key>WorkingDirectory</key>
+    <string>__PROJECT_ROOT__</string>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>DEEPSEEK_API_KEY</key>
+        <string>__DEEPSEEK_API_KEY__</string>
+        <key>WB_MEMORY_ROOT</key>
+        <string>__MEMORY_ROOT__</string>
+    </dict>
+
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>/tmp/wb-api-launchd.log</string>
+    <key>StandardErrorPath</key>
+    <string>/tmp/wb-api-launchd.log</string>
+</dict>
+</plist>

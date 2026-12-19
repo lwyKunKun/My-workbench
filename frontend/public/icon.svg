@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
+  <!-- 工作台图标：四宫格面板（对齐旧工作台侧栏图标的心智） -->
+  <rect width="512" height="512" rx="112" fill="#17181c"/>
+  <rect x="88"  y="88"  width="156" height="156" rx="28" fill="#6ea8ff"/>
+  <rect x="268" y="88"  width="156" height="156" rx="28" fill="#e8eaef" opacity="0.85"/>
+  <rect x="88"  y="268" width="156" height="156" rx="28" fill="#e8eaef" opacity="0.55"/>
+  <rect x="268" y="268" width="156" height="156" rx="28" fill="#e8eaef" opacity="0.30"/>
+</svg>

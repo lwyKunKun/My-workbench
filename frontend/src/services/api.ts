@@ -1,0 +1,179 @@
+// API 调用层——前端只经此层访问后端；类型来自 ../types
+
+import type {
+  ActLog, Book, BookshelfData, ChatMessage, ChatSession, CheckItem, DashboardStats, DispatchOrder,
+  FileNode, Health, Idea, OverviewData, Panel, PermissionRequest, Scene, Scorecard, Settings, WriteLog,
+} from '../types/api';
+
+export interface AuthUser {
+  id: number;
+  username: string;
+  role: 'admin' | 'user';
+  displayName: string;
+}
+
+const TOKEN_KEY = 'wb_token';
+
+export const tokenStore = {
+  get: () => localStorage.getItem(TOKEN_KEY),
+  set: (t: string) => localStorage.setItem(TOKEN_KEY, t),
+  clear: () => localStorage.removeItem(TOKEN_KEY),
+};
+
+/** 401 统一信号：App 捕获后回到登录页。 */
+export class Unauthorized extends Error {}
+
+function authHeaders(): Record<string, string> {
+  const h: Record<string, string> = { 'Content-Type': 'application/json' };
+  const t = tokenStore.get();
+  if (t) h.Authorization = `Bearer ${t}`;
+  return h;
+}
+
+async function handle<T>(res: Response, path: string): Promise<T> {
+  if (res.status === 401) {
+    tokenStore.clear();
+    throw new Unauthorized('请先登录');
+  }
+  if (!res.ok) {
+    // 后端错误体带中文原因时优先展示
+    try {
+      const body = (await res.json()) as { error?: string };
+      if (body.error) throw new Error(body.error);
+    } catch (e) {
+      if (e instanceof Error && !(e instanceof SyntaxError)) throw e;
+    }
+    throw new Error(`${path} → ${res.status}`);
+  }
+  return res.json() as Promise<T>;
+}
+
+async function get<T>(path: string): Promise<T> {
+  return handle<T>(await fetch(path, { headers: authHeaders() }), path);
+}
+
+async function post<T>(path: string, body: unknown): Promise<T> {
+  return handle<T>(await fetch(path, {
+    method: 'POST',
+    headers: authHeaders(),
+    body: JSON.stringify(body),
+  }), path);
+}
+
+async function del<T>(path: string): Promise<T> {
+  return handle<T>(await fetch(path, { method: 'DELETE', headers: authHeaders() }), path);
+}
+
+export const api = {
+  health: () => get<Health>('/api/health'),
+  scenes: () => get<Scene[]>('/api/scenes'),
+  scene: (id: string) => get<Scene>(`/api/scenes/${id}`),
+  panels: (sceneId: string) => get<Panel[]>(`/api/scenes/${sceneId}/panels`),
+  fsTree: (sceneId: string) =>
+    get<{ scene: string; root: FileNode }>(`/api/fs/tree?scene=${encodeURIComponent(sceneId)}`),
+  // name 相对场景记忆目录，如 "身份卡.md" 或 "项目记忆/xx.md"
+  sceneFile: (sceneId: string, name: string) =>
+    get<{ scene: string; name: string; content: string }>(
+      `/api/memory/${encodeURIComponent(sceneId)}/file?name=${encodeURIComponent(name)}`,
+    ),
+  enterScene: (sceneId: string) =>
+    post<ActLog>('/api/actlog/enter-scene', { sceneId, actor: 'user' }),
+  recentActs: (sceneId: string, limit = 50) =>
+    get<ActLog[]>(`/api/actlog/recent?scene=${encodeURIComponent(sceneId)}&limit=${limit}`),
+  chatSessions: (sceneId: string) =>
+    get<ChatSession[]>(`/api/chat/sessions?scene=${encodeURIComponent(sceneId)}`),
+  createChatSession: (sceneId: string) =>
+    post<ChatSession>('/api/chat/sessions', { sceneId }),
+  chatMessages: (sessionId: string) =>
+    get<ChatMessage[]>(`/api/chat/sessions/${encodeURIComponent(sessionId)}/messages`),
+  pendingPermissions: (sessionId?: string) =>
+    get<PermissionRequest[]>(
+      '/api/chat/permissions' + (sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''),
+    ),
+  decidePermission: (id: string, approve: boolean) =>
+    post<{ id: string; approved: boolean; feedback: string }>(
+      `/api/chat/permissions/${encodeURIComponent(id)}/decide`, { approve }),
+  recentWrites: (sceneId?: string, limit = 50) =>
+    get<WriteLog[]>(`/api/writes?limit=${limit}` + (sceneId ? `&scene=${encodeURIComponent(sceneId)}` : '')),
+  dispatches: (sceneId?: string, limit = 50) =>
+    get<DispatchOrder[]>(`/api/dispatch?limit=${limit}` + (sceneId ? `&scene=${encodeURIComponent(sceneId)}` : '')),
+  createDispatch: (fromScene: string, toScene: string, topic: string, body: string) =>
+    post<DispatchOrder>('/api/dispatch', { fromScene, toScene, topic, body }),
+  ackDispatch: (hash: string, conclusion: string) =>
+    post<DispatchOrder>(`/api/dispatch/${encodeURIComponent(hash)}/ack`, { conclusion }),
+  ideas: (status?: string, limit = 200) =>
+    get<Idea[]>(`/api/ideas?limit=${limit}` + (status ? `&status=${encodeURIComponent(status)}` : '')),
+  addIdea: (text: string, tags?: string) =>
+    post<Idea>('/api/ideas', { text, tags }),
+  setIdeaStatus: (id: number, status: string) =>
+    post<Idea>(`/api/ideas/${id}/status`, { status }),
+  deleteIdea: (id: number) => del<{ deleted: number }>(`/api/ideas/${id}`),
+  doctor: (sceneId: string) => get<CheckItem[]>(`/api/doctor/${encodeURIComponent(sceneId)}`),
+  dashboard: () => get<DashboardStats>('/api/dashboard'),
+  settings: () => get<Settings>('/api/settings'),
+  scorecards: () => get<Scorecard[]>('/api/scorecards'),
+  buildWeekly: () => post<{ result: string }>('/api/review/weekly', {}),
+  overview: () => get<OverviewData>('/api/overview'),
+  books: () => get<BookshelfData>('/api/books'),
+  createBook: (fields: { title: string; author?: string; totalPage?: number; status?: string; cover?: string }) =>
+    post<Book>('/api/books', fields),
+  bookContent: (path: string) =>
+    get<{ title: string; body: string }>(`/api/books/${encodeURIComponent(path)}/content`),
+  bookProgress: (path: string, currentPage: number) =>
+    post<Book>(`/api/books/${encodeURIComponent(path)}/progress`, { currentPage }),
+  register: (username: string, password: string, displayName?: string) =>
+    post<{ token: string; user: AuthUser }>('/api/auth/register',
+      { username, password, displayName }),
+  login: (username: string, password: string) =>
+    post<{ token: string; user: AuthUser }>('/api/auth/login', { username, password }),
+  me: () => get<AuthUser>('/api/auth/me'),
+};
+
+/** SSE 流也要带 token。 */
+export function authedStreamUrl(): Record<string, string> {
+  const t = tokenStore.get();
+  return t ? { Authorization: `Bearer ${t}` } : {};
+}
+
+/**
+ * 发消息并消费 SSE 流（fetch + ReadableStream 手动分帧）。
+ * onEvent(event, text)：event = token / done / error。
+ * 用户中途「停止」用 AbortController 传 signal。
+ */
+export async function streamChat(
+  sessionId: string,
+  content: string,
+  onEvent: (event: string, text: string) => void,
+  signal?: AbortSignal,
+): Promise<void> {
+  const res = await fetch(`/api/chat/sessions/${encodeURIComponent(sessionId)}/send`, {
+    method: 'POST',
+    headers: { ...authHeaders() },
+    body: JSON.stringify({ content }),
+    signal,
+  });
+  if (!res.ok || !res.body) throw new Error(`send → ${res.status}`);
+  const reader = res.body.getReader();
+  const decoder = new TextDecoder();
+  let buf = '';
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    buf += decoder.decode(value, { stream: true });
+    const frames = buf.split('\n\n');
+    buf = frames.pop() ?? '';
+    for (const frame of frames) {
+      let event = 'message';
+      let data = '';
+      for (const line of frame.split('\n')) {
+        if (line.startsWith('event:')) event = line.slice(6).trim();
+        else if (line.startsWith('data:')) data = line.slice(5).trim();
+      }
+      if (!data) continue;
+      try {
+        const parsed = JSON.parse(data) as { text?: string };
+        onEvent(event, parsed.text ?? '');
+      } catch { /* 非法帧跳过 */ }
+    }
+  }
+}
