@@ -3,8 +3,8 @@ package com.workbench.domain.chat;
 import java.time.Instant;
 
 /**
- * 对话会话 —— 一个场景可以有多个会话（对齐旧系统「面板钉会话」的心智）。
- * userId = 会话归属：user 只看自己的，admin 看全部（含 null 归属的历史数据）。
+ * 对话会话 —— 一个场景可以有多个会话。
+ * pinned = 该场景的「常驻会话」：面板打开永远先进钉住的会话（每场景最多一个）。
  */
 public record ChatSession(
         String id,
@@ -12,6 +12,7 @@ public record ChatSession(
         Long userId,
         String title,
         String status,       // active / archived
+        boolean pinned,
         Instant createdAt,
         Instant updatedAt
 ) {

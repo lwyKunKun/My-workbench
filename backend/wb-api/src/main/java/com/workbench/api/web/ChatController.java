@@ -42,6 +42,22 @@ public class ChatController {
                 body.get("title"), c.userId());
     }
 
+    /** 钉住为场景常驻会话（钉新自动取消旧）。 */
+    @PostMapping("/api/chat/sessions/{id}/pin")
+    public Map<String, Object> pin(@PathVariable String id, Authentication auth) {
+        Caller c = JwtAuthFilter.callerOf(auth);
+        chat.pin(id, c.userId(), c.isAdmin());
+        return Map.of("pinned", true);
+    }
+
+    /** 取消钉住。 */
+    @PostMapping("/api/chat/sessions/{id}/unpin")
+    public Map<String, Object> unpin(@PathVariable String id, Authentication auth) {
+        Caller c = JwtAuthFilter.callerOf(auth);
+        chat.unpin(id, c.userId(), c.isAdmin());
+        return Map.of("pinned", false);
+    }
+
     @GetMapping("/api/chat/sessions/{id}/messages")
     public List<ChatMessage> messages(@PathVariable String id, Authentication auth) {
         Caller c = JwtAuthFilter.callerOf(auth);

@@ -283,6 +283,19 @@ body {
   border-radius: 8px;
   padding: 4px 8px;
 }
+.chat-pin {
+  flex: none;
+  width: 28px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 12px;
+  cursor: pointer;
+}
+.chat-pin:hover { color: var(--text); background: var(--bg-soft); }
+.chat-pin.pinned { color: #b8860b; border-color: #d9c58a; background: #faf3e0; }
+
 .chat-new {
   flex: none;
   width: 28px;

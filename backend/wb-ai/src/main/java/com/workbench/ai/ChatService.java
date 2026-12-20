@@ -84,12 +84,38 @@ public class ChatService {
                 : title;
         return sessions.save(new ChatSession(
                 java.util.UUID.randomUUID().toString().substring(0, 8),
-                sceneId, userId, name, "active", java.time.Instant.now(), java.time.Instant.now()));
+                sceneId, userId, name, "active", false,
+                java.time.Instant.now(), java.time.Instant.now()));
     }
 
     /** userId 非 null = 只看自己的；null = 全部（admin）。 */
     public List<ChatSession> sessionsOf(String sceneId, Long userId) {
         return sessions.findByScene(sceneId, userId);
+    }
+
+    /** 钉住会话为场景常驻（每场景最多一个，钉新自动取消旧）。 */
+    public void pin(String sessionId, Long callerId, boolean admin) {
+        ChatSession s = sessions.findById(sessionId)
+                .orElseThrow(() -> new java.util.NoSuchElementException("会话不存在"));
+        assertCanUse(s, callerId, admin);
+        // 清掉该场景已有的钉住
+        for (ChatSession other : sessions.findByScene(s.sceneId(), null)) {
+            if (other.pinned()) {
+                sessions.save(new ChatSession(other.id(), other.sceneId(), other.userId(),
+                        other.title(), other.status(), false,
+                        other.createdAt(), java.time.Instant.now()));
+            }
+        }
+        sessions.save(new ChatSession(s.id(), s.sceneId(), s.userId(), s.title(), s.status(), true,
+                s.createdAt(), java.time.Instant.now()));
+    }
+
+    public void unpin(String sessionId, Long callerId, boolean admin) {
+        ChatSession s = sessions.findById(sessionId)
+                .orElseThrow(() -> new java.util.NoSuchElementException("会话不存在"));
+        assertCanUse(s, callerId, admin);
+        sessions.save(new ChatSession(s.id(), s.sceneId(), s.userId(), s.title(), s.status(), false,
+                s.createdAt(), java.time.Instant.now()));
     }
 
     public List<ChatMessage> messagesOf(String sessionId, Long callerId, boolean admin) {

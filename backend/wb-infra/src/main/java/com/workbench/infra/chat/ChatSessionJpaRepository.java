@@ -6,7 +6,7 @@ import java.util.List;
 
 public interface ChatSessionJpaRepository extends JpaRepository<ChatSessionEntity, String> {
 
-    List<ChatSessionEntity> findBySceneIdOrderByUpdatedAtDesc(String sceneId);
+    List<ChatSessionEntity> findBySceneIdOrderByPinnedDescUpdatedAtDesc(String sceneId);
 
-    List<ChatSessionEntity> findBySceneIdAndUserIdOrderByUpdatedAtDesc(String sceneId, Long userId);
+    List<ChatSessionEntity> findBySceneIdAndUserIdOrderByPinnedDescUpdatedAtDesc(String sceneId, Long userId);
 }

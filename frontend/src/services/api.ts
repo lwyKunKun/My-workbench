@@ -87,6 +87,8 @@ export const api = {
     post<ChatSession>('/api/chat/sessions', { sceneId }),
   chatMessages: (sessionId: string) =>
     get<ChatMessage[]>(`/api/chat/sessions/${encodeURIComponent(sessionId)}/messages`),
+  pinSession: (sessionId: string, pinned: boolean) =>
+    post<{ pinned: boolean }>(`/api/chat/sessions/${encodeURIComponent(sessionId)}/${pinned ? 'pin' : 'unpin'}`, {}),
   pendingPermissions: (sessionId?: string) =>
     get<PermissionRequest[]>(
       '/api/chat/permissions' + (sessionId ? `?sessionId=${encodeURIComponent(sessionId)}` : ''),

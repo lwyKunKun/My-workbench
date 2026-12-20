@@ -67,6 +67,7 @@ export interface ChatSession {
   userId: number | null;
   title: string;
   status: string;
+  pinned: boolean;
   createdAt: string;
   updatedAt: string;
 }

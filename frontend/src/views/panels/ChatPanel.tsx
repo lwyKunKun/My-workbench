@@ -12,6 +12,7 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [activeId, setActiveId] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const active = sessions.find((x) => x.id === activeId);
   const [draft, setDraft] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [streamText, setStreamText] = useState('');
@@ -30,8 +31,10 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
       .then(async (list) => {
         if (!alive) return;
         setSessions(list);
-        if (list.length > 0) {
-          setActiveId(list[0].id);
+        // 常驻语义：优先钉住的会话，其次最近的
+        const preferred = list.find((x) => x.pinned) ?? list[0];
+        if (preferred) {
+          setActiveId(preferred.id);
         } else {
           const created = await api.createChatSession(sceneId);
           if (!alive) return;
@@ -112,6 +115,16 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
     abortRef.current?.abort();
   }
 
+  async function togglePin() {
+    if (!activeId) return;
+    const target = !active?.pinned;
+    await api.pinSession(activeId, target);
+    setSessions((list) => list.map((x) =>
+      x.sceneId === sceneId
+        ? { ...x, pinned: target ? x.id === activeId : false }
+        : x));
+  }
+
   async function newSession() {
     const created = await api.createChatSession(sceneId);
     setSessions((s) => [created, ...s]);
@@ -128,9 +141,14 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
           className="chat-session-select"
         >
           {sessions.map((s) => (
-            <option key={s.id} value={s.id}>{s.title}</option>
+            <option key={s.id} value={s.id}>{(s.pinned ? '📌 ' : '') + s.title}</option>
           ))}
         </select>
+        <button
+          className={'chat-pin' + (active?.pinned ? ' pinned' : '')}
+          title={active?.pinned ? '取消常驻（取消后回到最近优先）' : '钉住为场景常驻会话'}
+          onClick={togglePin}
+        >{active?.pinned ? '📌' : '📍'}</button>
         <button className="chat-new" onClick={newSession} title="新建会话">＋</button>
       </div>
 

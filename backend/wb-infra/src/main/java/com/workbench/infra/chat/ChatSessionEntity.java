@@ -17,6 +17,7 @@ public class ChatSessionEntity {
     public Long userId;
     public String title;
     public String status;
+    public boolean pinned;
     public Instant createdAt;
     public Instant updatedAt;
 
@@ -29,12 +30,13 @@ public class ChatSessionEntity {
         e.userId = s.userId();
         e.title = s.title();
         e.status = s.status();
+        e.pinned = s.pinned();
         e.createdAt = s.createdAt() == null ? Instant.now() : s.createdAt();
         e.updatedAt = Instant.now();
         return e;
     }
 
     ChatSession toDomain() {
-        return new ChatSession(id, sceneId, userId, title, status, createdAt, updatedAt);
+        return new ChatSession(id, sceneId, userId, title, status, pinned, createdAt, updatedAt);
     }
 }

@@ -24,8 +24,8 @@ public class ChatSessionRepositoryAdapter implements ChatSessionRepository {
     @Override
     public List<ChatSession> findByScene(String sceneId, Long userId) {
         List<ChatSessionEntity> rows = (userId == null)
-                ? jpa.findBySceneIdOrderByUpdatedAtDesc(sceneId)
-                : jpa.findBySceneIdAndUserIdOrderByUpdatedAtDesc(sceneId, userId);
+                ? jpa.findBySceneIdOrderByPinnedDescUpdatedAtDesc(sceneId)
+                : jpa.findBySceneIdAndUserIdOrderByPinnedDescUpdatedAtDesc(sceneId, userId);
         return rows.stream().map(ChatSessionEntity::toDomain).toList();
     }
 
