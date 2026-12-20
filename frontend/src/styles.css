@@ -1144,13 +1144,48 @@ body {
 
 /* ── 面板原地展开（▲/▼，非弹窗）────────────────────────── */
 
-.panel-card.expanded {
-  grid-column: 1 / -1 !important;   /* 占满整行（覆盖内联 gridColumn） */
+/* 展开时主区不再整页滚动，高度锁在视口内，只让面板内部各栏滚 */
+.main:has(.panel-card.expanded) {
+  overflow: hidden;
+}
+.main:has(.panel-card.expanded) .grid {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  align-content: stretch;
 }
 
-.panel-card.expanded .panel-body {
-  height: calc(100dvh - 240px);     /* 展开高度 ≈ 占满视口（留出场景头与页边） */
-  max-height: none;
+.panel-card.expanded {
+  grid-column: 1 / -1 !important;   /* 占满整行（覆盖内联 gridColumn） */
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  align-self: stretch;
+}
+
+.panel-card.expanded .panel-body,
+.panel-card.expanded .panel-body.expanded {
+  /* 视口扣掉顶栏/场景头/主区 padding；用 dvh 避免移动端工具条跳动 */
+  height: calc(100dvh - 11.5rem) !important;
+  max-height: none !important;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden !important;   /* 禁止 panel-body 自己出滚动条 */
+  display: flex;
+  flex-direction: column;
+  padding: 0;                    /* 沉浸聊天全宽铺满；其它面板子级自带 padding */
+}
+
+.panel-card.expanded .panel-body.expanded > * {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+}
+
+/* 非 Chat 的展开面板：恢复内边距 + 内部滚动 */
+.panel-card.expanded .panel-body.expanded > *:not(.chat-workbench) {
+  overflow: auto;
+  padding: 10px 12px;
 }
 
 /* ── 待办板 / 修改权分档 ─────────────────────────────────── */
@@ -1658,33 +1693,66 @@ select.dlg-input { appearance: auto; }
 
 .chat-wrap.chat-workbench.immersive {
   height: 100%;
+  width: 100%;
   min-height: 0;
+  overflow: hidden;          /* 三栏外不再出滚动条 */
 }
+
 .chat-workbench.immersive .chat-rail {
   width: 168px;
+  flex: none;
+  min-height: 0;
+  overflow: hidden;
 }
+.chat-workbench.immersive .chat-rail-list {
+  overflow-y: auto;
+}
+
+/* 中栏：吃掉剩余宽度，内部只有消息流滚动 */
 .chat-workbench.immersive .chat-main {
-  flex: 1.2;
-  min-width: 280px;
+  flex: 1 1 0;
+  min-width: 260px;
+  min-height: 0;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  padding: 8px 10px 10px;
+  gap: 6px;
 }
+.chat-workbench.immersive .chat-flow {
+  flex: 1 1 0;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+.chat-workbench.immersive .chat-composer {
+  flex: none;
+}
+
+/* 右栏：与中栏均分剩余空间，去掉 max-width 以免宽屏留白 */
 .chat-side {
-  flex: 0 0 34%;
-  max-width: 420px;
-  min-width: 240px;
+  flex: 1 1 0;
+  max-width: none;
+  min-width: 260px;
   min-height: 0;
   border-left: 1px solid var(--border);
   display: flex;
   flex-direction: column;
   gap: 0;
+  overflow: hidden;
   background: rgba(0,0,0,0.012);
 }
 .chat-side-sec {
   display: flex;
   flex-direction: column;
   min-height: 0;
+  overflow: hidden;
   border-bottom: 1px solid var(--border);
 }
-.chat-side-sec.grow { flex: 1; }
+.chat-side-sec.grow {
+  flex: 1 1 0;
+  min-height: 0;
+}
 .chat-side-sec:last-child { border-bottom: 0; }
 .chat-side-h {
   flex: none;
@@ -1696,16 +1764,14 @@ select.dlg-input { appearance: auto; }
   letter-spacing: 0.02em;
 }
 .chat-side-body {
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
-  overflow: auto;
+  overflow-x: hidden;
+  overflow-y: auto;          /* 只有右栏各块内部滚 */
   padding: 8px 10px;
+  -webkit-overflow-scrolling: touch;
 }
-/* 右栏内嵌面板去掉多余外边距 */
 .chat-side-body .pit-wrap,
 .chat-side-body .pj-wrap {
   font-size: 12px;
-}
-.panel-card.expanded .panel-body.expanded .chat-workbench.immersive {
-  height: 100%;
 }
