@@ -152,10 +152,8 @@ export default function App() {
     if (!ctxMenu) return;
     const close = () => setCtxMenu(null);
     window.addEventListener('click', close);
-    window.addEventListener('contextmenu', close);
     return () => {
       window.removeEventListener('click', close);
-      window.removeEventListener('contextmenu', close);
     };
   }, [ctxMenu]);
 
@@ -231,6 +229,7 @@ export default function App() {
                 title={isCollapsed ? '展开' : '收起'}
                 onContextMenu={(e) => {
                   e.preventDefault();
+                  e.stopPropagation();
                   const ci = cats.find((c) => c.name === cat);
                   setCtxMenu({
                     x: Math.min(e.clientX, window.innerWidth - 200),
@@ -249,6 +248,18 @@ export default function App() {
                   key={s.id}
                   className={'rail-item' + (s.id === activeId ? ' active' : '')}
                   onClick={() => openScene(s.id)}
+                  onContextMenu={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    setCtxMenu({
+                      x: Math.min(e.clientX, window.innerWidth - 200),
+                      y: Math.min(e.clientY, window.innerHeight - 180),
+                      kind: 'scene',
+                      sceneId: s.id,
+                      sceneName: s.name,
+                      curCat: cat,
+                    });
+                  }}
                 >
                   <span className="rail-icon">{s.icon}</span>
                   <span className="rail-name">{s.name}</span>
