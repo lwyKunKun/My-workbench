@@ -119,6 +119,15 @@ export const api = {
   categories: () => get<CategoryInfo[]>('/api/categories'),
   createCategory: (name: string) => post<CategoryInfo>('/api/categories', { name }),
   deleteCategory: (id: number) => del<{ deleted: number }>(`/api/categories/${id}`),
+  renameCategory: async (id: number, name: string) => {
+    const path = `/api/categories/${id}/rename`;
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: authHeaders(),
+      body: JSON.stringify({ name }),
+    });
+    return handle<{ renamed: boolean }>(res, path);
+  },
   moveSceneCategory: async (sceneId: string, category: string) => {
     const path = `/api/scenes/${encodeURIComponent(sceneId)}/category`;
     const res = await fetch(path, {

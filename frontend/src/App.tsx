@@ -23,6 +23,8 @@ export default function App() {
   const [newCatName, setNewCatName] = useState('');
   const [moveOpen, setMoveOpen] = useState<{ sceneId: string; sceneName: string } | null>(null);
   const [moveTarget, setMoveTarget] = useState('');
+  const [renameOpen, setRenameOpen] = useState<CategoryInfo | null>(null);
+  const [renameName, setRenameName] = useState('');
   const [dialogErr, setDialogErr] = useState('');
   // 菜单树：收起的分类集合（localStorage 记忆，键 wb_tree_collapsed）
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {
@@ -63,6 +65,37 @@ export default function App() {
       await api.deleteCategory(c.id);
       refreshCats();
     } catch (e) { alert(String(e instanceof Error ? e.message : e)); }
+  }
+
+  async function renameCategory() {
+    if (!renameOpen || !renameName.trim()) { setDialogErr('分类名必填'); return; }
+    if (!renameOpen.id) { setDialogErr('该分类未注册，无法重命名'); return; }
+    const oldName = renameOpen.name;
+    try {
+      await api.renameCategory(renameOpen.id, renameName.trim());
+      setRenameOpen(null);
+      setDialogErr('');
+      // localStorage 里存的收起状态用的是分类名，同步更新
+      try {
+        const saved = localStorage.getItem('wb_tree_collapsed');
+        if (saved) {
+          const arr = JSON.parse(saved) as string[];
+          if (arr.includes(oldName)) {
+            localStorage.setItem('wb_tree_collapsed',
+              JSON.stringify(arr.map((n) => (n === oldName ? renameName.trim() : n))));
+          }
+        }
+        setCollapsed((prev) => {
+          if (!prev.has(oldName)) return prev;
+          const next = new Set(prev);
+          next.delete(oldName);
+          next.add(renameName.trim());
+          return next;
+        });
+      } catch { /* ignore */ }
+      api.scenes().then(setScenes).catch(() => {});
+      refreshCats();
+    } catch (e) { setDialogErr(String(e instanceof Error ? e.message : e)); }
   }
 
   async function moveSceneTo(catName: string) {
@@ -150,6 +183,18 @@ export default function App() {
                 <span className="rail-arrow">{isCollapsed ? '▸' : '▾'}</span>
                 <span className="rail-cat-name">{cat}</span>
                 <span className="rail-cat-n">{list.length}</span>
+                {catInfo?.registered && (
+                  <span
+                    className="rail-cat-ren"
+                    title="重命名"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setRenameOpen(catInfo);
+                      setRenameName(catInfo.name);
+                      setDialogErr('');
+                    }}
+                  >✎</span>
+                )}
                 {canDelete && (
                   <span
                     className="rail-cat-del"
@@ -227,6 +272,29 @@ export default function App() {
             <div className="dlg-actions">
               <button className="dlg-btn" onClick={() => setNewCatOpen(false)}>取消</button>
               <button className="dlg-btn solid" onClick={createCategory}>建好了</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {renameOpen && (
+        <div className="dlg-mask" onClick={() => setRenameOpen(null)}>
+          <div className="dlg-card" onClick={(e) => e.stopPropagation()}>
+            <div className="dlg-title">分类重命名</div>
+            <p className="dlg-desc">
+              把「{renameOpen.name}」改成新名字。挂在下面的 {renameOpen.sceneCount} 个场景会跟着走，
+              它们的记忆目录名不变（只改菜单里的分类归属）。
+            </p>
+            <label className="dlg-label">新分类名</label>
+            <input
+              className="dlg-input" autoFocus value={renameName}
+              onChange={(e) => setRenameName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && renameCategory()}
+            />
+            {dialogErr && <div className="login-error">{dialogErr}</div>}
+            <div className="dlg-actions">
+              <button className="dlg-btn" onClick={() => setRenameOpen(null)}>取消</button>
+              <button className="dlg-btn solid" onClick={renameCategory}>改名</button>
             </div>
           </div>
         </div>

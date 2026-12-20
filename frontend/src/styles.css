@@ -1167,6 +1167,15 @@ body {
 }
 .rail-item:hover .rail-move { opacity: 1; }
 .rail-move:hover { color: var(--accent); }
+.rail-cat-ren {
+  flex: none;
+  color: var(--text-dim);
+  font-size: 11px;
+  opacity: 0;
+  padding: 0 4px;
+}
+.rail-cat:hover .rail-cat-ren { opacity: 1; }
+.rail-cat-ren:hover { color: var(--accent); }
 .rail-cat-del {
   flex: none;
   color: var(--text-dim);
@@ -1174,7 +1183,16 @@ body {
   opacity: 0;
   padding: 0 4px;
 }
-.rail-cat:hover .rail-cat-del { opacity: 1; }
+.rail-cat:hover .rail-cat-ren {
+  flex: none;
+  color: var(--text-dim);
+  font-size: 11px;
+  opacity: 0;
+  padding: 0 4px;
+}
+.rail-cat:hover .rail-cat-ren { opacity: 1; }
+.rail-cat-ren:hover { color: var(--accent); }
+.rail-cat-del { opacity: 1; }
 .rail-cat-del:hover { color: #c0524a; }
 
 .dlg-mask {
