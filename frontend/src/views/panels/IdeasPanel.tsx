@@ -37,9 +37,6 @@ export default function IdeasPanel() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState('');
 
-  const [draft, setDraft] = useState('');
-  const [tags, setTags] = useState('');
-
   const [edit, setEdit] = useState<Idea | null>(null);
   const [detail, setDetail] = useState<Idea | null>(null);
 
@@ -58,20 +55,6 @@ export default function IdeasPanel() {
   }, [status, q, page, size]);
 
   useEffect(() => { reload(); }, [reload]);
-
-  async function add() {
-    if (!draft.trim()) return;
-    setBusy(true);
-    try {
-      await api.addIdea(draft.trim(), tags.trim());
-      setDraft('');
-      setTags('');
-      setPage(1);
-      await reload();
-      setMsg('✓ 已记入');
-    } catch (e) { setMsg(String(e)); }
-    setBusy(false);
-  }
 
   async function saveEdit() {
     if (!edit) return;
@@ -122,24 +105,6 @@ export default function IdeasPanel() {
         <span className="ib-spacer" />
         <button className="bs-btn" disabled={busy} onClick={reload}>刷新</button>
         <button className="bs-btn solid" disabled={busy} onClick={doExport}>导出 MD</button>
-      </div>
-
-      <div className="ib-new">
-        <input
-          className="ib-input grow"
-          placeholder="记个想法…"
-          value={draft}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && add()}
-        />
-        <input
-          className="ib-input tags"
-          placeholder="标签（顿号分隔）"
-          value={tags}
-          onChange={(e) => setTags(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && add()}
-        />
-        <button className="bs-btn solid" disabled={busy || !draft.trim()} onClick={add}>记入</button>
       </div>
 
       <div className="ib-filter">
