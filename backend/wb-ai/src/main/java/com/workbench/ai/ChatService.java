@@ -45,7 +45,7 @@ public class ChatService {
 
     private static final int HISTORY_LIMIT = 20;
 
-    private final ChatClient chatClient;
+    private final ChatClientManager clientManager;
     private final MemoryReader memory;
     private final ChatSessionRepository sessions;
     private final ChatMessageRepository messages;
@@ -57,12 +57,12 @@ public class ChatService {
     private final MemoryWriter memoryWriter;
     private final ToolInvocationRepository toolInvocations;
 
-    public ChatService(ChatClient chatClient, MemoryReader memory,
+    public ChatService(ChatClientManager clientManager, MemoryReader memory,
                        ChatSessionRepository sessions, ChatMessageRepository messages,
                        com.workbench.domain.scene.SceneRepository scenes,
                        AuthorityService authority, DispatchService dispatch, IdeasService ideas,
                        MemoryWriter memoryWriter, ToolInvocationRepository toolInvocations) {
-        this.chatClient = chatClient;
+        this.clientManager = clientManager;
         this.memory = memory;
         this.sessions = sessions;
         this.messages = messages;
@@ -121,7 +121,7 @@ public class ChatService {
                 memory, memoryWriter, tracer, sessionId, session.sceneId(), admin, callerId);
 
         StringBuilder full = new StringBuilder();
-        Flux<ChatEvent> tokens = chatClient.prompt()
+        Flux<ChatEvent> tokens = clientManager.chatClient().prompt()
                 .system(system)
                 .messages(history)
                 .user(content)

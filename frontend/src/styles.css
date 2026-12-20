@@ -539,6 +539,13 @@ body {
 .st-k { flex: none; width: 60px; color: var(--text-dim); }
 .st-key { color: var(--accent); }
 .st-path { word-break: break-all; color: var(--text-dim); }
+.st-input {
+  flex: 1; min-width: 0; font: inherit; font-size: 12px;
+  border: 1px solid var(--border); border-radius: 8px;
+  padding: 5px 9px; background: var(--bg-soft); color: var(--text); outline: none;
+}
+.st-input:focus { border-color: #7c5cff; }
+.st-actions { display: flex; align-items: center; gap: 8px; }
 .st-note { font-size: 11px; color: var(--text-dim); border-top: 1px dashed var(--border); padding-top: 8px; }
 
 /* ── 认证：登录页 / 用户信息 ─────────────────────────────── */

@@ -117,6 +117,8 @@ export const api = {
   overview: () => get<OverviewData>('/api/overview'),
   authorityRules: () => get<AuthorityRules>('/api/authority/rules'),
   trash: () => get<TrashItem[]>('/api/trash'),
+  updateSettings: (fields: { model?: string; baseUrl?: string; apiKey?: string }) =>
+    post<{ updated: boolean }>('/api/settings', fields),
   projectList: (sceneId: string, dir: string) =>
     get<ProjectEntry[]>(`/api/project/list?scene=${encodeURIComponent(sceneId)}&dir=${encodeURIComponent(dir)}`),
   projectCreate: (sceneId: string, dir: string, name: string, kind: 'dir' | 'file') =>

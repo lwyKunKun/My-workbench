@@ -164,7 +164,7 @@ export interface DashboardStats {
 
 /** 设置（key 永不回显明文） */
 export interface Settings {
-  llm: { model: string; baseUrl: string; apiKey: string };
+  llm: { model: string; baseUrl: string; apiKey: string; overridden: boolean };
   memoryRoot: string;
 }
 

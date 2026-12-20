@@ -29,5 +29,11 @@
       <groupId>org.springframework.ai</groupId>
       <artifactId>spring-ai-starter-model-openai</artifactId>
     </dependency>
+    <!-- Spring AI 2.1 底层是 openai-java（core 只有接口），热切换客户端需要 okhttp 实现 -->
+    <dependency>
+      <groupId>com.openai</groupId>
+      <artifactId>openai-java-client-okhttp</artifactId>
+      <version>4.101.0</version>
+    </dependency>
   </dependencies>
 </project>

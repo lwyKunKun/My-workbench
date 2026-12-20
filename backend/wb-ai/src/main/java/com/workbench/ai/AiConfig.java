@@ -8,8 +8,6 @@ import org.springframework.context.annotation.Configuration;
 @Configuration
 public class AiConfig {
 
-    @Bean
-    public ChatClient chatClient(ChatClient.Builder builder) {
-        return builder.build();
-    }
+    // ChatClient 不再作为固定 bean：由 ChatClientManager 按配置签名动态构建
+    // （设置页改模型/端点/Key 立即生效）。默认 OpenAiChatModel 由 starter 自动配置。
 }

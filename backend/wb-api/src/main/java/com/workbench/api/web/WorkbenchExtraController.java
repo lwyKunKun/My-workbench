@@ -3,6 +3,10 @@ package com.workbench.api.web;
 import com.workbench.application.dashboard.DashboardService;
 import com.workbench.application.doctor.DoctorService;
 import com.workbench.application.score.ScorecardsService;
+import com.workbench.api.security.Caller;
+import com.workbench.api.security.JwtAuthFilter;
+import com.workbench.application.settings.LlmSettingsService;
+import org.springframework.security.core.Authentication;
 import com.workbench.application.weekly.WeeklyService;
 import com.workbench.domain.score.Scorecard;
 import org.springframework.beans.factory.annotation.Value;
@@ -25,27 +29,19 @@ public class WorkbenchExtraController {
     private final DashboardService dashboard;
     private final WeeklyService weekly;
     private final ScorecardsService scorecards;
+    private final LlmSettingsService llmSettings;
     private final String memoryRoot;
-    private final String llmModel;
-    private final String llmBaseUrl;
-    private final String llmKeyMasked;
 
     public WorkbenchExtraController(DoctorService doctor, DashboardService dashboard,
                                     WeeklyService weekly, ScorecardsService scorecards,
-                                    @Value("${workbench.memory-root}") String memoryRoot,
-                                    @Value("${spring.ai.openai.chat.options.model}") String llmModel,
-                                    @Value("${spring.ai.openai.base-url}") String llmBaseUrl,
-                                    @Value("${spring.ai.openai.api-key:}") String apiKey) {
+                                    LlmSettingsService llmSettings,
+                                    @Value("${workbench.memory-root}") String memoryRoot) {
         this.doctor = doctor;
         this.dashboard = dashboard;
         this.weekly = weekly;
         this.scorecards = scorecards;
+        this.llmSettings = llmSettings;
         this.memoryRoot = memoryRoot;
-        this.llmModel = llmModel;
-        this.llmBaseUrl = llmBaseUrl;
-        // key 永不回显明文（旧系统设置页同款规矩）
-        this.llmKeyMasked = apiKey == null || apiKey.length() < 10
-                ? "（未配置）" : apiKey.substring(0, 8) + "…";
     }
 
     @GetMapping("/api/doctor/{scene}")
@@ -86,15 +82,24 @@ public class WorkbenchExtraController {
         return Map.of("deleted", id);
     }
 
-    /** 设置（只读展示；key 永不回显明文）。 */
+    /** 设置展示（key 永不回显明文）。 */
     @GetMapping("/api/settings")
     public Map<String, Object> settings() {
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("llm", Map.of(
-                "model", llmModel,
-                "baseUrl", llmBaseUrl,
-                "apiKey", llmKeyMasked));
+        m.put("llm", llmSettings.display());
         m.put("memoryRoot", memoryRoot);
         return m;
+    }
+
+    /** 更新模型覆盖（立即生效）。空串=清除覆盖回落默认。 */
+    @PostMapping("/api/settings")
+    public Map<String, Object> updateSettings(@RequestBody Map<String, String> body,
+                                              Authentication auth) {
+        Caller c = JwtAuthFilter.callerOf(auth);
+        if (!c.isAdmin()) {
+            throw new org.springframework.security.access.AccessDeniedException("仅管理员可改配置");
+        }
+        llmSettings.updateModel(body.getOrDefault("model", ""));
+        return Map.of("updated", true);
     }
 }
