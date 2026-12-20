@@ -34,6 +34,18 @@
       <groupId>com.openai</groupId>
       <artifactId>openai-java-client-okhttp</artifactId>
       <version>4.101.0</version>
+      <exclusions>
+        <!-- 传递的 victools 4.38 与 spring-ai 的 5.0 冲突（NoClassDefFound）——钉 5.0 -->
+        <exclusion>
+          <groupId>com.github.victools</groupId>
+          <artifactId>jsonschema-module-jackson</artifactId>
+        </exclusion>
+      </exclusions>
+    </dependency>
+    <dependency>
+      <groupId>com.github.victools</groupId>
+      <artifactId>jsonschema-module-jackson</artifactId>
+      <version>5.0.0</version>
     </dependency>
   </dependencies>
 </project>

@@ -34,8 +34,11 @@ public class ChatClientManager {
         if (!modelOverride.equals(signature)) {
             var builder = ChatClient.builder(springModel);
             if (!modelOverride.isBlank()) {
+                // temperature 显式 1.0：Kimi For Coding 端点只允许 1（Spring AI 默认 0.7 会被拒）；
+                // DeepSeek 对 1 同样合法。不设的话 OpenAiChatOptions 类默认 0.7 会盖掉 model 层的值。
                 builder.defaultOptions(OpenAiChatOptions.builder()
-                        .model(modelOverride));   // 传 Builder（defaultOptions 签名收 Builder）
+                        .model(modelOverride)
+                        .temperature(1.0));
             }
             current = builder.build();
             signature = modelOverride;

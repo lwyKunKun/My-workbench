@@ -38,8 +38,9 @@ workbench.jwt:
 # AI：DeepSeek（OpenAI 兼容协议）。key 从环境变量读（.env / deploy.sh 提供，不进 git）
 spring.ai:
   openai:
-    api-key: ${DEEPSEEK_API_KEY:}
-    base-url: https://api.deepseek.com
+    # OpenAI 兼容端点：默认 DeepSeek，可用 WB_LLM_* 环境变量指向其他厂商（如 Kimi）
+    api-key: ${WB_LLM_API_KEY:${DEEPSEEK_API_KEY:}}
+    base-url: ${WB_LLM_BASE_URL:https://api.deepseek.com}
     chat:
       options:
         model: ${WB_LLM_MODEL:deepseek-chat}
