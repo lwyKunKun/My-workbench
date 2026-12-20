@@ -19,10 +19,15 @@ import SettingsPanel from './SettingsPanel';
 
 /**
  * 面板注册表——type → 渲染器（对齐旧系统 PANELS.* 的机制）。
- * 阶段 1：identity / memory / indexmap 三种只读 Markdown 面板 + 文件树；
- * harness 等，由 PlaceholderPanel 占位。
+ * expanded：场景网格 ▲ 展开时传入（Chat 进三栏沉浸）。
  */
-export function PanelRenderer({ panel, sceneId }: { panel: Panel; sceneId: string }) {
+export function PanelRenderer({
+  panel, sceneId, expanded = false,
+}: {
+  panel: Panel;
+  sceneId: string;
+  expanded?: boolean;
+}) {
   switch (panel.type) {
     case 'identity':
       return <MarkdownPanel sceneId={sceneId} fileName="身份卡.md" />;
@@ -41,8 +46,8 @@ export function PanelRenderer({ panel, sceneId }: { panel: Panel; sceneId: strin
       // 书架（阅读场景）：书条目目录
       return <BookshelfPanel />;
     case 'harness':
-      // 旧系统 AI 面板位（iframe 内嵌 dsh）→ 自建 ChatPanel 替代
-      return <ChatPanel sceneId={sceneId} />;
+      // 旧系统 AI 面板位 → 自建 ChatPanel；展开时三栏沉浸
+      return <ChatPanel sceneId={sceneId} immersive={expanded} />;
     case 'dispatch':
       return <DispatchPanel sceneId={sceneId} />;
     case 'todo':

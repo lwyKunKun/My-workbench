@@ -82,7 +82,7 @@ export default function SceneWorkspace({ scene }: { scene: Scene }) {
                 </header>
                 {/* 展开时高度放开（占满视口）；平时限高 330 内部滚动 */}
                 <div className={'panel-body' + (expanded ? ' expanded' : '')}>
-                  <PanelRenderer panel={p} sceneId={scene.id} />
+                  <PanelRenderer panel={p} sceneId={scene.id} expanded={expanded} />
                 </div>
               </section>
             );

@@ -1623,3 +1623,59 @@ select.dlg-input { appearance: auto; }
 }
 .chat-chip:disabled { opacity: 0.45; cursor: default; }
 .chat-workbench .chat-input { min-height: 56px; }
+
+/* ── Chat 沉浸三栏（面板 ▲ 展开）────────────────────────── */
+
+.chat-wrap.chat-workbench.immersive {
+  height: 100%;
+  min-height: 0;
+}
+.chat-workbench.immersive .chat-rail {
+  width: 168px;
+}
+.chat-workbench.immersive .chat-main {
+  flex: 1.2;
+  min-width: 280px;
+}
+.chat-side {
+  flex: 0 0 34%;
+  max-width: 420px;
+  min-width: 240px;
+  min-height: 0;
+  border-left: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  background: rgba(0,0,0,0.012);
+}
+.chat-side-sec {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  border-bottom: 1px solid var(--border);
+}
+.chat-side-sec.grow { flex: 1; }
+.chat-side-sec:last-child { border-bottom: 0; }
+.chat-side-h {
+  flex: none;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-dim);
+  padding: 7px 10px;
+  border-bottom: 1px dashed var(--border);
+  letter-spacing: 0.02em;
+}
+.chat-side-body {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px 10px;
+}
+/* 右栏内嵌面板去掉多余外边距 */
+.chat-side-body .pit-wrap,
+.chat-side-body .pj-wrap {
+  font-size: 12px;
+}
+.panel-card.expanded .panel-body.expanded .chat-workbench.immersive {
+  height: 100%;
+}

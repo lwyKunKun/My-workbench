@@ -4,6 +4,8 @@ import remarkGfm from 'remark-gfm';
 import { emitMemoryChanged } from '../../lib/wbEvents';
 import { api, streamChat } from '../../services/api';
 import type { ChatMessage, ChatSession, ToolInvocation } from '../../types/api';
+import ProjectInfoPanel from './ProjectInfoPanel';
+import ProjectPanel from './ProjectPanel';
 
 /** 流式工具过程（本轮）。 */
 type LiveTool = {
@@ -14,9 +16,10 @@ type LiveTool = {
 };
 
 /**
- * AI 会话面板 —— Orca 风：左轨会话 + 主区对话 + 工具时间线卡片。
+ * AI 会话面板 —— Orca 风：左轨会话 + 主区对话 + 工具时间线。
+ * immersive=true（网格 ▲ 展开）时右侧加 §〇 / 项目目录，成三栏沉浸。
  */
-export default function ChatPanel({ sceneId }: { sceneId: string }) {
+export default function ChatPanel({ sceneId, immersive = false }: { sceneId: string; immersive?: boolean }) {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [activeId, setActiveId] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -29,6 +32,8 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
   /** 本轮结束后挂到 assistant 气泡上的工具（本地，刷新后靠 histTools）。 */
   const [frozenTools, setFrozenTools] = useState<LiveTool[]>([]);
   const [railOpen, setRailOpen] = useState(true);
+  // 沉浸三栏时左轨保持打开
+  const showRail = immersive || railOpen;
   const [expandedTool, setExpandedTool] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -229,13 +234,17 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
   }
 
   return (
-    <div className={'chat-wrap chat-workbench' + (railOpen ? '' : ' rail-collapsed')}>
+    <div className={'chat-wrap chat-workbench'
+      + (showRail ? '' : ' rail-collapsed')
+      + (immersive ? ' immersive' : '')}>
       {/* ── 左轨：会话列表 ───────────────────────── */}
       <aside className="chat-rail">
         <div className="chat-rail-head">
           <span className="chat-rail-title">会话</span>
           <button className="chat-rail-btn" onClick={newSession} title="新建会话">＋</button>
-          <button className="chat-rail-btn" onClick={() => setRailOpen(false)} title="收起">‹</button>
+          {!immersive && (
+            <button className="chat-rail-btn" onClick={() => setRailOpen(false)} title="收起">‹</button>
+          )}
         </div>
         <div className="chat-rail-list">
           {orderedSessions.map((s) => {
@@ -268,7 +277,7 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
         </div>
       </aside>
 
-      {!railOpen && (
+      {!showRail && !immersive && (
         <button className="chat-rail-expand" onClick={() => setRailOpen(true)} title="展开会话轨">
           ›
         </button>
@@ -396,6 +405,24 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
           </div>
         </div>
       </div>
+
+      {/* ── 右栏（仅 ▲ 沉浸）：§〇 + 项目目录 ─────────── */}
+      {immersive && (
+        <aside className="chat-side">
+          <div className="chat-side-sec grow">
+            <div className="chat-side-h">📋 项目信息 · §〇</div>
+            <div className="chat-side-body">
+              <ProjectInfoPanel sceneId={sceneId} />
+            </div>
+          </div>
+          <div className="chat-side-sec grow">
+            <div className="chat-side-h">📁 项目目录</div>
+            <div className="chat-side-body">
+              <ProjectPanel sceneId={sceneId} />
+            </div>
+          </div>
+        </aside>
+      )}
     </div>
   );
 }
