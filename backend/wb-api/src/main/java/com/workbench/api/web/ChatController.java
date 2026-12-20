@@ -6,6 +6,7 @@ import com.workbench.api.security.Caller;
 import com.workbench.api.security.JwtAuthFilter;
 import com.workbench.domain.chat.ChatMessage;
 import com.workbench.domain.chat.ChatSession;
+import com.workbench.domain.toolinv.ToolInvocation;
 import org.springframework.http.MediaType;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.security.core.Authentication;
@@ -62,6 +63,13 @@ public class ChatController {
     public List<ChatMessage> messages(@PathVariable String id, Authentication auth) {
         Caller c = JwtAuthFilter.callerOf(auth);
         return chat.messagesOf(id, c.userId(), c.isAdmin());
+    }
+
+    /** 会话工具调用时间线（落库记录，供面板回放）。 */
+    @GetMapping("/api/chat/sessions/{id}/tools")
+    public List<ToolInvocation> tools(@PathVariable String id, Authentication auth) {
+        Caller c = JwtAuthFilter.callerOf(auth);
+        return chat.toolsOf(id, c.userId(), c.isAdmin());
     }
 
     /** 发送消息 → SSE 流（event: token/done/error，data: JSON）。 */

@@ -1,37 +1,49 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { api, streamChat } from '../../services/api';
-import type { ChatMessage, ChatSession } from '../../types/api';
+import type { ChatMessage, ChatSession, ToolInvocation } from '../../types/api';
+
+/** 流式工具过程（本轮）。 */
+type LiveTool = {
+  key: string;
+  name: string;
+  summary: string;
+  state: 'run' | 'done' | 'error';
+};
 
 /**
- * AI 会话面板（替代旧 harness iframe）。
- * 会话按场景隔离；流式渲染 + 工具调用由后端透明完成（阶段 3 加权限门）。
+ * AI 会话面板 —— Orca 风：左轨会话 + 主区对话 + 工具时间线卡片。
  */
 export default function ChatPanel({ sceneId }: { sceneId: string }) {
   const [sessions, setSessions] = useState<ChatSession[]>([]);
   const [activeId, setActiveId] = useState('');
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [histTools, setHistTools] = useState<ToolInvocation[]>([]);
   const active = sessions.find((x) => x.id === activeId);
   const [draft, setDraft] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [streamText, setStreamText] = useState('');
-  // 工具过程条：本轮 agent 调用的工具（⚙ 运行中 / ✓ 完成）
-  const [toolActs, setToolActs] = useState<Array<{ name: string; state: 'run' | 'done' }>>([]);
+  const [liveTools, setLiveTools] = useState<LiveTool[]>([]);
+  /** 本轮结束后挂到 assistant 气泡上的工具（本地，刷新后靠 histTools）。 */
+  const [frozenTools, setFrozenTools] = useState<LiveTool[]>([]);
+  const [railOpen, setRailOpen] = useState(true);
+  const [expandedTool, setExpandedTool] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
-  // 场景切换 → 拉会话列表，自动选最近一个；没有就新建
   useEffect(() => {
     let alive = true;
     setSessions([]);
     setActiveId('');
     setMessages([]);
+    setHistTools([]);
+    setLiveTools([]);
+    setFrozenTools([]);
     api.chatSessions(sceneId)
       .then(async (list) => {
         if (!alive) return;
         setSessions(list);
-        // 常驻语义：优先钉住的会话，其次最近的
         const preferred = list.find((x) => x.pinned) ?? list[0];
         if (preferred) {
           setActiveId(preferred.id);
@@ -42,24 +54,40 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
           setActiveId(created.id);
         }
       })
-      .catch(() => { /* 后端未就绪等场景静默 */ });
+      .catch(() => { /* 静默 */ });
     return () => { alive = false; };
   }, [sceneId]);
 
-  // 会话切换 → 拉历史
   useEffect(() => {
     if (!activeId) return;
     let alive = true;
+    setFrozenTools([]);
+    setLiveTools([]);
     api.chatMessages(activeId)
       .then((list) => { if (alive) setMessages(list); })
       .catch(() => { if (alive) setMessages([]); });
+    api.chatTools(activeId)
+      .then((list) => { if (alive) setHistTools(list); })
+      .catch(() => { if (alive) setHistTools([]); });
     return () => { alive = false; };
   }, [activeId]);
 
-  // 流式期间滚到底
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [messages.length, streamText]);
+  }, [messages.length, streamText, liveTools.length]);
+
+  const orderedSessions = useMemo(() => {
+    const pinned = sessions.filter((s) => s.pinned);
+    const headless = sessions.filter((s) => !s.pinned && isHeadless(s.title));
+    const rest = sessions.filter((s) => !s.pinned && !isHeadless(s.title));
+    return [...pinned, ...rest, ...headless];
+  }, [sessions]);
+
+  /** 历史工具按时间正序，挂在时间线顶部（本会话轨迹）。 */
+  const histAsc = useMemo(
+    () => [...histTools].sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt))),
+    [histTools],
+  );
 
   async function send() {
     const content = draft.trim();
@@ -70,33 +98,48 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
     }]);
     setStreaming(true);
     setStreamText('');
-    setToolActs([]);
+    setLiveTools([]);
+    setFrozenTools([]);
     const abort = new AbortController();
     abortRef.current = abort;
+    const collected: LiveTool[] = [];
     try {
       await streamChat(activeId, content, (event, text) => {
         if (event === 'token') setStreamText((s) => s + text);
         else if (event === 'error') setStreamText((s) => s + `\n\n⚠ ${text}`);
         else if (event === 'tool_start' || event === 'tool_result') {
           let name = '';
-          try { name = JSON.parse(text).name ?? ''; } catch { name = ''; }
-          setToolActs((list) => {
-            if (event === 'tool_start') return [...list, { name, state: 'run' }];
-            const next = [...list];
-            for (let i = next.length - 1; i >= 0; i--) {
-              if (next[i].name === name && next[i].state === 'run') {
-                next[i] = { ...next[i], state: 'done' };
+          let summary = '';
+          try {
+            const j = JSON.parse(text);
+            name = j.name ?? '';
+            summary = j.summary ?? '';
+          } catch { /* ignore */ }
+          if (event === 'tool_start') {
+            const item: LiveTool = {
+              key: `${name}-${Date.now()}-${collected.length}`,
+              name, summary, state: 'run',
+            };
+            collected.push(item);
+            setLiveTools([...collected]);
+          } else {
+            for (let i = collected.length - 1; i >= 0; i--) {
+              if (collected[i].name === name && collected[i].state === 'run') {
+                collected[i] = {
+                  ...collected[i],
+                  state: 'done',
+                  summary: summary || collected[i].summary,
+                };
                 break;
               }
             }
-            return next;
-          });
+            setLiveTools([...collected]);
+          }
         }
       }, abort.signal);
     } catch (e) {
       if (!abort.signal.aborted) setStreamText((s) => s + `\n\n⚠ ${String(e)}`);
     } finally {
-      // 流结束：把累计文本固化为一条 assistant 消息
       setStreamText((final) => {
         if (final.trim()) {
           setMessages((m) => [...m, {
@@ -106,8 +149,12 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
         }
         return '';
       });
+      setFrozenTools([...collected]);
+      setLiveTools([]);
       setStreaming(false);
       abortRef.current = null;
+      // 刷新落库工具轨迹
+      api.chatTools(activeId).then(setHistTools).catch(() => {});
     }
   }
 
@@ -115,13 +162,15 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
     abortRef.current?.abort();
   }
 
-  async function togglePin() {
-    if (!activeId) return;
-    const target = !active?.pinned;
-    await api.pinSession(activeId, target);
+  async function togglePin(id?: string) {
+    const sid = id || activeId;
+    if (!sid) return;
+    const cur = sessions.find((x) => x.id === sid);
+    const target = !cur?.pinned;
+    await api.pinSession(sid, target);
     setSessions((list) => list.map((x) =>
       x.sceneId === sceneId
-        ? { ...x, pinned: target ? x.id === activeId : false }
+        ? { ...x, pinned: target ? x.id === sid : false }
         : x));
   }
 
@@ -130,76 +179,216 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
     setSessions((s) => [created, ...s]);
     setActiveId(created.id);
     setMessages([]);
+    setHistTools([]);
+    setFrozenTools([]);
   }
 
   return (
-    <div className="chat-wrap">
-      <div className="chat-sessions">
-        <select
-          value={activeId}
-          onChange={(e) => setActiveId(e.target.value)}
-          className="chat-session-select"
-        >
-          {sessions.map((s) => (
-            <option key={s.id} value={s.id}>{(s.pinned ? '📌 ' : '') + s.title}</option>
-          ))}
-        </select>
-        <button
-          className={'chat-pin' + (active?.pinned ? ' pinned' : '')}
-          title={active?.pinned ? '取消常驻（取消后回到最近优先）' : '钉住为场景常驻会话'}
-          onClick={togglePin}
-        >{active?.pinned ? '📌' : '📍'}</button>
-        <button className="chat-new" onClick={newSession} title="新建会话">＋</button>
-      </div>
+    <div className={'chat-wrap chat-workbench' + (railOpen ? '' : ' rail-collapsed')}>
+      {/* ── 左轨：会话列表 ───────────────────────── */}
+      <aside className="chat-rail">
+        <div className="chat-rail-head">
+          <span className="chat-rail-title">会话</span>
+          <button className="chat-rail-btn" onClick={newSession} title="新建会话">＋</button>
+          <button className="chat-rail-btn" onClick={() => setRailOpen(false)} title="收起">‹</button>
+        </div>
+        <div className="chat-rail-list">
+          {orderedSessions.map((s) => {
+            const headless = isHeadless(s.title);
+            return (
+              <button
+                key={s.id}
+                type="button"
+                className={'chat-rail-item'
+                  + (s.id === activeId ? ' active' : '')
+                  + (s.pinned ? ' pinned' : '')
+                  + (headless ? ' headless' : '')}
+                onClick={() => setActiveId(s.id)}
+              >
+                <span className="chat-rail-mark">
+                  {s.pinned ? '📌' : headless ? '🤖' : '💬'}
+                </span>
+                <span className="chat-rail-name" title={s.title}>{s.title}</span>
+                <span
+                  className={'chat-rail-pin' + (s.pinned ? ' on' : '')}
+                  title={s.pinned ? '取消钉住' : '钉为常驻'}
+                  onClick={(e) => { e.stopPropagation(); togglePin(s.id); }}
+                >{s.pinned ? '★' : '☆'}</span>
+              </button>
+            );
+          })}
+          {orderedSessions.length === 0 && (
+            <div className="chat-rail-empty">暂无会话</div>
+          )}
+        </div>
+      </aside>
 
-      <div className="chat-flow">
-        {messages.length === 0 && !streaming && (
-          <div className="chat-empty">开场已读身份卡与 §〇 交接——直接说事</div>
-        )}
-        {messages.map((m) => (
-          <div key={m.id} className={'chat-msg ' + m.role}>
-            {m.role === 'assistant'
-              ? <div className="md-body"><Markdown remarkPlugins={[remarkGfm]}>{m.content}</Markdown></div>
-              : m.content}
-          </div>
-        ))}
-        {streaming && toolActs.length > 0 && (
-          <div className="chat-tools">
-            {toolActs.map((t, i) => (
-              <span key={i} className={'chat-tool ' + (t.state === 'run' ? 'run' : 'done')}>
-                {t.state === 'run' ? '⚙' : '✓'} {t.name}{t.state === 'run' ? '…' : ''}
-              </span>
-            ))}
-          </div>
-        )}
-        {streaming && (
-          <div className="chat-msg assistant streaming">
-            {streamText
-              ? <div className="md-body"><Markdown remarkPlugins={[remarkGfm]}>{streamText}</Markdown></div>
-              : <span className="chat-typing">{toolActs.length ? '干活中…' : '思考中…'}</span>}
-          </div>
-        )}
-        <div ref={bottomRef} />
-      </div>
+      {!railOpen && (
+        <button className="chat-rail-expand" onClick={() => setRailOpen(true)} title="展开会话轨">
+          ›
+        </button>
+      )}
 
-      <div className="chat-input-row">
-        <textarea
-          className="chat-input"
-          value={draft}
-          placeholder="说事…（Enter 发送，Shift+Enter 换行）"
-          rows={2}
-          onChange={(e) => setDraft(e.target.value)}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              send();
-            }
-          }}
-        />
-        {streaming
-          ? <button className="chat-send stop" onClick={stop}>停止</button>
-          : <button className="chat-send" onClick={send} disabled={!draft.trim()}>发送</button>}
+      {/* ── 主区 ─────────────────────────────────── */}
+      <div className="chat-main">
+        <div className="chat-ctx">
+          <span className="chat-ctx-scene">{sceneId}</span>
+          {active?.pinned && <span className="chat-ctx-tag">常驻</span>}
+          {active && isHeadless(active.title) && <span className="chat-ctx-tag headless">无头</span>}
+          <span className="chat-ctx-title">{active?.title || '…'}</span>
+        </div>
+
+        <div className="chat-flow">
+          {messages.length === 0 && !streaming && histAsc.length === 0 && (
+            <div className="chat-empty">开场已读身份卡与 §〇 交接——直接说事</div>
+          )}
+
+          {/* 历史工具轨迹（本会话曾调用过的工具，可展开） */}
+          {histAsc.length > 0 && !streaming && frozenTools.length === 0 && (
+            <div className="tt-block hist">
+              <div className="tt-block-h">本会话工具轨迹 · {histAsc.length}</div>
+              {histAsc.slice(-12).map((t) => (
+                <ToolCard
+                  key={t.id}
+                  name={t.toolName}
+                  summary={t.resultText || ''}
+                  state={t.status === 'error' ? 'error' : 'done'}
+                  meta={`${t.elapsedMs}ms`}
+                  expanded={expandedTool === `h-${t.id}`}
+                  onToggle={() => setExpandedTool(expandedTool === `h-${t.id}` ? null : `h-${t.id}`)}
+                />
+              ))}
+            </div>
+          )}
+
+          {messages.map((m, idx) => {
+            const isLastAssistant = m.role === 'assistant'
+              && idx === messages.length - 1
+              && !streaming
+              && frozenTools.length > 0;
+            return (
+              <div key={m.id} className="chat-turn">
+                {isLastAssistant && (
+                  <div className="tt-block">
+                    <div className="tt-block-h">本轮工具 · {frozenTools.length}</div>
+                    {frozenTools.map((t) => (
+                      <ToolCard
+                        key={t.key}
+                        name={t.name}
+                        summary={t.summary}
+                        state={t.state}
+                        expanded={expandedTool === t.key}
+                        onToggle={() => setExpandedTool(expandedTool === t.key ? null : t.key)}
+                      />
+                    ))}
+                  </div>
+                )}
+                <div className={'chat-msg ' + m.role}>
+                  {m.role === 'assistant'
+                    ? <div className="md-body"><Markdown remarkPlugins={[remarkGfm]}>{m.content}</Markdown></div>
+                    : m.content}
+                </div>
+              </div>
+            );
+          })}
+
+          {/* 流式：工具时间线 + 助手气泡 */}
+          {streaming && liveTools.length > 0 && (
+            <div className="tt-block live">
+              <div className="tt-block-h">正在调用 · {liveTools.filter((t) => t.state === 'run').length} 运行中</div>
+              {liveTools.map((t) => (
+                <ToolCard
+                  key={t.key}
+                  name={t.name}
+                  summary={t.summary}
+                  state={t.state}
+                  expanded={expandedTool === t.key}
+                  onToggle={() => setExpandedTool(expandedTool === t.key ? null : t.key)}
+                />
+              ))}
+            </div>
+          )}
+          {streaming && (
+            <div className="chat-msg assistant streaming">
+              {streamText
+                ? <div className="md-body"><Markdown remarkPlugins={[remarkGfm]}>{streamText}</Markdown></div>
+                : <span className="chat-typing">{liveTools.length ? '干活中…' : '思考中…'}</span>}
+            </div>
+          )}
+          <div ref={bottomRef} />
+        </div>
+
+        <div className="chat-input-row">
+          <textarea
+            className="chat-input"
+            value={draft}
+            placeholder="说事…（Enter 发送，Shift+Enter 换行）"
+            rows={2}
+            onChange={(e) => setDraft(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                send();
+              }
+            }}
+          />
+          {streaming
+            ? <button className="chat-send stop" onClick={stop}>停止</button>
+            : <button className="chat-send" onClick={send} disabled={!draft.trim()}>发送</button>}
+        </div>
       </div>
     </div>
   );
+}
+
+function ToolCard({
+  name, summary, state, meta, expanded, onToggle,
+}: {
+  name: string;
+  summary: string;
+  state: 'run' | 'done' | 'error';
+  meta?: string;
+  expanded: boolean;
+  onToggle: () => void;
+}) {
+  const kind = toolKind(name);
+  return (
+    <button type="button" className={'tt-card kind-' + kind + ' st-' + state} onClick={onToggle}>
+      <span className="tt-ico">{state === 'run' ? '⚙' : state === 'error' ? '⚠' : '✓'}</span>
+      <span className="tt-name">{name}</span>
+      {meta && <span className="tt-meta">{meta}</span>}
+      <span className="tt-sum">{summary || labelOf(name)}</span>
+      {expanded && summary && (
+        <div className="tt-detail" onClick={(e) => e.stopPropagation()}>{summary}</div>
+      )}
+    </button>
+  );
+}
+
+function isHeadless(title: string): boolean {
+  return title.startsWith('无头') || title.includes('无头 ·');
+}
+
+function toolKind(name: string): string {
+  if (/write|create|refresh|dispatch|upload|delete|rename/i.test(name)) return 'write';
+  if (/list|read|identity|project_info|memory|file/i.test(name)) return 'read';
+  if (/dispatch|idea/i.test(name)) return 'act';
+  return 'other';
+}
+
+function labelOf(name: string): string {
+  const map: Record<string, string> = {
+    read_identity: '读取身份卡',
+    read_project_info: '读取项目信息',
+    read_memory_file: '读记忆文件',
+    write_memory_file: '写记忆文件',
+    refresh_handoff: '刷新 §〇 交接',
+    list_project_files: '列项目目录',
+    read_project_file: '读项目文件',
+    write_project_file: '写项目文件',
+    create_project_dir: '建项目文件夹',
+    create_dispatch: '派单',
+    add_idea: '记想法',
+  };
+  return map[name] || name;
 }

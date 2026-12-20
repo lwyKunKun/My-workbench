@@ -234,6 +234,19 @@ export interface ProjectEntry {
   modifiedAt: number;
 }
 
+/** 会话工具调用留痕（时间线回放） */
+export interface ToolInvocation {
+  id: number;
+  sessionId: string;
+  messageId: number | null;
+  toolName: string;
+  argsJson: string;
+  resultText: string;
+  status: string;
+  elapsedMs: number;
+  createdAt: string;
+}
+
 /** 主动型 Agent 运行留痕 */
 export interface AgentRun {
   id: number;

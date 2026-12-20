@@ -1,7 +1,7 @@
 // API 调用层——前端只经此层访问后端；类型来自 ../types
 
 import type {
-  ActLog, AuthorityRules, Book, BookshelfData, CategoryInfo, ChatMessage, ChatSession,
+  ActLog, AuthorityRules, Book, BookshelfData, CategoryInfo, ChatMessage, ChatSession, ToolInvocation,
   CheckItem, DashboardStats, DispatchOrder, AgentRun, FileNode, Health, Idea, OverviewData, Panel, ProjectEntry, TrashItem,
   PermissionRequest, Scene, Scorecard, Settings, WriteLog,
 } from '../types/api';
@@ -87,6 +87,8 @@ export const api = {
     post<ChatSession>('/api/chat/sessions', { sceneId }),
   chatMessages: (sessionId: string) =>
     get<ChatMessage[]>(`/api/chat/sessions/${encodeURIComponent(sessionId)}/messages`),
+  chatTools: (sessionId: string) =>
+    get<ToolInvocation[]>(`/api/chat/sessions/${encodeURIComponent(sessionId)}/tools`),
   pinSession: (sessionId: string, pinned: boolean) =>
     post<{ pinned: boolean }>(`/api/chat/sessions/${encodeURIComponent(sessionId)}/${pinned ? 'pin' : 'unpin'}`, {}),
   pendingPermissions: (sessionId?: string) =>

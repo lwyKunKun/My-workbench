@@ -130,6 +130,15 @@ public class ChatService {
         return messages.findBySession(sessionId);
     }
 
+    /** 会话工具调用轨迹（落库回放；倒序存储，前端可反转）。 */
+    public List<com.workbench.domain.toolinv.ToolInvocation> toolsOf(
+            String sessionId, Long callerId, boolean admin) {
+        ChatSession s = sessions.findById(sessionId)
+                .orElseThrow(() -> new java.util.NoSuchElementException("会话不存在"));
+        assertCanUse(s, callerId, admin);
+        return toolInvocations.findBySession(sessionId, 200);
+    }
+
     /** 发送一条用户消息（校验会话归属），返回流式事件。 */
     public Flux<ChatEvent> send(String sessionId, String content, Long callerId, boolean admin) {
         ChatSession session = sessions.findById(sessionId)
