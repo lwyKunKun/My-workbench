@@ -259,15 +259,19 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
                   + (headless ? ' headless' : '')}
                 onClick={() => setActiveId(s.id)}
               >
-                <span className="chat-rail-mark">
-                  {s.pinned ? '📌' : headless ? '🤖' : '💬'}
+                <span className="chat-rail-mark" aria-hidden>
+                  {headless ? '🤖' : '💬'}
                 </span>
-                <span className="chat-rail-name" title={s.title}>{s.title}</span>
-                <span
+                <span className="chat-rail-name" title={s.title}>
+                  {s.title}
+                  {s.pinned && <span className="chat-rail-badge">钉</span>}
+                </span>
+                <button
+                  type="button"
                   className={'chat-rail-pin' + (s.pinned ? ' on' : '')}
-                  title={s.pinned ? '取消钉住' : '钉为常驻'}
+                  title={s.pinned ? '取消常驻钉' : '钉为场景常驻'}
                   onClick={(e) => { e.stopPropagation(); togglePin(s.id); }}
-                >{s.pinned ? '★' : '☆'}</span>
+                >{s.pinned ? '📌' : '📍'}</button>
               </button>
             );
           })}

@@ -1497,18 +1497,48 @@ select.dlg-input { appearance: auto; }
 }
 .chat-rail-item:hover { background: var(--bg-soft); }
 .chat-rail-item.active { background: #efe9ff; color: #5b3cc4; }
+.chat-rail-item.pinned {
+  background: #faf6e8;
+  border: 1px solid #e8d9a8;
+}
+.chat-rail-item.pinned.active { background: #f3e8c8; border-color: #d9c58a; }
 .chat-rail-item.pinned .chat-rail-name { font-weight: 600; }
-.chat-rail-item.headless { opacity: 0.85; }
-.chat-rail-mark { flex: none; font-size: 11px; }
+.chat-rail-item.headless { opacity: 0.9; }
+.chat-rail-mark { flex: none; font-size: 11px; width: 1.1em; text-align: center; }
 .chat-rail-name {
   flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  display: flex; align-items: center; gap: 4px;
+}
+.chat-rail-badge {
+  flex: none;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  padding: 2px 5px;
+  border-radius: 999px;
+  background: #f0d78c;
+  color: #7a5a10;
+  letter-spacing: 0.02em;
 }
 .chat-rail-pin {
-  flex: none; font-size: 10px; color: var(--text-dim); padding: 0 2px;
-  opacity: 0; border-radius: 4px;
+  flex: none;
+  width: 22px; height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  font-size: 12px;
+  line-height: 1;
+  color: var(--text-dim);
+  cursor: pointer;
+  opacity: 0.55;           /* 始终可见，不再 hover 才出现 */
+  padding: 0;
 }
-.chat-rail-item:hover .chat-rail-pin, .chat-rail-pin.on { opacity: 1; }
-.chat-rail-pin.on { color: #b8860b; }
+.chat-rail-item:hover .chat-rail-pin { opacity: 1; background: var(--bg-soft); }
+.chat-rail-pin.on {
+  opacity: 1;
+  color: #b8860b;
+  background: #faf3e0;
+}
 .chat-rail-empty { font-size: 11px; color: var(--text-dim); padding: 10px 8px; }
 
 .chat-rail-expand {
