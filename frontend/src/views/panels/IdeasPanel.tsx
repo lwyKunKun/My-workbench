@@ -119,10 +119,7 @@ export default function IdeasPanel() {
   return (
     <div className="ib-wrap">
       <div className="ib-toolbar">
-        <span className="ib-title">想法库</span>
-        <span className="ib-sub">序号 · 日期 · 想法 · AI 建议</span>
         <span className="ib-spacer" />
-        <span className="ib-count">共 {total} 条</span>
         <button className="bs-btn" disabled={busy} onClick={reload}>刷新</button>
         <button className="bs-btn solid" disabled={busy} onClick={doExport}>导出 MD</button>
       </div>
@@ -155,7 +152,6 @@ export default function IdeasPanel() {
             if (e.key === 'Enter') { setQ(qDraft.trim()); setPage(1); }
           }}
         />
-        <button className="bs-btn" onClick={() => { setQ(qDraft.trim()); setPage(1); }}>搜索</button>
         <select
           className="ib-select"
           value={status}
@@ -164,13 +160,7 @@ export default function IdeasPanel() {
           <option value="">全部状态</option>
           {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <select
-          className="ib-select"
-          value={size}
-          onChange={(e) => { setSize(Number(e.target.value)); setPage(1); }}
-        >
-          {SIZES.map((n) => <option key={n} value={n}>{n} 条/页</option>)}
-        </select>
+        <button className="bs-btn" onClick={() => { setQ(qDraft.trim()); setPage(1); }}>搜索</button>
       </div>
 
       {msg && <div className="ib-msg">{msg}</div>}
@@ -228,6 +218,14 @@ export default function IdeasPanel() {
       <div className="ib-pager">
         <button className="bs-btn" disabled={page <= 1 || busy} onClick={() => setPage((p) => p - 1)}>‹ 上一页</button>
         <span className="ib-page-n">第 {page}/{pages} 页 · 共 {total} 条</span>
+        <select
+          className="ib-select"
+          value={size}
+          onChange={(e) => { setSize(Number(e.target.value)); setPage(1); }}
+          title="每页条数"
+        >
+          {SIZES.map((n) => <option key={n} value={n}>{n} 条/页</option>)}
+        </select>
         <button className="bs-btn" disabled={page >= pages || busy} onClick={() => setPage((p) => p + 1)}>下一页 ›</button>
       </div>
 
