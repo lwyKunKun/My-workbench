@@ -26,6 +26,22 @@ export default function App() {
   const [renameOpen, setRenameOpen] = useState<CategoryInfo | null>(null);
   const [renameName, setRenameName] = useState('');
   const [dialogErr, setDialogErr] = useState('');
+  const [delCatOpen, setDelCatOpen] = useState<CategoryInfo | null>(null);
+  const [renSceneOpen, setRenSceneOpen] = useState<{ sceneId: string; sceneName: string } | null>(null);
+  const [renSceneName, setRenSceneName] = useState('');
+  const [delSceneOpen, setDelSceneOpen] = useState<Scene | null>(null);
+  // 右键上下文菜单（分类/场景通用）
+  const [ctxMenu, setCtxMenu] = useState<{
+    x: number;
+    y: number;
+    kind: 'cat' | 'scene';
+    cat?: string;
+    catId?: number | null;
+    canDelete?: boolean;
+    sceneId?: string;
+    sceneName?: string;
+    curCat?: string;
+  } | null>(null);
   // 菜单树：收起的分类集合（localStorage 记忆，键 wb_tree_collapsed）
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {
     try {
@@ -58,13 +74,35 @@ export default function App() {
     } catch (e) { setDialogErr(String(e instanceof Error ? e.message : e)); }
   }
 
-  async function deleteCategory(c: CategoryInfo) {
-    if (!c.id) return;
-    if (!window.confirm(`删除空分类「${c.name}」？`)) return;
+  async function deleteCategory(c?: CategoryInfo) {
+    const cat = c ?? delCatOpen;
+    if (!cat?.id) return;
     try {
-      await api.deleteCategory(c.id);
+      await api.deleteCategory(cat.id);
+      if (!c) setDelCatOpen(null);   // 弹窗流程才关弹窗；右键直删无需
       refreshCats();
-    } catch (e) { alert(String(e instanceof Error ? e.message : e)); }
+    } catch (e) { setDialogErr(String(e instanceof Error ? e.message : e)); }
+  }
+
+  async function renameScene() {
+    if (!renSceneOpen || !renSceneName.trim()) { setDialogErr('场景名必填'); return; }
+    try {
+      await api.renameScene(renSceneOpen.sceneId, renSceneName.trim());
+      setRenSceneOpen(null);
+      setDialogErr('');
+      api.scenes().then(setScenes).catch(() => {});
+    } catch (e) { setDialogErr(String(e instanceof Error ? e.message : e)); }
+  }
+
+  async function deleteScene() {
+    if (!delSceneOpen) return;
+    try {
+      await api.deleteScene(delSceneOpen.id);
+      setDelSceneOpen(null);
+      if (activeId === delSceneOpen.id) setActiveId('');
+      api.scenes().then(setScenes).catch(() => {});
+      refreshCats();
+    } catch (e) { setDialogErr(String(e instanceof Error ? e.message : e)); }
   }
 
   async function renameCategory() {
@@ -109,6 +147,17 @@ export default function App() {
       refreshCats();
     } catch (e) { setDialogErr(String(e instanceof Error ? e.message : e)); }
   }
+
+  useEffect(() => {
+    if (!ctxMenu) return;
+    const close = () => setCtxMenu(null);
+    window.addEventListener('click', close);
+    window.addEventListener('contextmenu', close);
+    return () => {
+      window.removeEventListener('click', close);
+      window.removeEventListener('contextmenu', close);
+    };
+  }, [ctxMenu]);
 
   function openScene(id: string) {
     setActiveId(id);
@@ -174,34 +223,26 @@ export default function App() {
         </div>
         {[...byCategory.entries()].map(([cat, list]) => {
           const isCollapsed = collapsed.has(cat);
-          const catInfo = cats.find((c) => c.name === cat);
-          const canDelete = catInfo && catInfo.registered && list.length === 0;
           return (
             <div key={cat} className="rail-group">
-              <button className="rail-cat" onClick={() => toggleCat(cat)}
-                      title={isCollapsed ? '展开' : '收起'}>
+              <button
+                className="rail-cat"
+                onClick={() => toggleCat(cat)}
+                title={isCollapsed ? '展开' : '收起'}
+                onContextMenu={(e) => {
+                  e.preventDefault();
+                  const ci = cats.find((c) => c.name === cat);
+                  setCtxMenu({
+                    x: Math.min(e.clientX, window.innerWidth - 200),
+                    y: Math.min(e.clientY, window.innerHeight - 120),
+                    kind: 'cat', cat,
+                    catId: ci?.id ?? null,
+                    canDelete: !!(ci?.registered && list.length === 0),
+                  });
+                }}>
                 <span className="rail-arrow">{isCollapsed ? '▸' : '▾'}</span>
                 <span className="rail-cat-name">{cat}</span>
                 <span className="rail-cat-n">{list.length}</span>
-                {catInfo?.registered && (
-                  <span
-                    className="rail-cat-ren"
-                    title="重命名"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setRenameOpen(catInfo);
-                      setRenameName(catInfo.name);
-                      setDialogErr('');
-                    }}
-                  >✎</span>
-                )}
-                {canDelete && (
-                  <span
-                    className="rail-cat-del"
-                    title="删除空分类"
-                    onClick={(e) => { e.stopPropagation(); if (catInfo) deleteCategory(catInfo); }}
-                  >×</span>
-                )}
               </button>
               {!isCollapsed && list.map((s) => (
                 <button
@@ -211,16 +252,6 @@ export default function App() {
                 >
                   <span className="rail-icon">{s.icon}</span>
                   <span className="rail-name">{s.name}</span>
-                  <span
-                    className="rail-move"
-                    title="移动到其他分类"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setMoveOpen({ sceneId: s.id, sceneName: s.name });
-                      setMoveTarget(cat);
-                      setDialogErr('');
-                    }}
-                  >⇄</span>
                 </button>
               ))}
             </div>
@@ -274,6 +305,111 @@ export default function App() {
               <button className="dlg-btn solid" onClick={createCategory}>建好了</button>
             </div>
           </div>
+        </div>
+      )}
+
+      {delCatOpen && (
+        <div className="dlg-mask" onClick={() => setDelCatOpen(null)}>
+          <div className="dlg-card" onClick={(e) => e.stopPropagation()}>
+            <div className="dlg-title">删掉分类「{delCatOpen.name}」</div>
+            <p className="dlg-desc">
+              {delCatOpen.sceneCount > 0
+                ? <>这个分类下有 <b>{delCatOpen.sceneCount}</b> 个场景。它们会移到「未分类」，
+                   <b>场景本身不会删</b>。</>
+                : '这个分类是空的，直接删除。'}
+            </p>
+            {dialogErr && <div className="login-error">{dialogErr}</div>}
+            <div className="dlg-actions">
+              <button className="dlg-btn" onClick={() => setDelCatOpen(null)}>取消</button>
+              <button className="dlg-btn solid danger" onClick={() => deleteCategory()}>删分类</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {renSceneOpen && (
+        <div className="dlg-mask" onClick={() => setRenSceneOpen(null)}>
+          <div className="dlg-card" onClick={(e) => e.stopPropagation()}>
+            <div className="dlg-title">场景重命名</div>
+            <p className="dlg-desc">
+              只改菜单里的显示名。场景 id、记忆目录、面板布局都不动。
+            </p>
+            <label className="dlg-label">新场景名</label>
+            <input
+              className="dlg-input" autoFocus value={renSceneName}
+              onChange={(e) => setRenSceneName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && renameScene()}
+            />
+            {dialogErr && <div className="login-error">{dialogErr}</div>}
+            <div className="dlg-actions">
+              <button className="dlg-btn" onClick={() => setRenSceneOpen(null)}>取消</button>
+              <button className="dlg-btn solid" onClick={renameScene}>改名</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {delSceneOpen && (
+        <div className="dlg-mask" onClick={() => setDelSceneOpen(null)}>
+          <div className="dlg-card" onClick={(e) => e.stopPropagation()}>
+            <div className="dlg-title">删掉场景「{delSceneOpen.name}」</div>
+            <p className="dlg-desc">
+              会删掉：场景配置、它的全部面板、记忆目录。
+              记忆会<b>移到回收站</b>（.trash/），需要时可以还原。
+              留痕、回执、台账这些<b>历史记录不会删</b>。
+            </p>
+            {dialogErr && <div className="login-error">{dialogErr}</div>}
+            <div className="dlg-actions">
+              <button className="dlg-btn" onClick={() => setDelSceneOpen(null)}>取消</button>
+              <button className="dlg-btn solid danger" onClick={deleteScene}>确认删除</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {ctxMenu && (
+        <div
+          className="ctx-menu"
+          style={{ left: ctxMenu.x, top: ctxMenu.y }}
+          onClick={(e) => e.stopPropagation()}
+          onContextMenu={(e) => e.preventDefault()}
+        >
+          {ctxMenu.kind === 'cat' ? (
+            <>
+              <button className="ctx-item" onClick={() => {
+                const ci = cats.find((c) => c.name === ctxMenu.cat);
+                if (ci) { setRenameOpen(ci); setRenameName(ci.name); }
+                setCtxMenu(null);
+              }}>✎ 重命名分类…</button>
+              <button className="ctx-item danger" onClick={() => {
+                const ci = cats.find((c) => c.name === ctxMenu.cat);
+                if (ci) setDelCatOpen(ci);
+                setCtxMenu(null);
+              }}>🗑 删除分类…（场景移到未分类）</button>
+            </>
+          ) : (
+            <>
+              <button className="ctx-item" onClick={() => {
+                if (ctxMenu.sceneId) openScene(ctxMenu.sceneId);
+                setCtxMenu(null);
+              }}>↗ 打开场景</button>
+              <button className="ctx-item" onClick={() => {
+                setRenSceneOpen({ sceneId: ctxMenu.sceneId!, sceneName: ctxMenu.sceneName! });
+                setRenSceneName(ctxMenu.sceneName!);
+                setCtxMenu(null);
+              }}>✎ 场景重命名…</button>
+              <button className="ctx-item" onClick={() => {
+                setMoveOpen({ sceneId: ctxMenu.sceneId!, sceneName: ctxMenu.sceneName! });
+                setMoveTarget(ctxMenu.curCat || '');
+                setCtxMenu(null);
+              }}>⇄ 移动到分类…</button>
+              <button className="ctx-item danger" onClick={() => {
+                const sc = scenes.find((x) => x.id === ctxMenu.sceneId);
+                if (sc) setDelSceneOpen(sc);
+                setCtxMenu(null);
+              }}>🗑 删除场景…</button>
+            </>
+          )}
         </div>
       )}
 

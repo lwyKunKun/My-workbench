@@ -13,4 +13,6 @@ public interface SceneRepository {
     Optional<Scene> findById(String id);
 
     Scene save(Scene scene);
+
+    void delete(String id);
 }

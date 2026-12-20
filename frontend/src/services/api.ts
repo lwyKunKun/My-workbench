@@ -128,6 +128,13 @@ export const api = {
     });
     return handle<{ renamed: boolean }>(res, path);
   },
+  renameScene: (sceneId: string, name: string) =>
+    post<Scene>(`/api/scenes/${encodeURIComponent(sceneId)}/rename`, { name }),
+  deleteScene: async (sceneId: string) => {
+    const path = `/api/scenes/${encodeURIComponent(sceneId)}`;
+    const res = await fetch(path, { method: 'DELETE', headers: authHeaders() });
+    return handle<{ result: string }>(res, path);
+  },
   moveSceneCategory: async (sceneId: string, category: string) => {
     const path = `/api/scenes/${encodeURIComponent(sceneId)}/category`;
     const res = await fetch(path, {

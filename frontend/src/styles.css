@@ -1248,3 +1248,41 @@ select.dlg-input { appearance: auto; }
   background: linear-gradient(90deg, #8b5cf6, #a855f7);
   color: #fff;
 }
+.dlg-btn.solid.danger {
+  background: linear-gradient(90deg, #e05a5a, #c04a4a);
+  color: #fff;
+}
+.rail-move.danger:hover { color: #c0524a; }
+.rail-move:not(:last-child) { margin-right: 2px; }
+
+
+/* ── 右键菜单 ────────────────────────────────────────────── */
+
+.ctx-menu {
+  position: fixed;
+  z-index: 400;
+  min-width: 190px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 10px 34px rgba(31, 29, 26, 0.16);
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.ctx-item {
+  border: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  padding: 7px 11px;
+  border-radius: 7px;
+  cursor: pointer;
+}
+.ctx-item:hover { background: var(--bg-soft); }
+.ctx-item:disabled { color: var(--text-dim); opacity: 0.55; cursor: not-allowed; }
+.ctx-item.danger { color: #c0524a; }
+.ctx-item.danger:disabled { color: var(--text-dim); }

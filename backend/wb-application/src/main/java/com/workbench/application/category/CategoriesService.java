@@ -81,14 +81,18 @@ public class CategoriesService {
         return c;
     }
 
-    /** 删除分类：下面挂着场景时拒绝（先移走）。 */
+    /**
+     * 删除分类：下面挂着的场景移到「未分类」，场景本身不删（对齐旧系统语义）。
+     */
     public void delete(Long id) {
         Category c = categories.findById(id)
                 .orElseThrow(() -> new NoSuchElementException("分类不存在"));
-        boolean hasScenes = scenes.findAll().stream()
-                .anyMatch(s -> c.name().equals(s.category()));
-        if (hasScenes) {
-            throw new IllegalStateException("分类「" + c.name() + "」下面还有场景，先移走再删");
+        for (Scene s : scenes.findAll()) {
+            if (c.name().equals(s.category())) {
+                scenes.save(new Scene(s.id(), s.name(), s.icon(), "未分类", s.duty(),
+                        s.description(), s.cols(), s.sortOrder(), s.skills(),
+                        s.createdAt(), Instant.now()));
+            }
         }
         categories.delete(id);
     }

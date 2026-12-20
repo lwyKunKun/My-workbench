@@ -29,6 +29,11 @@ public class SceneRepositoryAdapter implements SceneRepository {
     }
 
     @Override
+    public void delete(String id) {
+        jpa.deleteById(id);
+    }
+
+    @Override
     public Scene save(Scene scene) {
         SceneEntity saved = jpa.save(toEntity(scene));
         return new Scene(saved.id, saved.name, saved.icon, saved.category, saved.duty,

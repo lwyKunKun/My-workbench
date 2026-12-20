@@ -30,8 +30,8 @@ public class WorkbenchApplication {
 
     /** 应用层装配：领域端口由 infra 的 @Component 适配器提供。 */
     @Bean
-    public SceneService sceneService(SceneRepository scenes) {
-        return new SceneService(scenes);
+    public SceneService sceneService(SceneRepository scenes, MemoryReader memory) {
+        return new SceneService(scenes, memory);
     }
 
     @Bean

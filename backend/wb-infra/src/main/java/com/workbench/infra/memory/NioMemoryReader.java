@@ -52,6 +52,24 @@ public class NioMemoryReader implements MemoryReader {
         return Optional.of(buildTree(dir, dir, Math.min(Math.max(depth, 1), 6)));
     }
 
+    @Override
+    public Optional<String> moveToTrash(String sceneId) {
+        Path src = resolve(sceneId);
+        if (src == null || !Files.isDirectory(src)) {
+            return Optional.empty();
+        }
+        try {
+            Path trash = root.resolve(".trash");
+            Files.createDirectories(trash);
+            String stamped = sceneId + "-" + System.currentTimeMillis();
+            Path target = trash.resolve(stamped);
+            Files.move(src, target);
+            return Optional.of(".trash/" + stamped);
+        } catch (IOException e) {
+            throw new IllegalStateException("移入回收站失败: " + e.getMessage(), e);
+        }
+    }
+
     /** 场景目录的物理路径（给 MemoryService 等组合用）。 */
     Path sceneDir(String sceneId) {
         Path dir = resolve(sceneId);
