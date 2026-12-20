@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { onMemoryChanged } from '../../lib/wbEvents';
 import { api } from '../../services/api';
 
 interface Section {
@@ -17,15 +18,28 @@ export default function ProjectInfoPanel({ sceneId }: { sceneId: string }) {
   const [error, setError] = useState('');
   const [active, setActive] = useState(0);
 
-  useEffect(() => {
-    let alive = true;
+  const reload = useCallback(() => {
     setError('');
-    setActive(0);
-    api.sceneFile(sceneId, '项目信息.md')
-      .then((r) => { if (alive) setContent(r.content); })
-      .catch((e) => { if (alive) setError(String(e)); });
-    return () => { alive = false; };
+    return api.sceneFile(sceneId, '项目信息.md')
+      .then((r) => setContent(r.content))
+      .catch((e) => setError(String(e)));
   }, [sceneId]);
+
+  useEffect(() => {
+    setActive(0);
+    reload().catch(() => {});
+  }, [sceneId, reload]);
+
+  // Chat 里 refreshHandoff / 写项目信息.md 后自动刷本面板
+  useEffect(() => {
+    return onMemoryChanged((d) => {
+      if (d.sceneId !== sceneId) return;
+      const p = d.path || '';
+      if (!p || p.includes('项目信息') || p.endsWith('/项目信息.md')) {
+        reload();
+      }
+    });
+  }, [sceneId, reload]);
 
   const { intro, sections } = useMemo(() => parseSections(stripHtmlComments(content)), [content]);
 

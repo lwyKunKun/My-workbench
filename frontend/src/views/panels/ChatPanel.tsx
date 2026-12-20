@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { emitMemoryChanged } from '../../lib/wbEvents';
 import { api, streamChat } from '../../services/api';
 import type { ChatMessage, ChatSession, ToolInvocation } from '../../types/api';
 
@@ -89,10 +90,12 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
     [histTools],
   );
 
-  async function send() {
-    const content = draft.trim();
+  /** 发送；content 可来自输入框或快捷 chip。 */
+  async function send(raw?: string) {
+    const content = (raw ?? draft).trim();
     if (!content || !activeId || streaming) return;
-    setDraft('');
+    if (raw === undefined) setDraft('');
+    else setDraft('');
     setMessages((m) => [...m, {
       id: Date.now(), sessionId: activeId, role: 'user', content, createdAt: '',
     }]);
@@ -103,6 +106,7 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
     const abort = new AbortController();
     abortRef.current = abort;
     const collected: LiveTool[] = [];
+    let memoryTouched = false;
     try {
       await streamChat(activeId, content, (event, text) => {
         if (event === 'token') setStreamText((s) => s + text);
@@ -134,6 +138,17 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
               }
             }
             setLiveTools([...collected]);
+            // refreshHandoff / 写项目信息 → 通知项目信息面板刷新
+            if (name === 'refresh_handoff'
+                || name === 'write_memory_file'
+                || (summary && summary.includes('项目信息'))) {
+              memoryTouched = true;
+              emitMemoryChanged({
+                sceneId,
+                path: `${sceneId}/项目信息.md`,
+                source: name,
+              });
+            }
           }
         }
       }, abort.signal);
@@ -153,10 +168,40 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
       setLiveTools([]);
       setStreaming(false);
       abortRef.current = null;
-      // 刷新落库工具轨迹
       api.chatTools(activeId).then(setHistTools).catch(() => {});
+      // 收尾再推一次，避免流中途漏事件
+      if (memoryTouched || collected.some((t) => t.name === 'refresh_handoff')) {
+        emitMemoryChanged({
+          sceneId,
+          path: `${sceneId}/项目信息.md`,
+          source: 'chat-turn-end',
+        });
+      }
     }
   }
+
+  const chips: Array<{ label: string; prompt: string; title?: string }> = [
+    {
+      label: '读 §〇',
+      title: '读项目信息当前交接',
+      prompt: '用 readProjectInfo 读本场景项目信息，重点总结 §〇 当前交接：干到哪、卡点、下一步。不要改文件。',
+    },
+    {
+      label: '身份卡',
+      title: '读身份卡',
+      prompt: '用 readIdentity 读本场景身份卡，用三句话说明你是谁、职责边界。不要改文件。',
+    },
+    {
+      label: '列目录',
+      title: '列出项目目录根',
+      prompt: '用 listProjectFiles 列出项目目录根下有什么，按文件夹/文件分类简报。不要改文件。',
+    },
+    {
+      label: '刷交接',
+      title: '根据现状刷新 §〇',
+      prompt: '先 readProjectInfo，再按最新事实用 refreshHandoff 刷新 §〇 当前交接（≤10 行，只写事实：干到哪/下一步/卡点）。',
+    },
+  ];
 
   function stop() {
     abortRef.current?.abort();
@@ -318,23 +363,37 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
           <div ref={bottomRef} />
         </div>
 
-        <div className="chat-input-row">
-          <textarea
-            className="chat-input"
-            value={draft}
-            placeholder="说事…（Enter 发送，Shift+Enter 换行）"
-            rows={2}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
-                e.preventDefault();
-                send();
-              }
-            }}
-          />
-          {streaming
-            ? <button className="chat-send stop" onClick={stop}>停止</button>
-            : <button className="chat-send" onClick={send} disabled={!draft.trim()}>发送</button>}
+        <div className="chat-composer">
+          <div className="chat-chips">
+            {chips.map((c) => (
+              <button
+                key={c.label}
+                type="button"
+                className="chat-chip"
+                title={c.title || c.label}
+                disabled={streaming || !activeId}
+                onClick={() => send(c.prompt)}
+              >{c.label}</button>
+            ))}
+          </div>
+          <div className="chat-input-row">
+            <textarea
+              className="chat-input"
+              value={draft}
+              placeholder="说事…（Enter 发送，Shift+Enter 换行）"
+              rows={3}
+              onChange={(e) => setDraft(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                  e.preventDefault();
+                  send();
+                }
+              }}
+            />
+            {streaming
+              ? <button className="chat-send stop" onClick={stop}>停止</button>
+              : <button className="chat-send" onClick={() => send()} disabled={!draft.trim()}>发送</button>}
+          </div>
         </div>
       </div>
     </div>

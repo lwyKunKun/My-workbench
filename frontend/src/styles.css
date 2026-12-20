@@ -1602,3 +1602,24 @@ select.dlg-input { appearance: auto; }
   max-height: 120px; overflow: auto;
 }
 .tt-card.st-run .tt-ico { animation: pulse 1.2s ease-in-out infinite; }
+
+/* 快捷 chip + 输入区 */
+.chat-composer { flex: none; display: flex; flex-direction: column; gap: 6px; }
+.chat-chips { display: flex; flex-wrap: wrap; gap: 5px; }
+.chat-chip {
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg-soft);
+  color: var(--text-dim);
+  font: inherit;
+  font-size: 11px;
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.chat-chip:hover:not(:disabled) {
+  color: #5b3cc4;
+  border-color: #c4b5fd;
+  background: #f5f3ff;
+}
+.chat-chip:disabled { opacity: 0.45; cursor: default; }
+.chat-workbench .chat-input { min-height: 56px; }
