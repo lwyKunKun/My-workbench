@@ -1286,3 +1286,14 @@ select.dlg-input { appearance: auto; }
 .ctx-item:disabled { color: var(--text-dim); opacity: 0.55; cursor: not-allowed; }
 .ctx-item.danger { color: #c0524a; }
 .ctx-item.danger:disabled { color: var(--text-dim); }
+
+/* 回收站区块（设置面板内） */
+.st-trash { border-top: 1px dashed var(--border); padding-top: 10px; margin-top: 4px; }
+.st-trash-row {
+  display: flex; align-items: center; gap: 8px;
+  padding: 4px 0; font-size: 12px;
+}
+.st-trash-scene { flex: none; font-weight: 600; }
+.st-trash-time { flex: 1; color: var(--text-dim); }
+.st-tip { font-size: 11px; color: var(--text-dim); }
+.st-msg { color: #3d8b5f; }

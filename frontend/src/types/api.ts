@@ -223,6 +223,13 @@ export interface OverviewData {
   };
 }
 
+/** 回收站条目（已删场景） */
+export interface TrashItem {
+  trashName: string;
+  sceneId: string;
+  deletedAt: number;
+}
+
 /** 分类（菜单树的「枝」） */
 export interface CategoryInfo {
   id: number | null;

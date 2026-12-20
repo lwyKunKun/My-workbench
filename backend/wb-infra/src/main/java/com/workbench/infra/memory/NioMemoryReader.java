@@ -5,12 +5,14 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 /**
  * 记忆仓库的 NIO 实现 —— 直接挂接现有 Markdown 记忆目录（不搬迁，ADR-000）。
@@ -52,22 +54,92 @@ public class NioMemoryReader implements MemoryReader {
         return Optional.of(buildTree(dir, dir, Math.min(Math.max(depth, 1), 6)));
     }
 
+    private Path trashDir() {
+        return root.resolve(".trash");
+    }
+
     @Override
-    public Optional<String> moveToTrash(String sceneId) {
+    public Optional<String> moveToTrash(String sceneId, String metaJson) {
         Path src = resolve(sceneId);
         if (src == null || !Files.isDirectory(src)) {
             return Optional.empty();
         }
         try {
-            Path trash = root.resolve(".trash");
+            Path trash = trashDir();
             Files.createDirectories(trash);
             String stamped = sceneId + "-" + System.currentTimeMillis();
             Path target = trash.resolve(stamped);
             Files.move(src, target);
-            return Optional.of(".trash/" + stamped);
+            if (metaJson != null && !metaJson.isBlank()) {
+                Files.writeString(target.resolve(".meta.json"), metaJson, StandardCharsets.UTF_8);
+            }
+            return Optional.of(stamped);
         } catch (IOException e) {
             throw new IllegalStateException("移入回收站失败: " + e.getMessage(), e);
         }
+    }
+
+    /** 补偿：还原的 DB 重建失败时，把目录从 memory/{sceneId} 移回回收站原位。 */
+    public void moveToTrashFromFailedRestore(String trashName) {
+        String sceneId = trashName.substring(0, trashName.lastIndexOf('-'));
+        Path restored = resolve(sceneId);
+        if (restored == null || !Files.isDirectory(restored)) return;
+        try {
+            Files.move(restored, trashDir().resolve(trashName));
+        } catch (IOException e) {
+            throw new IllegalStateException("补偿移回失败: " + e.getMessage(), e);
+        }
+    }
+
+    @Override
+    public List<TrashItem> listTrash() {
+        Path trash = trashDir();
+        if (!Files.isDirectory(trash)) return List.of();
+        List<TrashItem> out = new ArrayList<>();
+        try (Stream<Path> files = Files.list(trash)) {
+            files.filter(Files::isDirectory)
+                    .filter(f -> f.getFileName().toString().contains("-"))
+                    .forEach(f -> {
+                        String name = f.getFileName().toString();
+                        String sceneId = name.substring(0, name.lastIndexOf('-'));
+                        long ts;
+                        try {
+                            ts = Long.parseLong(name.substring(name.lastIndexOf('-') + 1));
+                        } catch (Exception e) {
+                            ts = 0;
+                        }
+                        out.add(new TrashItem(name, sceneId, ts));
+                    });
+        } catch (IOException e) {
+            // 读不了按空
+        }
+        out.sort((a, b) -> Long.compare(b.deletedAt(), a.deletedAt()));
+        return out;
+    }
+
+    @Override
+    public String restoreFromTrash(String trashName) {
+        Path item = trashDir().resolve(trashName).normalize();
+        if (!item.startsWith(trashDir()) || !Files.isDirectory(item)) {
+            throw new IllegalArgumentException("回收站里没有这个条目: " + trashName);
+        }
+        String sceneId = trashName.substring(0, trashName.lastIndexOf('-'));
+        Path target = resolve(sceneId);
+        if (target != null && Files.exists(target)) {
+            throw new IllegalStateException("记忆仓库里已有同名场景目录: " + sceneId + "，无法还原");
+        }
+        String meta = null;
+        Path metaFile = item.resolve(".meta.json");
+        try {
+            if (Files.exists(metaFile)) {
+                meta = Files.readString(metaFile, StandardCharsets.UTF_8);
+            }
+            Files.move(item, target);
+            Files.deleteIfExists(metaFile);
+        } catch (IOException e) {
+            throw new IllegalStateException("还原失败: " + e.getMessage(), e);
+        }
+        return meta;
     }
 
     /** 场景目录的物理路径（给 MemoryService 等组合用）。 */
@@ -103,6 +175,10 @@ public class NioMemoryReader implements MemoryReader {
                                 }
                                 children.add(buildTree(base, child, depth - 1));
                             } else {
+                                String fname = child.getFileName().toString();
+                                if (fname.startsWith(".")) {
+                                    return;   // 隐藏文件（如回收站的 .meta.json）不进树
+                                }
                                 children.add(leaf(base, child));
                             }
                         });

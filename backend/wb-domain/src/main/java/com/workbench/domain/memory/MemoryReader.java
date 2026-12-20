@@ -20,9 +20,26 @@ public interface MemoryReader {
 
     /**
      * 把场景记忆目录移入回收站（可还原）——删除场景时调用。
-     * 返回回收站内的新相对路径；场景目录不存在返回 empty。
+     * metaJson 是场景元数据快照（scenes 行 + panels），存为回收站内的 .meta.json，
+     * 还原时用它重建数据库行。返回回收站内的条目名（如 wuyefei-1797...）。
      */
-    Optional<String> moveToTrash(String sceneId);
+    Optional<String> moveToTrash(String sceneId, String metaJson);
+
+    /** 回收站条目。 */
+    record TrashItem(String trashName, String sceneId, long deletedAt) {
+    }
+
+    /** 列出回收站条目（按删除时间倒序）。 */
+    List<TrashItem> listTrash();
+
+    /** 补偿：还原的 DB 重建失败时，把目录从 memory/{sceneId} 移回回收站原位（保持可重试）。 */
+    void moveToTrashFromFailedRestore(String trashName);
+
+    /**
+     * 从回收站还原：目录移回 memory/{sceneId}/，移除 .meta.json 并返回其内容
+     * （供上层重建 scenes/panels 行）。目标已存在时抛异常。
+     */
+    String restoreFromTrash(String trashName);
 
     /** 文件节点（树用）。dir=true 时 children 有值；size 为文件字节数（目录 0）。 */
     record FileNode(String name, String path, boolean dir, long size, List<FileNode> children) {

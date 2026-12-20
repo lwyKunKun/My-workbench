@@ -2,7 +2,7 @@
 
 import type {
   ActLog, AuthorityRules, Book, BookshelfData, CategoryInfo, ChatMessage, ChatSession,
-  CheckItem, DashboardStats, DispatchOrder, FileNode, Health, Idea, OverviewData, Panel,
+  CheckItem, DashboardStats, DispatchOrder, FileNode, Health, Idea, OverviewData, Panel, TrashItem,
   PermissionRequest, Scene, Scorecard, Settings, WriteLog,
 } from '../types/api';
 
@@ -116,6 +116,9 @@ export const api = {
   buildWeekly: () => post<{ result: string }>('/api/review/weekly', {}),
   overview: () => get<OverviewData>('/api/overview'),
   authorityRules: () => get<AuthorityRules>('/api/authority/rules'),
+  trash: () => get<TrashItem[]>('/api/trash'),
+  restoreTrash: (name: string) =>
+    post<{ result: string }>(`/api/trash/${encodeURIComponent(name)}/restore`, {}),
   categories: () => get<CategoryInfo[]>('/api/categories'),
   createCategory: (name: string) => post<CategoryInfo>('/api/categories', { name }),
   deleteCategory: (id: number) => del<{ deleted: number }>(`/api/categories/${id}`),
