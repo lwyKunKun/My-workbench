@@ -1339,7 +1339,23 @@ select.dlg-input { appearance: auto; }
 .pj-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .pj-upload { cursor: pointer; user-select: none; }
 .pj-busy { font-size: 11px; color: var(--text-dim); }
-.pj-list { display: flex; flex-direction: column; gap: 2px; }
+.pj-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 60px;
+  position: relative;
+}
+.pj-list.dragover { outline: 2px dashed #7c5cff; outline-offset: -2px; border-radius: 10px; background: rgba(124, 92, 255, 0.05); }
+.pj-drop-hint {
+  font-size: 10.5px;
+  color: var(--text-dim);
+  text-align: center;
+  padding: 6px 0 2px;
+  border-top: 1px dashed var(--border);
+  margin-top: 6px;
+}
+.pj-list.dragover .pj-drop-hint { color: #7c5cff; }
 .pj-row {
   display: flex; align-items: center; gap: 8px;
   padding: 5px 8px; border-radius: 8px; font-size: 12px; cursor: pointer;

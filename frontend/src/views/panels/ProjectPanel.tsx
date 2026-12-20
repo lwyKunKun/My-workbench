@@ -13,6 +13,7 @@ export default function ProjectPanel({ sceneId }: { sceneId: string }) {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [preview, setPreview] = useState<{ name: string; url?: string; text?: string; kind: string } | null>(null);
+  const [dragOver, setDragOver] = useState(false);
 
   const reload = useCallback(async (rel: string) => {
     setBusy(true);
@@ -154,7 +155,19 @@ export default function ProjectPanel({ sceneId }: { sceneId: string }) {
           )}
         </div>
       ) : (
-        <div className="pj-list">
+        <div
+          className={'pj-list' + (dragOver ? ' dragover' : '')}
+          onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
+          onDragLeave={(e) => {
+            // 子元素间移动也会触发 leave，只在真正离开容器时清除
+            if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(false);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragOver(false);
+            upload(e.dataTransfer.files);
+          }}
+        >
           {entries.map((e) => (
             <div key={e.relPath} className="pj-row" onClick={() => (e.dir ? (setCurRel(e.relPath), setPreview(null), reload(e.relPath)) : openFile(e))}>
               <span className="pj-icon">{e.dir ? '📁' : extIcon(e.name)}</span>
@@ -168,7 +181,12 @@ export default function ProjectPanel({ sceneId }: { sceneId: string }) {
               </span>
             </div>
           ))}
-          {entries.length === 0 && !busy && <div className="panel-empty">空目录</div>}
+          {entries.length === 0 && !busy && !dragOver && (
+            <div className="panel-empty">空目录</div>
+          )}
+          <div className="pj-drop-hint">
+            {dragOver ? '⬇ 松手就上传到当前目录' : '⬆ 也可以把文件拖到这里上传'}
+          </div>
         </div>
       )}
     </div>
