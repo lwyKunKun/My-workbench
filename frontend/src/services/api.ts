@@ -127,7 +127,11 @@ export const api = {
     fd.append('scene', sceneId);
     fd.append('dir', dir);
     fd.append('file', file);
-    const res = await fetch('/api/project/upload', { method: 'POST', headers: authHeaders(), body: fd });
+    // ⚠ 不能用 authHeaders()：它强制 application/json 会覆盖 FormData 的
+    // multipart boundary，后端 MultipartFile 解析不到文件。只带 Authorization。
+    const t = tokenStore.get();
+    const headers: Record<string, string> = t ? { Authorization: `Bearer ${t}` } : {};
+    const res = await fetch('/api/project/upload', { method: 'POST', headers, body: fd });
     return handle<{ uploaded: string; size: number }>(res, '/api/project/upload');
   },
   projectDelete: (sceneId: string, path: string) =>
