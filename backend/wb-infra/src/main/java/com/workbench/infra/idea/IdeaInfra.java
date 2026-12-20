@@ -2,18 +2,21 @@ package com.workbench.infra.idea;
 
 import com.workbench.domain.idea.Idea;
 import com.workbench.domain.idea.IdeaRepository;
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Repository;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 @Entity
@@ -24,40 +27,42 @@ class IdeaEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     public Long id;
     public Long userId;
+
+    @Column(columnDefinition = "text")
     public String text;
     public String tags;
     public String status;
+
+    @Column(columnDefinition = "text")
+    public String advice;
+    public Instant adviceAt;
     public Instant createdAt;
     public Instant updatedAt;
 
-    protected IdeaEntity() { /* JPA 需要 */ }
+    protected IdeaEntity() { /* JPA */ }
 
     static IdeaEntity fromDomain(Idea i) {
         IdeaEntity e = new IdeaEntity();
+        e.id = i.id();
         e.userId = i.userId();
         e.text = i.text();
         e.tags = i.tags();
         e.status = i.status();
+        e.advice = i.advice();
+        e.adviceAt = i.adviceAt();
         e.createdAt = i.createdAt() == null ? Instant.now() : i.createdAt();
         e.updatedAt = Instant.now();
         return e;
     }
 
     Idea toDomain() {
-        return new Idea(id, userId, text, tags, status, createdAt, updatedAt);
+        return new Idea(id, userId, text, tags, status,
+                advice == null ? "" : advice, adviceAt, createdAt, updatedAt);
     }
 }
 
 @Repository
 interface IdeaJpaRepository extends JpaRepository<IdeaEntity, Long> {
-
-    List<IdeaEntity> findByUserIdOrderByUpdatedAtDesc(Long userId, Pageable pageable);
-
-    List<IdeaEntity> findByUserIdAndStatusOrderByUpdatedAtDesc(Long userId, String status, Pageable pageable);
-
-    List<IdeaEntity> findAllByOrderByUpdatedAtDesc(Pageable pageable);
-
-    List<IdeaEntity> findByStatusOrderByUpdatedAtDesc(String status, Pageable pageable);
 }
 
 @Component
@@ -71,8 +76,20 @@ class IdeaRepositoryAdapter implements IdeaRepository {
 
     @Override
     public Idea save(Idea idea) {
-        // 注意：不回填旧 id（IDENTITY 策略下带 id 的 save 会走 merge/UPDATE 抛乐观锁）
-        return jpa.save(IdeaEntity.fromDomain(idea)).toDomain();
+        if (idea.id() == null) {
+            return jpa.save(IdeaEntity.fromDomain(idea)).toDomain();
+        }
+        IdeaEntity e = jpa.findById(idea.id()).orElseGet(IdeaEntity::new);
+        e.id = idea.id();
+        e.userId = idea.userId();
+        e.text = idea.text();
+        e.tags = idea.tags();
+        e.status = idea.status();
+        e.advice = idea.advice();
+        e.adviceAt = idea.adviceAt();
+        if (e.createdAt == null) e.createdAt = idea.createdAt() == null ? Instant.now() : idea.createdAt();
+        e.updatedAt = Instant.now();
+        return jpa.save(e).toDomain();
     }
 
     @Override
@@ -81,19 +98,23 @@ class IdeaRepositoryAdapter implements IdeaRepository {
     }
 
     @Override
-    public List<Idea> list(String status, Long userId, int limit) {
-        Pageable page = Pageable.ofSize(Math.min(Math.max(limit, 1), 500));
-        List<IdeaEntity> rows;
-        if (userId == null) {
-            rows = (status == null || status.isBlank())
-                    ? jpa.findAllByOrderByUpdatedAtDesc(page)
-                    : jpa.findByStatusOrderByUpdatedAtDesc(status, page);
-        } else {
-            rows = (status == null || status.isBlank())
-                    ? jpa.findByUserIdOrderByUpdatedAtDesc(userId, page)
-                    : jpa.findByUserIdAndStatusOrderByUpdatedAtDesc(userId, status, page);
-        }
-        return rows.stream().map(IdeaEntity::toDomain).toList();
+    public List<Idea> filter(String status, String q, Long userId) {
+        List<Idea> all = new ArrayList<>(jpa.findAll().stream().map(IdeaEntity::toDomain).toList());
+        all.sort(Comparator.comparing(Idea::id, Comparator.nullsLast(Long::compareTo)).reversed());
+        String st = status == null ? "" : status.trim();
+        String qq = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
+        return all.stream()
+                .filter(i -> userId == null || userId.equals(i.userId()) || i.userId() == null)
+                .filter(i -> st.isEmpty() || st.equals(i.status()))
+                .filter(i -> qq.isEmpty()
+                        || contains(i.text(), qq)
+                        || contains(i.tags(), qq)
+                        || contains(i.advice(), qq))
+                .toList();
+    }
+
+    private static boolean contains(String s, String q) {
+        return s != null && s.toLowerCase(Locale.ROOT).contains(q);
     }
 
     @Override

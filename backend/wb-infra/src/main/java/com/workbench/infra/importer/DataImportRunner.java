@@ -167,7 +167,7 @@ public class DataImportRunner implements ApplicationRunner {
             r.path("tags").forEach(t -> tags.add(t.asText()));
             ideas.save(new Idea(null, null, r.path("text").asText(""),
                     String.join("、", tags), mapIdeaStatus(r.path("status").asText("")),
-                    created, created));
+                    r.path("advice").asText(""), null, created, created));
             count++;
         }
         return count;
@@ -216,6 +216,17 @@ public class DataImportRunner implements ApplicationRunner {
 
     /** 旧状态是中文自由文本 → open/done/dropped。 */
     private static String mapIdeaStatus(String s) {
+        if (s == null || s.isBlank()) return "新想法";
+        String t = s.trim();
+        if (t.contains("完成") || t.contains("落地") || t.contains("转交") || t.equals("done") || t.equals("已转交")) {
+            return "已转交";
+        }
+        if (t.contains("放弃") || t.equals("dropped") || t.equals("drop")) return "放弃";
+        if (t.contains("跟进") || t.equals("doing") || t.equals("follow")) return "跟进中";
+        if (t.contains("新") || t.equals("open") || t.equals("新想法")) return "新想法";
+        return t;
+    }
+    private static String mapIdeaStatus_UNUSED_OLD(String s) {
         if (s == null) return "open";
         if (s.contains("完成") || s.contains("落地") || s.contains("转交") || s.contains("做")) {
             return "done";

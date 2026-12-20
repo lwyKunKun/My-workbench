@@ -180,7 +180,7 @@ public class OverviewService {
         long denied = authorityRepo.recentWriteLogs(null, 200).stream()
                 .filter(w -> "denied".equals(w.result())).count();
         chip(list, "deniedWrites", denied, "次写入被权限门拒绝", "err", "✓ 无越界写入");
-        int openIdeas = ideas.list("open", userId, 500).size();
+        int openIdeas = (int) ideas.filter(null, null, userId).stream().filter(i -> "新想法".equals(i.status()) || "跟进中".equals(i.status())).count();
         chip(list, "openIdea", openIdeas, "个想法待处理", "", "✓ 想法库清爽");
         return list;
     }

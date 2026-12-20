@@ -47,7 +47,7 @@ public class DashboardService {
         m.put("pendingPermissions", authority.pendingFor(null).size());
         m.put("openDispatches", dispatches.list(null, 200).stream()
                 .filter(o -> "open".equals(o.status())).count());
-        m.put("openIdeas", ideas.list("open", null, 500).size());
+        m.put("openIdeas", (int) ideas.filter(null, null, null).stream().filter(i -> "新想法".equals(i.status()) || "跟进中".equals(i.status())).count());
         m.put("writesToday", authority.recentWrites(null, 200).stream()
                 .filter(w -> w.ts().isAfter(todayStart)).count());
         return m;

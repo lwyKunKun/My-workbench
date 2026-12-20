@@ -2,7 +2,7 @@
 
 import type {
   ActLog, AuthorityRules, Book, BookshelfData, CategoryInfo, ChatMessage, ChatSession, ToolInvocation,
-  CheckItem, DashboardStats, DispatchOrder, AgentRun, FileNode, Health, Idea, OverviewData, Panel, ProjectEntry, TrashItem,
+  CheckItem, DashboardStats, DispatchOrder, AgentRun, FileNode, Health, Idea, IdeaPage, OverviewData, Panel, ProjectEntry, TrashItem,
   PermissionRequest, Scene, Scorecard, Settings, WriteLog,
 } from '../types/api';
 
@@ -61,6 +61,14 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   }), path);
 }
 
+async function put<T>(path: string, body: unknown): Promise<T> {
+  return handle<T>(await fetch(path, {
+    method: 'PUT',
+    headers: authHeaders(),
+    body: JSON.stringify(body),
+  }), path);
+}
+
 async function del<T>(path: string): Promise<T> {
   return handle<T>(await fetch(path, { method: 'DELETE', headers: authHeaders() }), path);
 }
@@ -106,13 +114,25 @@ export const api = {
     post<DispatchOrder>('/api/dispatch', { fromScene, toScene, topic, body }),
   ackDispatch: (hash: string, conclusion: string) =>
     post<DispatchOrder>(`/api/dispatch/${encodeURIComponent(hash)}/ack`, { conclusion }),
-  ideas: (status?: string, limit = 200) =>
-    get<Idea[]>(`/api/ideas?limit=${limit}` + (status ? `&status=${encodeURIComponent(status)}` : '')),
+  ideas: (opts: { status?: string; q?: string; page?: number; size?: number } = {}) => {
+    const sp = new URLSearchParams();
+    if (opts.status) sp.set('status', opts.status);
+    if (opts.q) sp.set('q', opts.q);
+    sp.set('page', String(opts.page ?? 1));
+    sp.set('size', String(opts.size ?? 10));
+    return get<IdeaPage>(`/api/ideas?${sp}`);
+  },
   addIdea: (text: string, tags?: string) =>
     post<Idea>('/api/ideas', { text, tags }),
+  updateIdea: (id: number, fields: { text?: string; tags?: string; status?: string; advice?: string }) =>
+    put<Idea>(`/api/ideas/${id}`, fields),
   setIdeaStatus: (id: number, status: string) =>
     post<Idea>(`/api/ideas/${id}/status`, { status }),
+  setIdeaAdvice: (id: number, advice: string) =>
+    post<Idea>(`/api/ideas/${id}/advice`, { advice }),
   deleteIdea: (id: number) => del<{ deleted: number }>(`/api/ideas/${id}`),
+  exportIdeas: (opts: { status?: string; q?: string } = {}) =>
+    post<{ count: number; path: string; markdown: string }>('/api/ideas/export', opts),
   doctor: (sceneId: string) => get<CheckItem[]>(`/api/doctor/${encodeURIComponent(sceneId)}`),
   dashboard: () => get<DashboardStats>('/api/dashboard'),
   settings: () => get<Settings>('/api/settings'),

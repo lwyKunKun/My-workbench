@@ -129,9 +129,20 @@ export interface Idea {
   userId: number | null;
   text: string;
   tags: string;
-  status: string;        // open / done / dropped
+  status: string;        // 新想法 / 跟进中 / 已转交 / 放弃
+  advice: string;
+  adviceAt: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+/** 想法库分页 */
+export interface IdeaPage {
+  rows: Idea[];
+  total: number;
+  page: number;
+  size: number;
+  pages: number;
 }
 
 /** 体检检查项 */

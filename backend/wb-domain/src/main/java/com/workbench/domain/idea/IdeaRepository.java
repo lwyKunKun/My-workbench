@@ -9,8 +9,8 @@ public interface IdeaRepository {
 
     Optional<Idea> findById(Long id);
 
-    /** userId 非 null：只看该用户的；null：全部（admin）。 */
-    List<Idea> list(String status, Long userId, int limit);
+    /** 筛选列表（不分页，调用方切片）；q 搜 text/tags/advice。 */
+    List<Idea> filter(String status, String q, Long userId);
 
     void delete(Long id);
 }
