@@ -109,12 +109,24 @@ body {
 .main {
   flex: 1;
   min-width: 0;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   padding: 18px 20px;
   gap: 14px;
   overflow-y: auto;
 }
+
+/* 工作区容器：展开时撑满 .main */
+.workspace {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+.workspace .grid { flex: 1; min-height: 0; }
 
 .main-empty {
   margin: auto;
@@ -1142,50 +1154,67 @@ body {
 .detail-fs-btn:hover { color: var(--text); background: #eae6df; }
 .detail-head .detail-close { margin-left: 0; }
 
-/* ── 面板原地展开（▲/▼，非弹窗）────────────────────────── */
+/* ── 面板全屏展开：占满左侧栏右侧整块主区 ───────────────── */
 
-/* 展开时主区不再整页滚动，高度锁在视口内，只让面板内部各栏滚 */
-.main:has(.panel-card.expanded) {
+/* 展开：主区去边距、不滚动，工作区 100% 高 */
+.main:has(.workspace.is-expanded) {
+  padding: 0;
+  gap: 0;
   overflow: hidden;
 }
-.main:has(.panel-card.expanded) .grid {
+.workspace.is-expanded {
+  gap: 0;
+  height: 100%;
   flex: 1;
   min-height: 0;
+}
+.workspace.is-expanded .grid {
+  flex: 1;
+  min-height: 0;
+  height: 100%;
+  gap: 0;
   overflow: hidden;
   align-content: stretch;
+  grid-template-rows: minmax(0, 1fr);
 }
 
 .panel-card.expanded {
-  grid-column: 1 / -1 !important;   /* 占满整行（覆盖内联 gridColumn） */
-  height: 100%;
-  max-height: 100%;
+  grid-column: 1 / -1 !important;
+  grid-row: 1 / -1;
+  height: 100% !important;
+  max-height: none !important;
   min-height: 0;
   align-self: stretch;
+  border-radius: 0;              /* 贴齐主区四边 */
+  border: 0;
+  border-left: 1px solid var(--border);
 }
 
 .panel-card.expanded .panel-body,
 .panel-card.expanded .panel-body.expanded {
-  /* 视口扣掉顶栏/场景头/主区 padding；用 dvh 避免移动端工具条跳动 */
-  height: calc(100dvh - 11.5rem) !important;
+  /* 不再用 dvh 估算——父级已是 100% 主区高度，body 吃剩余 */
+  height: auto !important;
   max-height: none !important;
-  flex: 1;
+  flex: 1 1 0;
   min-height: 0;
-  overflow: hidden !important;   /* 禁止 panel-body 自己出滚动条 */
+  overflow: hidden !important;
   display: flex;
   flex-direction: column;
-  padding: 0;                    /* 沉浸聊天全宽铺满；其它面板子级自带 padding */
+  padding: 0;
 }
 
 .panel-card.expanded .panel-body.expanded > * {
-  flex: 1 1 auto;
+  flex: 1 1 0;
   min-height: 0;
   min-width: 0;
+  height: 100%;
 }
 
 /* 非 Chat 的展开面板：恢复内边距 + 内部滚动 */
 .panel-card.expanded .panel-body.expanded > *:not(.chat-workbench) {
   overflow: auto;
   padding: 10px 12px;
+  height: auto;
 }
 
 /* ── 待办板 / 修改权分档 ─────────────────────────────────── */
