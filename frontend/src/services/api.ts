@@ -2,7 +2,7 @@
 
 import type {
   ActLog, AuthorityRules, Book, BookshelfData, CategoryInfo, ChatMessage, ChatSession,
-  CheckItem, DashboardStats, DispatchOrder, FileNode, Health, Idea, OverviewData, Panel, TrashItem,
+  CheckItem, DashboardStats, DispatchOrder, FileNode, Health, Idea, OverviewData, Panel, ProjectEntry, TrashItem,
   PermissionRequest, Scene, Scorecard, Settings, WriteLog,
 } from '../types/api';
 
@@ -117,6 +117,23 @@ export const api = {
   overview: () => get<OverviewData>('/api/overview'),
   authorityRules: () => get<AuthorityRules>('/api/authority/rules'),
   trash: () => get<TrashItem[]>('/api/trash'),
+  projectList: (sceneId: string, dir: string) =>
+    get<ProjectEntry[]>(`/api/project/list?scene=${encodeURIComponent(sceneId)}&dir=${encodeURIComponent(dir)}`),
+  projectCreate: (sceneId: string, dir: string, name: string, kind: 'dir' | 'file') =>
+    post<{ created: boolean }>('/api/project/create',
+      { scene: sceneId, dir, name, kind, content: kind === 'file' ? '' : undefined }),
+  projectUpload: async (sceneId: string, dir: string, file: globalThis.File) => {
+    const fd = new FormData();
+    fd.append('scene', sceneId);
+    fd.append('dir', dir);
+    fd.append('file', file);
+    const res = await fetch('/api/project/upload', { method: 'POST', headers: authHeaders(), body: fd });
+    return handle<{ uploaded: string; size: number }>(res, '/api/project/upload');
+  },
+  projectRawBlob: (sceneId: string, path: string) => {
+    const url = `/api/project/raw?scene=${encodeURIComponent(sceneId)}&path=${encodeURIComponent(path)}`;
+    return fetch(url, { headers: authHeaders() });
+  },
   restoreTrash: (name: string) =>
     post<{ result: string }>(`/api/trash/${encodeURIComponent(name)}/restore`, {}),
   categories: () => get<CategoryInfo[]>('/api/categories'),

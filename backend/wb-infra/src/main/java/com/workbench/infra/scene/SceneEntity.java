@@ -37,6 +37,8 @@ public class SceneEntity {
     @Column(columnDefinition = "jsonb")
     public String skills;
 
+    public String projectRoot;
+
     public Instant createdAt;
     public Instant updatedAt;
 
@@ -44,7 +46,7 @@ public class SceneEntity {
 
     public SceneEntity(String id, String name, String icon, String category,
                        String duty, String description, int cols, int sortOrder,
-                       List<String> skills, Instant createdAt, Instant updatedAt) {
+                       List<String> skills, String projectRoot, Instant createdAt, Instant updatedAt) {
         this.id = id;
         this.name = name;
         this.icon = icon;
@@ -54,20 +56,21 @@ public class SceneEntity {
         this.cols = cols;
         this.sortOrder = sortOrder;
         this.skills = toJson(skills);
+        this.projectRoot = projectRoot;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
     }
 
     static SceneEntity fromDomain(Scene s) {
         return new SceneEntity(s.id(), s.name(), s.icon(), s.category(), s.duty(),
-                s.description(), s.cols(), s.sortOrder(), s.skills(),
+                s.description(), s.cols(), s.sortOrder(), s.skills(), s.projectRoot(),
                 s.createdAt() == null ? Instant.now() : s.createdAt(),
                 Instant.now());
     }
 
     Scene toDomain() {
         return new Scene(id, name, icon, category, duty, description, cols, sortOrder,
-                fromJson(skills), createdAt, updatedAt);
+                fromJson(skills), projectRoot, createdAt, updatedAt);
     }
 
     /** 给适配器复用：skills JSON → List。 */

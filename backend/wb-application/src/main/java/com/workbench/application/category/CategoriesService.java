@@ -75,7 +75,8 @@ public class CategoriesService {
         for (Scene s : scenes.findAll()) {
             if (old.equals(s.category())) {
                 scenes.save(new Scene(s.id(), s.name(), s.icon(), n, s.duty(), s.description(),
-                        s.cols(), s.sortOrder(), s.skills(), s.createdAt(), Instant.now()));
+                        s.cols(), s.sortOrder(), s.skills(), s.projectRoot(),
+                        s.createdAt(), Instant.now()));
             }
         }
         return c;
@@ -91,7 +92,7 @@ public class CategoriesService {
             if (c.name().equals(s.category())) {
                 scenes.save(new Scene(s.id(), s.name(), s.icon(), "未分类", s.duty(),
                         s.description(), s.cols(), s.sortOrder(), s.skills(),
-                        s.createdAt(), Instant.now()));
+                        s.projectRoot(), s.createdAt(), Instant.now()));
             }
         }
         categories.delete(id);
@@ -108,7 +109,8 @@ public class CategoriesService {
             categories.save(new Category(null, n, max + 10, Instant.now()));
         }
         scenes.save(new Scene(s.id(), s.name(), s.icon(), n, s.duty(), s.description(),
-                s.cols(), s.sortOrder(), s.skills(), s.createdAt(), Instant.now()));
+                s.cols(), s.sortOrder(), s.skills(), s.projectRoot(),
+                s.createdAt(), Instant.now()));
     }
 
     private static String normalize(String name) {

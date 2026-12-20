@@ -15,4 +15,7 @@ public interface SceneRepository {
     Scene save(Scene scene);
 
     void delete(String id);
+
+    /** 更新场景绑定的项目目录（运行时导入器用）。 */
+    void updateProjectRoot(String id, String projectRoot);
 }

@@ -10,6 +10,7 @@ export interface Scene {
   cols: number;
   sortOrder: number;
   skills: string[];
+  projectRoot: string | null;
   createdAt: string;
   updatedAt: string;
 }
@@ -221,6 +222,15 @@ export interface OverviewData {
     todo: TodoItem[];
     roster: SceneSummary[];
   };
+}
+
+/** 项目目录条目（绑定的真实磁盘目录） */
+export interface ProjectEntry {
+  name: string;
+  relPath: string;
+  dir: boolean;
+  size: number;
+  modifiedAt: number;
 }
 
 /** 回收站条目（已删场景） */

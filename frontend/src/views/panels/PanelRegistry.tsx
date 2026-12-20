@@ -11,6 +11,7 @@ import HealthPanel from './HealthPanel';
 import IdeasPanel from './IdeasPanel';
 import MarkdownPanel from './MarkdownPanel';
 import PlaceholderPanel from './PlaceholderPanel';
+import ProjectPanel from './ProjectPanel';
 import ProjectInfoPanel from './ProjectInfoPanel';
 import ScorecardPanel from './ScorecardPanel';
 import TodoPanel from './TodoPanel';
@@ -33,6 +34,9 @@ export function PanelRenderer({ panel, sceneId }: { panel: Panel; sceneId: strin
       return <IndexmapPanel sceneId={sceneId} />;
     case 'file':
       return <FileTreePanel sceneId={sceneId} />;
+    case 'project':
+      // 项目目录（场景绑定的真实磁盘目录）：浏览/新建/上传/预览
+      return <ProjectPanel sceneId={sceneId} />;
     case 'bookshelf':
       // 书架（阅读场景）：书条目目录
       return <BookshelfPanel />;

@@ -3,6 +3,7 @@ package com.workbench.api;
 import com.workbench.application.actlog.ActLogService;
 import com.workbench.application.category.CategoriesService;
 import com.workbench.application.memory.MemoryService;
+import com.workbench.application.projectfs.ProjectFsService;
 import com.workbench.application.panel.PanelService;
 import com.workbench.application.scene.SceneService;
 import com.workbench.domain.actlog.ActLogRepository;
@@ -47,6 +48,11 @@ public class WorkbenchApplication {
     @Bean
     public MemoryService memoryService(MemoryReader memory) {
         return new MemoryService(memory);
+    }
+
+    @Bean
+    public ProjectFsService projectFsService(com.workbench.domain.scene.SceneRepository scenes) {
+        return new ProjectFsService(scenes);
     }
 
     @Bean

@@ -44,6 +44,8 @@ public class DataImportRunner implements ApplicationRunner {
     private final DispatchRepository dispatches;
     private final IdeaRepository ideas;
     private final ScorecardRepository scorecards;
+    private final com.workbench.domain.scene.SceneRepository scenesU;
+    private final com.workbench.domain.panel.PanelRepository panelsRepo;
     private final JdbcTemplate jdbc;
     private final ObjectMapper mapper = new ObjectMapper();
 
@@ -52,11 +54,15 @@ public class DataImportRunner implements ApplicationRunner {
 
     public DataImportRunner(ActLogRepository actLogs, DispatchRepository dispatches,
                             IdeaRepository ideas, ScorecardRepository scorecards,
+                            com.workbench.domain.scene.SceneRepository scenesU,
+                            com.workbench.domain.panel.PanelRepository panelsRepo,
                             JdbcTemplate jdbc) {
         this.actLogs = actLogs;
         this.dispatches = dispatches;
         this.ideas = ideas;
         this.scorecards = scorecards;
+        this.scenesU = scenesU;
+        this.panelsRepo = panelsRepo;
         this.jdbc = jdbc;
     }
 
@@ -70,6 +76,7 @@ public class DataImportRunner implements ApplicationRunner {
         runOne("dispatch");
         runOne("ideas");
         runOne("scorecards");
+        runOne("project_roots");
     }
 
     private void runOne(String source) {
@@ -85,6 +92,7 @@ public class DataImportRunner implements ApplicationRunner {
                 case "dispatch" -> rows = importDispatches(root());
                 case "ideas" -> rows = importIdeas(root());
                 case "scorecards" -> rows = importScorecards(root());
+                case "project_roots" -> rows = importProjectRoots(root());
                 default -> { }
             }
             jdbc.update("insert into import_marks(source, rows) values (?, ?)", source, rows);
@@ -177,6 +185,31 @@ public class DataImportRunner implements ApplicationRunner {
                     r.path("hard").toString(), r.path("red").toString(),
                     r.path("bonus").toString(), created, created));
             count++;
+        }
+        return count;
+    }
+
+    /** 场景绑定的项目目录：旧 json 的 projectRoot → scenes.project_root + project 面板。 */
+    private int importProjectRoots(Path root) throws Exception {
+        Path dir = root.resolve("scenarios");
+        if (!Files.isDirectory(dir)) return 0;
+        int count = 0;
+        try (Stream<Path> files = Files.list(dir)) {
+            for (Path f : files.filter(x -> x.toString().endsWith(".json"))
+                    .filter(x -> !x.getFileName().toString().startsWith("_")).toList()) {
+                JsonNode j = mapper.readTree(f.toFile());
+                String pr = j.path("projectRoot").asText("").trim();
+                if (pr.isEmpty()) continue;
+                String id = j.path("id").asText("");
+                scenesU.updateProjectRoot(id, pr);
+                // 给该场景插一块「项目目录」面板（没有才插）
+                if (panelsRepo.findByScene(id).stream().noneMatch(p -> "project".equals(p.type()))) {
+                    panelsRepo.saveAll(List.of(new com.workbench.domain.panel.Panel(null, id,
+                            id + "-project", "项目目录", "真实盘 · 绑定目录", "project",
+                            null, null, 2, null, "{}", 250)));
+                }
+                count++;
+            }
         }
         return count;
     }

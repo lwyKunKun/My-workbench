@@ -19,12 +19,13 @@ public record Scene(
         int cols,           // 面板网格列数
         int sortOrder,      // 排序
         List<String> skills,// 技能胶囊（场景头右侧）
+        String projectRoot, // 绑定的真实磁盘目录（项目目录面板用，可空）
         Instant createdAt,
         Instant updatedAt
 ) {
     /** 最小可用的场景（测试/新建用）。 */
     public static Scene of(String id, String name, String icon, String category, String duty, int cols) {
         Instant now = Instant.now();
-        return new Scene(id, name, icon, category, duty, duty, cols, 0, List.of(), now, now);
+        return new Scene(id, name, icon, category, duty, duty, cols, 0, List.of(), null, now, now);
     }
 }

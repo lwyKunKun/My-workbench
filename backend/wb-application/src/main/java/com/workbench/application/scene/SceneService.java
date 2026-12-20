@@ -51,7 +51,7 @@ public class SceneService {
         }
         return scenes.save(new Scene(s.id(), name.trim(), s.icon(), s.category(),
                 s.duty(), s.description(), s.cols(), s.sortOrder(), s.skills(),
-                s.createdAt(), java.time.Instant.now()));
+                s.projectRoot(), s.createdAt(), java.time.Instant.now()));
     }
 
     /**
