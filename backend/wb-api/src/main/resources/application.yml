@@ -56,3 +56,11 @@ workbench:
     legacy-dir: ${WB_LEGACY_DIR:${user.home}/Documents/workbench-legacy}
   # 书架（阅读场景）：书条目目录
   books-dir: ${WB_BOOKS_DIR:${user.home}/Documents/Books}
+  # 主动型 Agent（阶段 D）
+  agent:
+    # 晨间巡检 cron（默认每天 08:30 上海）；设 "-" 可在代码外用空实现，此处仍走 Scheduled
+    patrol-cron: ${WB_AGENT_PATROL_CRON:0 30 8 * * *}
+    # 巡检场景，逗号分隔；空=全部场景
+    patrol-scenes: ${WB_AGENT_PATROL_SCENES:}
+    # 无头运行归属用户 id（管理员）
+    runner-user-id: ${WB_AGENT_RUNNER_USER_ID:1}

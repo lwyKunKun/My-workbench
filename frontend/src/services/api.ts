@@ -2,7 +2,7 @@
 
 import type {
   ActLog, AuthorityRules, Book, BookshelfData, CategoryInfo, ChatMessage, ChatSession,
-  CheckItem, DashboardStats, DispatchOrder, FileNode, Health, Idea, OverviewData, Panel, ProjectEntry, TrashItem,
+  CheckItem, DashboardStats, DispatchOrder, AgentRun, FileNode, Health, Idea, OverviewData, Panel, ProjectEntry, TrashItem,
   PermissionRequest, Scene, Scorecard, Settings, WriteLog,
 } from '../types/api';
 
@@ -121,6 +121,11 @@ export const api = {
   trash: () => get<TrashItem[]>('/api/trash'),
   updateSettings: (fields: { model?: string; baseUrl?: string; apiKey?: string }) =>
     post<{ updated: boolean }>('/api/settings', fields),
+  agentRuns: (scene?: string, limit = 20) =>
+    get<AgentRun[]>(`/api/agent/runs?limit=${limit}` + (scene ? `&scene=${encodeURIComponent(scene)}` : '')),
+  agentRun: (sceneId: string, task?: string) =>
+    post<AgentRun>('/api/agent/run', { sceneId, task: task || undefined }),
+  agentPatrol: () => post<{ accepted: boolean; note: string }>('/api/agent/patrol', {}),
   projectList: (sceneId: string, dir: string) =>
     get<ProjectEntry[]>(`/api/project/list?scene=${encodeURIComponent(sceneId)}&dir=${encodeURIComponent(dir)}`),
   projectCreate: (sceneId: string, dir: string, name: string, kind: 'dir' | 'file') =>

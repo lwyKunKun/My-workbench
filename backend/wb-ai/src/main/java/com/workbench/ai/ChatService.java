@@ -178,6 +178,67 @@ public class ChatService {
                 .onErrorResume(e -> Flux.just(ChatEvent.error("LLM 调用失败: " + e.getMessage())));
     }
 
+    /**
+     * 无头运行（阶段 D）：不经过聊天面板 SSE，同步跑完一轮 agent 循环（读状态→工具→写 §〇）。
+     * 会新建一条「无头 · …」会话并落库 user/assistant 消息，便于事后审计。
+     * 返回完整 assistant 文本；失败抛异常。
+     */
+    public HeadlessResult headlessRun(String sceneId, String task, Long userId, boolean admin) {
+        if (task == null || task.isBlank()) {
+            throw new IllegalArgumentException("任务不能为空");
+        }
+        scenes.findById(sceneId)
+                .orElseThrow(() -> new NoSuchElementException("场景不存在: " + sceneId));
+
+        String title = "无头 · " + java.time.format.DateTimeFormatter.ofPattern("MM-dd HH:mm")
+                .format(java.time.LocalDateTime.now());
+        ChatSession session = createSession(sceneId, title, userId);
+        String sessionId = session.id();
+        String content = task.trim();
+
+        messages.append(ChatMessage.now(sessionId, "user", content));
+
+        String system = buildSystemPrompt(sceneId) + """
+
+                ── 无头模式 ──
+                你现在是主动型 Agent（无人值守）。请直接干活：
+                - 先用工具查证现状（readProjectInfo / listProjectFiles 等）
+                - 能推进的就推进（写记忆 / refreshHandoff / 派单）
+                - 最后用简短要点汇报：做了什么、现状、卡点、下一步
+                - 不要寒暄，不要反问「要不要我继续」
+                """;
+
+        // 无头不推 SSE：tool 事件只落库
+        ToolTracer tracer = new ToolTracer(ev -> { /* no-op sink */ }, toolInvocations,
+                sessionId, admin, userId);
+
+        MemoryTools readTools = new MemoryTools(memory, sceneId, tracer);
+        WriteTools writeTools = new WriteTools(authority, dispatch, ideas,
+                memory, memoryWriter, tracer, sessionId, sceneId, admin, userId);
+        ProjectTools projectTools = new ProjectTools(projectFs, sceneId, tracer, admin);
+
+        try {
+            String answer = clientManager.chatClient().prompt()
+                    .system(system)
+                    .user(content)
+                    .tools(readTools, writeTools, projectTools)
+                    .call()
+                    .content();
+            String text = answer == null ? "" : answer.trim();
+            if (!text.isEmpty()) {
+                messages.append(ChatMessage.now(sessionId, "assistant", text));
+            }
+            return new HeadlessResult(sessionId, text);
+        } catch (RuntimeException e) {
+            String err = "无头运行失败: " + e.getMessage();
+            messages.append(ChatMessage.now(sessionId, "assistant", "⚠ " + err));
+            throw new IllegalStateException(err, e);
+        }
+    }
+
+    public record HeadlessResult(String sessionId, String answer) {
+    }
+
     /** 会话使用权：user 只能动自己的会话（null 归属的历史会话 = admin 专有）。 */
     private static void assertCanUse(ChatSession s, Long callerId, boolean admin) {
         if (admin) return;

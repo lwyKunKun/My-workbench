@@ -234,6 +234,20 @@ export interface ProjectEntry {
   modifiedAt: number;
 }
 
+/** 主动型 Agent 运行留痕 */
+export interface AgentRun {
+  id: number;
+  sceneId: string;
+  trigger: string;
+  task: string;
+  status: string;
+  resultText: string | null;
+  sessionId: string | null;
+  errorMsg: string | null;
+  startedAt: string;
+  finishedAt: string | null;
+}
+
 /** 回收站条目（已删场景） */
 export interface TrashItem {
   trashName: string;
