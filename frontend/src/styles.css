@@ -1348,6 +1348,13 @@ select.dlg-input { appearance: auto; }
 .pj-icon { flex: none; }
 .pj-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pj-size { flex: none; font-size: 10.5px; color: var(--text-dim); }
+.pj-ops { flex: none; display: flex; gap: 2px; opacity: 0; }
+.pj-row:hover .pj-ops { opacity: 1; }
+.pj-op {
+  border: 0; background: transparent; color: var(--text-dim);
+  font-size: 11px; cursor: pointer; padding: 1px 3px;
+}
+.pj-op:hover { color: var(--accent); }
 .pj-preview { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
 .pj-preview-head { display: flex; align-items: center; gap: 8px; }
 .pj-preview-name { font-size: 12.5px; font-weight: 600; }

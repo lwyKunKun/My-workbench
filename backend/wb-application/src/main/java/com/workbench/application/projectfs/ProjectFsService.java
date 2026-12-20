@@ -135,6 +135,46 @@ public class ProjectFsService {
         }
     }
 
+    /** 删除文件/文件夹：移入绑定目录内的 .trash（可找回），不真删。 */
+    public void delete(String sceneId, String rel) {
+        Path root = rootOf(sceneId);
+        Path target = safe(root, rel);
+        if (target.equals(root)) {
+            throw new IllegalArgumentException("不能删除绑定的根目录");
+        }
+        if (!Files.exists(target)) {
+            throw new IllegalArgumentException("不存在: " + rel);
+        }
+        try {
+            Path trash = root.resolve(".trash");
+            Files.createDirectories(trash);
+            Files.move(target, trash.resolve(System.currentTimeMillis() + "-" + target.getFileName()));
+        } catch (IOException e) {
+            throw new IllegalStateException("删除失败（已尝试移入 .trash）: " + e.getMessage(), e);
+        }
+    }
+
+    /** 重命名文件/文件夹（同目录内改名，重名拒绝）。 */
+    public void rename(String sceneId, String rel, String newName) {
+        Path root = rootOf(sceneId);
+        Path target = safe(root, rel);
+        if (target.equals(root)) {
+            throw new IllegalArgumentException("不能重命名绑定的根目录");
+        }
+        Path renamed = target.getParent().resolve(sanitizeName(newName));
+        if (!renamed.startsWith(root)) {
+            throw new IllegalArgumentException("新名字不合法");
+        }
+        if (Files.exists(renamed)) {
+            throw new IllegalStateException(newName + " 已经存在");
+        }
+        try {
+            Files.move(target, renamed);
+        } catch (IOException e) {
+            throw new IllegalStateException("重命名失败: " + e.getMessage(), e);
+        }
+    }
+
     /** 读文件内容（预览/下载）。 */
     public FileBody raw(String sceneId, String rel) {
         Path root = rootOf(sceneId);

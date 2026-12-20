@@ -130,6 +130,10 @@ export const api = {
     const res = await fetch('/api/project/upload', { method: 'POST', headers: authHeaders(), body: fd });
     return handle<{ uploaded: string; size: number }>(res, '/api/project/upload');
   },
+  projectDelete: (sceneId: string, path: string) =>
+    post<{ deleted: boolean }>('/api/project/delete', { scene: sceneId, path }),
+  projectRename: (sceneId: string, path: string, name: string) =>
+    post<{ renamed: boolean }>('/api/project/rename', { scene: sceneId, path, name }),
   projectRawBlob: (sceneId: string, path: string) => {
     const url = `/api/project/raw?scene=${encodeURIComponent(sceneId)}&path=${encodeURIComponent(path)}`;
     return fetch(url, { headers: authHeaders() });

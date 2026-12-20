@@ -73,6 +73,29 @@ export default function ProjectPanel({ sceneId }: { sceneId: string }) {
     reload(curRel);
   }
 
+  async function del(e: ProjectEntry) {
+    if (!window.confirm(`删除「${e.name}」？会移到该目录的 .trash 里，可找回。`)) return;
+    setBusy(true);
+    try {
+      await api.projectDelete(sceneId, e.relPath);
+      if (preview?.name === e.name) setPreview(null);
+      reload(curRel);
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+    setBusy(false);
+  }
+
+  async function ren(e: ProjectEntry) {
+    const name = window.prompt('重命名为：', e.name);
+    if (!name || name === e.name) return;
+    setBusy(true);
+    try {
+      await api.projectRename(sceneId, e.relPath, name);
+      if (preview?.name === e.name) setPreview(null);
+      reload(curRel);
+    } catch (err) { setError(err instanceof Error ? err.message : String(err)); }
+    setBusy(false);
+  }
+
   function goUp() {
     if (!curRel) return;
     const up = curRel.includes('/') ? curRel.slice(0, curRel.lastIndexOf('/')) : '';
@@ -137,6 +160,12 @@ export default function ProjectPanel({ sceneId }: { sceneId: string }) {
               <span className="pj-icon">{e.dir ? '📁' : extIcon(e.name)}</span>
               <span className="pj-name">{e.name}</span>
               {!e.dir && <span className="pj-size">{fmtSize(e.size)}</span>}
+              <span className="pj-ops" onClick={(ev) => ev.stopPropagation()}>
+                <button className="pj-op" title="重命名" disabled={busy}
+                        onClick={() => ren(e)}>✎</button>
+                <button className="pj-op" title="删除（移入 .trash 可找回）" disabled={busy}
+                        onClick={() => del(e)}>🗑</button>
+              </span>
             </div>
           ))}
           {entries.length === 0 && !busy && <div className="panel-empty">空目录</div>}

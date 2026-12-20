@@ -58,6 +58,23 @@ public class ProjectFsController {
         return Map.of("uploaded", file.getOriginalFilename(), "size", file.getSize());
     }
 
+    /** 删除（移入绑定目录的 .trash，可找回）。 */
+    @PostMapping("/api/project/delete")
+    public Map<String, Object> delete(@RequestBody Map<String, Object> body, Authentication auth) {
+        requireAdmin(auth);
+        fs.delete((String) body.get("scene"), (String) body.get("path"));
+        return Map.of("deleted", true);
+    }
+
+    /** 重命名。 */
+    @PostMapping("/api/project/rename")
+    public Map<String, Object> rename(@RequestBody Map<String, Object> body, Authentication auth) {
+        requireAdmin(auth);
+        fs.rename((String) body.get("scene"), (String) body.get("path"),
+                (String) body.get("name"));
+        return Map.of("renamed", true);
+    }
+
     /** 文件内容（预览/下载）。 */
     @GetMapping("/api/project/raw")
     public ResponseEntity<ByteArrayResource> raw(@RequestParam String scene,
