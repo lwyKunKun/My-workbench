@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, tokenStore, Unauthorized, type AuthUser } from './services/api';
+import type { CategoryInfo } from './types/api';
 import type { Health, Scene } from './types/api';
 import LoginView from './views/LoginView';
 import OverviewView from './views/OverviewView';
@@ -17,6 +18,12 @@ export default function App() {
   const [error, setError] = useState('');
   const [activeId, setActiveId] = useState('');   // '' = 总览页
   const [refreshKey, setRefreshKey] = useState(0); // 切回总览时刷新
+  const [cats, setCats] = useState<CategoryInfo[]>([]);
+  const [newCatOpen, setNewCatOpen] = useState(false);
+  const [newCatName, setNewCatName] = useState('');
+  const [moveOpen, setMoveOpen] = useState<{ sceneId: string; sceneName: string } | null>(null);
+  const [moveTarget, setMoveTarget] = useState('');
+  const [dialogErr, setDialogErr] = useState('');
   // 菜单树：收起的分类集合（localStorage 记忆，键 wb_tree_collapsed）
   const [collapsed, setCollapsed] = useState<Set<string>>(() => {
     try {
@@ -32,6 +39,42 @@ export default function App() {
       localStorage.setItem('wb_tree_collapsed', JSON.stringify([...next]));
       return next;
     });
+  }
+
+  async function refreshCats() {
+    try { setCats(await api.categories()); } catch { /* 静默 */ }
+  }
+
+  async function createCategory() {
+    if (!newCatName.trim()) { setDialogErr('分类名必填'); return; }
+    try {
+      await api.createCategory(newCatName.trim());
+      setNewCatOpen(false);
+      setNewCatName('');
+      setDialogErr('');
+      refreshCats();
+    } catch (e) { setDialogErr(String(e instanceof Error ? e.message : e)); }
+  }
+
+  async function deleteCategory(c: CategoryInfo) {
+    if (!c.id) return;
+    if (!window.confirm(`删除空分类「${c.name}」？`)) return;
+    try {
+      await api.deleteCategory(c.id);
+      refreshCats();
+    } catch (e) { alert(String(e instanceof Error ? e.message : e)); }
+  }
+
+  async function moveSceneTo(catName: string) {
+    if (!moveOpen || !catName) return;
+    try {
+      await api.moveSceneCategory(moveOpen.sceneId, catName);
+      setMoveOpen(null);
+      setDialogErr('');
+      // 刷新场景列表（category 变了）与分类计数
+      api.scenes().then(setScenes).catch(() => {});
+      refreshCats();
+    } catch (e) { setDialogErr(String(e instanceof Error ? e.message : e)); }
   }
 
   function openScene(id: string) {
@@ -58,6 +101,7 @@ export default function App() {
     api.scenes()
       .then(setScenes)
       .catch((e) => setError(String(e)));
+    api.categories().then(setCats).catch(() => { /* 静默 */ });
   }, [user]);
 
   const active = activeId ? scenes.find((s) => s.id === activeId) : undefined;
@@ -90,8 +134,15 @@ export default function App() {
         </button>
         <div className="rail-sep" />
         {byCategory.size === 0 && <div className="rail-empty">{error ? '后端未就绪' : '加载中…'}</div>}
+        <div className="rail-tools">
+          <button className="rail-newcat" onClick={() => { setNewCatOpen(true); setDialogErr(''); setNewCatName(''); }}>
+            ＋ 新分类
+          </button>
+        </div>
         {[...byCategory.entries()].map(([cat, list]) => {
           const isCollapsed = collapsed.has(cat);
+          const catInfo = cats.find((c) => c.name === cat);
+          const canDelete = catInfo && catInfo.registered && list.length === 0;
           return (
             <div key={cat} className="rail-group">
               <button className="rail-cat" onClick={() => toggleCat(cat)}
@@ -99,6 +150,13 @@ export default function App() {
                 <span className="rail-arrow">{isCollapsed ? '▸' : '▾'}</span>
                 <span className="rail-cat-name">{cat}</span>
                 <span className="rail-cat-n">{list.length}</span>
+                {canDelete && (
+                  <span
+                    className="rail-cat-del"
+                    title="删除空分类"
+                    onClick={(e) => { e.stopPropagation(); if (catInfo) deleteCategory(catInfo); }}
+                  >×</span>
+                )}
               </button>
               {!isCollapsed && list.map((s) => (
                 <button
@@ -108,6 +166,16 @@ export default function App() {
                 >
                   <span className="rail-icon">{s.icon}</span>
                   <span className="rail-name">{s.name}</span>
+                  <span
+                    className="rail-move"
+                    title="移动到其他分类"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setMoveOpen({ sceneId: s.id, sceneName: s.name });
+                      setMoveTarget(cat);
+                      setDialogErr('');
+                    }}
+                  >⇄</span>
                 </button>
               ))}
             </div>
@@ -140,6 +208,51 @@ export default function App() {
       </main>
 
       {user.role === 'admin' && <PermissionCard />}
+
+      {newCatOpen && (
+        <div className="dlg-mask" onClick={() => setNewCatOpen(false)}>
+          <div className="dlg-card" onClick={(e) => e.stopPropagation()}>
+            <div className="dlg-title">新加一个分类</div>
+            <p className="dlg-desc">
+              分类是菜单树里的「枝」：先建出来，再把场景移进去。分类名别跟场景重名
+              （重了就分不清哪行是分类哪行是场景）。
+            </p>
+            <label className="dlg-label">分类名</label>
+            <input
+              className="dlg-input" autoFocus value={newCatName}
+              onChange={(e) => setNewCatName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && createCategory()}
+            />
+            {dialogErr && <div className="login-error">{dialogErr}</div>}
+            <div className="dlg-actions">
+              <button className="dlg-btn" onClick={() => setNewCatOpen(false)}>取消</button>
+              <button className="dlg-btn solid" onClick={createCategory}>建好了</button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {moveOpen && (
+        <div className="dlg-mask" onClick={() => setMoveOpen(null)}>
+          <div className="dlg-card" onClick={(e) => e.stopPropagation()}>
+            <div className="dlg-title">移动「{moveOpen.sceneName}」到…</div>
+            <label className="dlg-label">目标分类</label>
+            <select
+              className="dlg-input" autoFocus value={moveTarget}
+              onChange={(e) => setMoveTarget(e.target.value)}
+            >
+              {cats.map((c) => <option key={c.name} value={c.name}>{c.name}</option>)}
+              {!cats.find((c) => c.name === moveTarget) && <option value={moveTarget}>{moveTarget}（当前）</option>}
+            </select>
+            <div className="dlg-tip">目标分类不存在时会自动创建</div>
+            {dialogErr && <div className="login-error">{dialogErr}</div>}
+            <div className="dlg-actions">
+              <button className="dlg-btn" onClick={() => setMoveOpen(null)}>取消</button>
+              <button className="dlg-btn solid" onClick={() => moveSceneTo(moveTarget)}>移动</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

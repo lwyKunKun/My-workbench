@@ -1,8 +1,8 @@
 // API 调用层——前端只经此层访问后端；类型来自 ../types
 
 import type {
-  ActLog, AuthorityRules, Book, BookshelfData, ChatMessage, ChatSession, CheckItem,
-  DashboardStats, DispatchOrder, FileNode, Health, Idea, OverviewData, Panel,
+  ActLog, AuthorityRules, Book, BookshelfData, CategoryInfo, ChatMessage, ChatSession,
+  CheckItem, DashboardStats, DispatchOrder, FileNode, Health, Idea, OverviewData, Panel,
   PermissionRequest, Scene, Scorecard, Settings, WriteLog,
 } from '../types/api';
 
@@ -116,6 +116,18 @@ export const api = {
   buildWeekly: () => post<{ result: string }>('/api/review/weekly', {}),
   overview: () => get<OverviewData>('/api/overview'),
   authorityRules: () => get<AuthorityRules>('/api/authority/rules'),
+  categories: () => get<CategoryInfo[]>('/api/categories'),
+  createCategory: (name: string) => post<CategoryInfo>('/api/categories', { name }),
+  deleteCategory: (id: number) => del<{ deleted: number }>(`/api/categories/${id}`),
+  moveSceneCategory: async (sceneId: string, category: string) => {
+    const path = `/api/scenes/${encodeURIComponent(sceneId)}/category`;
+    const res = await fetch(path, {
+      method: 'PUT',
+      headers: authHeaders(),
+      body: JSON.stringify({ category }),
+    });
+    return handle<{ moved: string; category: string }>(res, path);
+  },
   memoryWrite: (path: string, content: string) =>
     post<{ result: string }>('/api/memory/write', { path, content }),
   fsRead: (path: string) => get<{ path: string; content: string }>(

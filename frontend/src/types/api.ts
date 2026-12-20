@@ -223,6 +223,15 @@ export interface OverviewData {
   };
 }
 
+/** 分类（菜单树的「枝」） */
+export interface CategoryInfo {
+  id: number | null;
+  name: string;
+  sortOrder: number;
+  sceneCount: number;
+  registered: boolean;
+}
+
 /** 修改权分档规则 */
 export interface TierRule {
   tier: string;

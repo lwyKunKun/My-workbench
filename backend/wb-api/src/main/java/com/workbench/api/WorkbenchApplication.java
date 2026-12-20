@@ -1,10 +1,12 @@
 package com.workbench.api;
 
 import com.workbench.application.actlog.ActLogService;
+import com.workbench.application.category.CategoriesService;
 import com.workbench.application.memory.MemoryService;
 import com.workbench.application.panel.PanelService;
 import com.workbench.application.scene.SceneService;
 import com.workbench.domain.actlog.ActLogRepository;
+import com.workbench.domain.category.CategoryRepository;
 import com.workbench.domain.memory.MemoryReader;
 import com.workbench.domain.panel.PanelRepository;
 import com.workbench.domain.scene.SceneRepository;
@@ -45,5 +47,10 @@ public class WorkbenchApplication {
     @Bean
     public MemoryService memoryService(MemoryReader memory) {
         return new MemoryService(memory);
+    }
+
+    @Bean
+    public CategoriesService categoriesService(CategoryRepository categories, com.workbench.domain.scene.SceneRepository scenes) {
+        return new CategoriesService(categories, scenes);
     }
 }
