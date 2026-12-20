@@ -74,6 +74,11 @@ public class ProjectFsService {
         List<Entry> out = new ArrayList<>();
         try (Stream<Path> files = Files.list(dir)) {
             files.forEach(child -> {
+                // macOS 等系统会在目录里塞 .DS_Store/.localized 之类的隐藏元数据文件，
+                // 对用户无意义——列表直接过滤
+                if (child.getFileName().toString().startsWith(".")) {
+                    return;
+                }
                 boolean isDir = Files.isDirectory(child);
                 long size = 0;
                 long mtime = 0;
