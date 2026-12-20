@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { api, tokenStore, Unauthorized, type AuthUser } from './services/api';
-import type { CategoryInfo } from './types/api';
+import type { CategoryInfo, TrashItem } from './types/api';
 import type { Health, Scene } from './types/api';
 import LoginView from './views/LoginView';
 import OverviewView from './views/OverviewView';
@@ -30,6 +30,9 @@ export default function App() {
   const [renSceneOpen, setRenSceneOpen] = useState<{ sceneId: string; sceneName: string } | null>(null);
   const [renSceneName, setRenSceneName] = useState('');
   const [delSceneOpen, setDelSceneOpen] = useState<Scene | null>(null);
+  const [trashOpen, setTrashOpen] = useState(false);
+  const [trashItems, setTrashItems] = useState<TrashItem[]>([]);
+  const [trashMsg, setTrashMsg] = useState('');
   // 右键上下文菜单（分类/场景通用）
   const [ctxMenu, setCtxMenu] = useState<{
     x: number;
@@ -92,6 +95,22 @@ export default function App() {
       setDialogErr('');
       api.scenes().then(setScenes).catch(() => {});
     } catch (e) { setDialogErr(String(e instanceof Error ? e.message : e)); }
+  }
+
+  async function openTrash() {
+    setTrashOpen(true);
+    setTrashMsg('');
+    try { setTrashItems(await api.trash()); } catch (e) { setTrashMsg(String(e)); }
+  }
+
+  async function restoreTrash(name: string) {
+    try {
+      const r = await api.restoreTrash(name);
+      setTrashMsg(r.result);
+      setTrashItems(await api.trash());
+      api.scenes().then(setScenes).catch(() => {});
+      refreshCats();
+    } catch (e) { setTrashMsg(String(e)); }
   }
 
   async function deleteScene() {
@@ -268,6 +287,11 @@ export default function App() {
             </div>
           );
         })}
+        {user.role === 'admin' && (
+          <button className="rail-trash" onClick={openTrash}>
+            🗑 回收站{trashItems.length > 0 ? `（${trashItems.length}）` : ''}
+          </button>
+        )}
         <div className="rail-user">
           <div className="rail-user-line">
             <span className={'rail-role ' + user.role}>{user.role === 'admin' ? '管' : '员'}</span>
@@ -421,6 +445,31 @@ export default function App() {
               }}>🗑 删除场景…</button>
             </>
           )}
+        </div>
+      )}
+
+      {trashOpen && (
+        <div className="dlg-mask" onClick={() => setTrashOpen(false)}>
+          <div className="dlg-card" onClick={(e) => e.stopPropagation()}>
+            <div className="dlg-title">🗑 回收站</div>
+            <p className="dlg-desc">已删除的场景都在这里。还原后场景、面板、记忆一起回来。</p>
+            {trashMsg && <div className="dlg-tip st-msg">{trashMsg}</div>}
+            {trashItems.map((t) => (
+              <div key={t.trashName} className="dlg-row">
+                <span className="dlg-row-name">{t.sceneId}</span>
+                <span className="dlg-row-time">
+                  {new Date(t.deletedAt).toLocaleString('zh-CN')}
+                </span>
+                <button className="bs-btn solid" onClick={() => restoreTrash(t.trashName)}>还原</button>
+              </div>
+            ))}
+            {trashItems.length === 0 && !trashMsg && (
+              <div className="dlg-tip">回收站是空的——删过的场景会出现在这里，随时可还原</div>
+            )}
+            <div className="dlg-actions">
+              <button className="dlg-btn" onClick={() => setTrashOpen(false)}>关闭</button>
+            </div>
+          </div>
         </div>
       )}
 
