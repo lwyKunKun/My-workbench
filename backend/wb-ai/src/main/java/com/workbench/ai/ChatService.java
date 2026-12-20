@@ -1,10 +1,12 @@
 package com.workbench.ai;
 
 import com.workbench.ai.tools.MemoryTools;
+import com.workbench.ai.tools.ProjectTools;
 import com.workbench.ai.tools.WriteTools;
 import com.workbench.application.authority.AuthorityService;
 import com.workbench.application.dispatch.DispatchService;
 import com.workbench.application.idea.IdeasService;
+import com.workbench.application.projectfs.ProjectFsService;
 import com.workbench.domain.chat.ChatMessage;
 import com.workbench.domain.chat.ChatMessageRepository;
 import com.workbench.domain.chat.ChatSession;
@@ -56,12 +58,14 @@ public class ChatService {
 
     private final MemoryWriter memoryWriter;
     private final ToolInvocationRepository toolInvocations;
+    private final ProjectFsService projectFs;
 
     public ChatService(ChatClientManager clientManager, MemoryReader memory,
                        ChatSessionRepository sessions, ChatMessageRepository messages,
                        com.workbench.domain.scene.SceneRepository scenes,
                        AuthorityService authority, DispatchService dispatch, IdeasService ideas,
-                       MemoryWriter memoryWriter, ToolInvocationRepository toolInvocations) {
+                       MemoryWriter memoryWriter, ToolInvocationRepository toolInvocations,
+                       ProjectFsService projectFs) {
         this.clientManager = clientManager;
         this.memory = memory;
         this.sessions = sessions;
@@ -72,6 +76,7 @@ public class ChatService {
         this.ideas = ideas;
         this.memoryWriter = memoryWriter;
         this.toolInvocations = toolInvocations;
+        this.projectFs = projectFs;
     }
 
     /** 新建场景会话（标题缺省用「场景名 · MM-dd HH:mm」），归属当前用户。 */
@@ -145,13 +150,14 @@ public class ChatService {
         MemoryTools readTools = new MemoryTools(memory, session.sceneId(), tracer);
         WriteTools writeTools = new WriteTools(authority, dispatch, ideas,
                 memory, memoryWriter, tracer, sessionId, session.sceneId(), admin, callerId);
+        ProjectTools projectTools = new ProjectTools(projectFs, session.sceneId(), tracer, admin);
 
         StringBuilder full = new StringBuilder();
         Flux<ChatEvent> tokens = clientManager.chatClient().prompt()
                 .system(system)
                 .messages(history)
                 .user(content)
-                .tools(readTools, writeTools)
+                .tools(readTools, writeTools, projectTools)
                 .stream()
                 .content()
                 .map(ChatEvent::token)
@@ -197,7 +203,9 @@ public class ChatService {
                 1. 回答贴合身份卡的职责与口吻；进度/资产类问题先用 readProjectInfo 等工具查证，不要凭空编造
                 2. 写文件只走 writeMemoryFile：自己的地盘直写；共享板要等主人批准（系统会告诉你申请 id，批准前别重复发起）；别人的地盘和规则文件会拒绝——需要协作就走 createDispatch 派单，不要硬闯
                 3. 零散念头用 addIdea 先存下来
-                4. 回答用简体中文，直接、先结论后原因
+                4. 本场景若绑定了项目目录（真实磁盘目录，如发票/代码仓库/书架），用 listProjectFiles / readProjectFile 浏览，
+                   用 writeProjectFile / createProjectDir 整理（仅管理员）。干完活用 refreshHandoff 刷新 §〇 交接
+                5. 回答用简体中文，直接、先结论后原因
                 """.formatted(sceneId, identity, project);
     }
 
