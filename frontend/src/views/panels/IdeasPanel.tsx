@@ -32,7 +32,7 @@ function timeOf(ms?: number | null): string {
 
 /**
  * 想法库面板：对齐旧系统表格——序号/ID/日期/想法/标签/状态/AI建议/操作，
- * 搜索筛选分页 + 修改/删除/详情 + 导出 MD。
+ * 搜索筛选分页 + 修改/删除/详情。
  */
 export default function IdeasPanel() {
   const [rows, setRows] = useState<Idea[]>([]);
@@ -97,25 +97,15 @@ export default function IdeasPanel() {
     } catch (e) { setMsg(String(e)); }
   }
 
-  async function doExport() {
-    setBusy(true);
-    try {
-      const r = await api.exportIdeas({ status: status || undefined, q: q || undefined });
-      setMsg(`✓ 已导出 ${r.count} 条 → ${r.path}`);
-      // 顺带复制 markdown
-      try { await navigator.clipboard.writeText(r.markdown); setMsg((m) => m + '（已复制到剪贴板）'); } catch { /* ignore */ }
-    } catch (e) { setMsg(String(e)); }
-    setBusy(false);
+  function resetFilters() {
+    setQDraft('');
+    setQ('');
+    setStatus('');
+    setPage(1);
   }
 
   return (
     <div className="ib-wrap">
-      <div className="ib-toolbar">
-        <span className="ib-spacer" />
-        <button className="bs-btn" disabled={busy} onClick={reload}>刷新</button>
-        <button className="bs-btn solid" disabled={busy} onClick={doExport}>导出 MD</button>
-      </div>
-
       <div className="ib-filter">
         <input
           className="ib-input grow"
@@ -135,6 +125,8 @@ export default function IdeasPanel() {
           {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
         <button className="bs-btn" onClick={() => { setQ(qDraft.trim()); setPage(1); }}>搜索</button>
+        <button className="bs-btn" onClick={resetFilters}>重置</button>
+        <button className="bs-btn" disabled={busy} onClick={reload}>刷新</button>
       </div>
 
       {msg && <div className="ib-msg">{msg}</div>}
