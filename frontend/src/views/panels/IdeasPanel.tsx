@@ -21,6 +21,15 @@ function clip(s: string, n: number): string {
   return t.length <= n ? t : t.slice(0, n) + '…';
 }
 
+function timeOf(ms?: number | null): string {
+  if (!ms) return '';
+  try {
+    const d = new Date(ms);
+    const p = (n: number) => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+  } catch { return String(ms); }
+}
+
 /**
  * 想法库面板：对齐旧系统表格——序号/ID/日期/想法/标签/状态/AI建议/操作，
  * 搜索筛选分页 + 修改/删除/详情 + 导出 MD。
@@ -222,21 +231,54 @@ export default function IdeasPanel() {
 
       {detail && (
         <div className="ib-mask" onClick={() => setDetail(null)}>
-          <div className="ib-dialog" onClick={(e) => e.stopPropagation()}>
-            <div className="ib-dlg-h">想法 #{detail.id} · {dayOf(detail.createdAt)}</div>
-            <div className="ib-detail-meta">
-              <span className={'ib-st-pill ' + stClass(detail.status)}>{detail.status}</span>
-              {(detail.tags || '').split(/[、,，]/).filter(Boolean).map((t) => (
-                <span key={t} className="ib-tag">{t}</span>
-              ))}
+          <div className="ib-dialog wide" onClick={(e) => e.stopPropagation()}>
+            <div className="ib-dlg-h">想法详情 · #{detail.id}</div>
+            <div className="ib-detail-line">
+              日期 {dayOf(detail.createdAt)}
+              {detail.adviceAt ? ` · 建议于 ${dayOf(detail.adviceAt)}` : ''}
+              {(detail.rounds?.length ?? 0) > 0 ? ` · 接着聊 ${detail.rounds.length} 轮` : ''}
             </div>
             <div className="ib-detail-sec">
               <div className="ib-lab">想法</div>
               <pre className="ib-pre">{detail.text}</pre>
             </div>
+            <div className="ib-detail-meta">
+              <span className="ib-lab inline">标签</span>
+              {(detail.tags || '').split(/[、,，]/).filter(Boolean).map((t) => (
+                <span key={t} className="ib-tag">{t}</span>
+              ))}
+              {!(detail.tags || '').trim() && <span className="ib-muted">（无）</span>}
+            </div>
+            <div className="ib-detail-meta">
+              <span className="ib-lab inline">状态</span>
+              <span className={'ib-st-pill ' + stClass(detail.status)}>{detail.status}</span>
+            </div>
+
+            {(detail.rounds?.length ?? 0) > 0 && (
+              <div className="ib-detail-sec">
+                <div className="ib-lab">接着聊（{detail.rounds.length} 轮）</div>
+                <div className="ib-rounds">
+                  {detail.rounds.map((rd, i) => (
+                    <div key={i} className="ib-round">
+                      <div className="ib-round-h">第 {i + 1} 轮 · {timeOf(rd.at)}</div>
+                      {rd.user && (
+                        <div className="ib-round-row me"><span className="ib-who">我：</span>{rd.user}</div>
+                      )}
+                      {rd.ai && (
+                        <div className="ib-round-row ai"><span className="ib-who">AI：</span>{rd.ai}</div>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <div className="ib-detail-sec">
               <div className="ib-lab">AI 建议</div>
-              <pre className="ib-pre">{detail.advice || '（暂无）'}</pre>
+              <pre className="ib-pre advice">{detail.advice || '（暂无）'}</pre>
+              {detail.adviceAt && (
+                <div className="ib-muted">AI 于 {dayOf(detail.adviceAt)} 交卷</div>
+              )}
             </div>
             <div className="ib-dlg-acts">
               <button className="bs-btn" onClick={() => setDetail(null)}>关闭</button>

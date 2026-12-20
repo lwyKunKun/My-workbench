@@ -1,6 +1,9 @@
 package com.workbench.infra.idea;
 
+import com.fasterxml.jackson.core.type.TypeReference;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.workbench.domain.idea.Idea;
+import com.workbench.domain.idea.Idea.IdeaRound;
 import com.workbench.domain.idea.IdeaRepository;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -8,6 +11,8 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Component;
 import org.springframework.stereotype.Repository;
@@ -36,29 +41,15 @@ class IdeaEntity {
     @Column(columnDefinition = "text")
     public String advice;
     public Instant adviceAt;
+
+    @JdbcTypeCode(SqlTypes.JSON)
+    @Column(columnDefinition = "jsonb")
+    public String rounds;
+
     public Instant createdAt;
     public Instant updatedAt;
 
     protected IdeaEntity() { /* JPA */ }
-
-    static IdeaEntity fromDomain(Idea i) {
-        IdeaEntity e = new IdeaEntity();
-        e.id = i.id();
-        e.userId = i.userId();
-        e.text = i.text();
-        e.tags = i.tags();
-        e.status = i.status();
-        e.advice = i.advice();
-        e.adviceAt = i.adviceAt();
-        e.createdAt = i.createdAt() == null ? Instant.now() : i.createdAt();
-        e.updatedAt = Instant.now();
-        return e;
-    }
-
-    Idea toDomain() {
-        return new Idea(id, userId, text, tags, status,
-                advice == null ? "" : advice, adviceAt, createdAt, updatedAt);
-    }
 }
 
 @Repository
@@ -68,6 +59,7 @@ interface IdeaJpaRepository extends JpaRepository<IdeaEntity, Long> {
 @Component
 class IdeaRepositoryAdapter implements IdeaRepository {
 
+    private static final ObjectMapper M = new ObjectMapper();
     private final IdeaJpaRepository jpa;
 
     IdeaRepositoryAdapter(IdeaJpaRepository jpa) {
@@ -76,30 +68,36 @@ class IdeaRepositoryAdapter implements IdeaRepository {
 
     @Override
     public Idea save(Idea idea) {
+        IdeaEntity e;
         if (idea.id() == null) {
-            return jpa.save(IdeaEntity.fromDomain(idea)).toDomain();
+            e = new IdeaEntity();
+            e.createdAt = idea.createdAt() == null ? Instant.now() : idea.createdAt();
+        } else {
+            e = jpa.findById(idea.id()).orElseGet(IdeaEntity::new);
+            e.id = idea.id();
+            if (e.createdAt == null) {
+                e.createdAt = idea.createdAt() == null ? Instant.now() : idea.createdAt();
+            }
         }
-        IdeaEntity e = jpa.findById(idea.id()).orElseGet(IdeaEntity::new);
-        e.id = idea.id();
         e.userId = idea.userId();
         e.text = idea.text();
         e.tags = idea.tags();
         e.status = idea.status();
         e.advice = idea.advice();
         e.adviceAt = idea.adviceAt();
-        if (e.createdAt == null) e.createdAt = idea.createdAt() == null ? Instant.now() : idea.createdAt();
+        e.rounds = toJson(idea.rounds());
         e.updatedAt = Instant.now();
-        return jpa.save(e).toDomain();
+        return toDomain(jpa.save(e));
     }
 
     @Override
     public Optional<Idea> findById(Long id) {
-        return jpa.findById(id).map(IdeaEntity::toDomain);
+        return jpa.findById(id).map(this::toDomain);
     }
 
     @Override
     public List<Idea> filter(String status, String q, Long userId) {
-        List<Idea> all = new ArrayList<>(jpa.findAll().stream().map(IdeaEntity::toDomain).toList());
+        List<Idea> all = new ArrayList<>(jpa.findAll().stream().map(this::toDomain).toList());
         all.sort(Comparator.comparing(Idea::id, Comparator.nullsLast(Long::compareTo)).reversed());
         String st = status == null ? "" : status.trim();
         String qq = q == null ? "" : q.trim().toLowerCase(Locale.ROOT);
@@ -113,12 +111,36 @@ class IdeaRepositoryAdapter implements IdeaRepository {
                 .toList();
     }
 
-    private static boolean contains(String s, String q) {
-        return s != null && s.toLowerCase(Locale.ROOT).contains(q);
-    }
-
     @Override
     public void delete(Long id) {
         jpa.deleteById(id);
+    }
+
+    private Idea toDomain(IdeaEntity e) {
+        return new Idea(e.id, e.userId, e.text, e.tags, e.status,
+                e.advice == null ? "" : e.advice, e.adviceAt,
+                fromJson(e.rounds), e.createdAt, e.updatedAt);
+    }
+
+    private static String toJson(List<IdeaRound> rounds) {
+        try {
+            return M.writeValueAsString(rounds == null ? List.of() : rounds);
+        } catch (Exception ex) {
+            return "[]";
+        }
+    }
+
+    private static List<IdeaRound> fromJson(String json) {
+        if (json == null || json.isBlank()) return List.of();
+        try {
+            List<IdeaRound> list = M.readValue(json, new TypeReference<List<IdeaRound>>() {});
+            return list == null ? List.of() : list;
+        } catch (Exception ex) {
+            return List.of();
+        }
+    }
+
+    private static boolean contains(String s, String q) {
+        return s != null && s.toLowerCase(Locale.ROOT).contains(q);
     }
 }

@@ -130,6 +130,8 @@ export const api = {
     post<Idea>(`/api/ideas/${id}/status`, { status }),
   setIdeaAdvice: (id: number, advice: string) =>
     post<Idea>(`/api/ideas/${id}/advice`, { advice }),
+  appendIdeaRound: (id: number, user: string, ai?: string) =>
+    post<Idea>(`/api/ideas/${id}/round`, { user, ai: ai || '' }),
   deleteIdea: (id: number) => del<{ deleted: number }>(`/api/ideas/${id}`),
   exportIdeas: (opts: { status?: string; q?: string } = {}) =>
     post<{ count: number; path: string; markdown: string }>('/api/ideas/export', opts),

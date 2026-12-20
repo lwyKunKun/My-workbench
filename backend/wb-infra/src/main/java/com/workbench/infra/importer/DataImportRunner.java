@@ -165,9 +165,20 @@ public class DataImportRunner implements ApplicationRunner {
                     ? Instant.ofEpochMilli(r.get("createdAt").asLong()) : Instant.now();
             List<String> tags = new ArrayList<>();
             r.path("tags").forEach(t -> tags.add(t.asText()));
+            java.util.List<com.workbench.domain.idea.Idea.IdeaRound> rounds = new java.util.ArrayList<>();
+            if (r.path("rounds").isArray()) {
+                for (var rd : r.path("rounds")) {
+                    rounds.add(new com.workbench.domain.idea.Idea.IdeaRound(
+                            rd.path("at").asLong(0L),
+                            rd.path("user").asText(""),
+                            rd.path("ai").asText("")));
+                }
+            }
+            Instant adviceAt = r.hasNonNull("adviceAt") && r.get("adviceAt").asLong(0) > 0
+                    ? Instant.ofEpochMilli(r.get("adviceAt").asLong()) : null;
             ideas.save(new Idea(null, null, r.path("text").asText(""),
                     String.join("、", tags), mapIdeaStatus(r.path("status").asText("")),
-                    r.path("advice").asText(""), null, created, created));
+                    r.path("advice").asText(""), adviceAt, rounds, created, created));
             count++;
         }
         return count;

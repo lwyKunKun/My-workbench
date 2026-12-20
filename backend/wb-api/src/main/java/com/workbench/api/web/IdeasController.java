@@ -75,6 +75,14 @@ public class IdeasController {
         return ideas.setAdvice(id, body.getOrDefault("advice", ""), c.userId(), c.isAdmin());
     }
 
+    /** 记一轮接着聊（user=主人，ai=回复要点）。 */
+    @PostMapping("/api/ideas/{id}/round")
+    public Idea appendRound(@PathVariable Long id, @RequestBody Map<String, String> body,
+                            Authentication auth) {
+        Caller c = JwtAuthFilter.callerOf(auth);
+        return ideas.appendRound(id, body.get("user"), body.get("ai"), c.userId(), c.isAdmin());
+    }
+
     @DeleteMapping("/api/ideas/{id}")
     public Map<String, Object> delete(@PathVariable Long id, Authentication auth) {
         Caller c = JwtAuthFilter.callerOf(auth);

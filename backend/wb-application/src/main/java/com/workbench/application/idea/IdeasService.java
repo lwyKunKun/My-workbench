@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import java.time.Instant;
 import java.time.ZoneId;
 import java.time.format.DateTimeFormatter;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.NoSuchElementException;
@@ -53,7 +54,24 @@ public class IdeasService {
             adviceAt = Instant.now();
         }
         return ideas.save(new Idea(cur.id(), cur.userId(), t, tg, st, adv, adviceAt,
+                cur.rounds() == null ? List.of() : cur.rounds(),
                 cur.createdAt(), Instant.now()));
+    }
+
+    /** 追加一轮「接着聊」（主人话 + AI 要点）。 */
+    public Idea appendRound(Long id, String user, String ai, Long callerId, boolean admin) {
+        Idea cur = owned(id, callerId, admin);
+        String u = user == null ? "" : user.trim();
+        String a = ai == null ? "" : ai.trim();
+        if (u.isEmpty() && a.isEmpty()) {
+            throw new IllegalArgumentException("这一轮是空的——主人和 AI 至少记一样");
+        }
+        if (u.length() > 2000) throw new IllegalArgumentException("主人的话太长（上限 2000 字）");
+        if (a.length() > 4000) throw new IllegalArgumentException("回复太长（上限 4000 字）");
+        List<Idea.IdeaRound> rounds = new ArrayList<>(cur.rounds() == null ? List.of() : cur.rounds());
+        rounds.add(new Idea.IdeaRound(System.currentTimeMillis(), u, a));
+        return ideas.save(new Idea(cur.id(), cur.userId(), cur.text(), cur.tags(), cur.status(),
+                cur.advice(), cur.adviceAt(), rounds, cur.createdAt(), Instant.now()));
     }
 
     public Idea setStatus(Long id, String status, Long callerId, boolean admin) {

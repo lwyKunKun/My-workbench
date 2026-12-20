@@ -124,6 +124,12 @@ export interface DispatchOrder {
 }
 
 /** 想法 */
+export interface IdeaRound {
+  at: number;
+  user: string;
+  ai: string;
+}
+
 export interface Idea {
   id: number;
   userId: number | null;
@@ -132,6 +138,7 @@ export interface Idea {
   status: string;        // 新想法 / 跟进中 / 已转交 / 放弃
   advice: string;
   adviceAt: string | null;
+  rounds: IdeaRound[];
   createdAt: string;
   updatedAt: string;
 }

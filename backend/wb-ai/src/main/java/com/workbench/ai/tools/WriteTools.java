@@ -85,6 +85,29 @@ public class WriteTools {
         });
     }
 
+    @Tool(description = "给想法库某条想法追加一轮「接着聊」记录（主人这轮说的话 + 你的回复要点）。"
+            + "在零散想法场景里延续某条想法的讨论时调用，便于详情里回看多轮。")
+    public String appendIdeaRound(
+            @ToolParam(description = "想法 ID，如 10") long ideaId,
+            @ToolParam(description = "主人这轮说的话（要点即可）") String userText,
+            @ToolParam(description = "你这轮回复的要点（可空）") String aiText) {
+        return tracer.run("append_idea_round", "接着聊 #" + ideaId, () -> {
+            var idea = ideas.appendRound(ideaId, userText, aiText, userId, admin);
+            int n = idea.rounds() == null ? 0 : idea.rounds().size();
+            return "✓ 已记第 " + n + " 轮（想法 #" + idea.id() + "）";
+        });
+    }
+
+    @Tool(description = "给想法库某条写/更新 AI 建议（交卷用）。")
+    public String setIdeaAdvice(
+            @ToolParam(description = "想法 ID") long ideaId,
+            @ToolParam(description = "建议正文") String advice) {
+        return tracer.run("set_idea_advice", "写建议 #" + ideaId, () -> {
+            var idea = ideas.setAdvice(ideaId, advice, userId, admin);
+            return "✓ 建议已写入想法 #" + idea.id();
+        });
+    }
+
     @Tool(description = "刷新本场景 项目信息.md 的 §〇 当前交接。干完活后调用：newHandoff 写事实"
             + "（干到哪/下一步/卡点，多条用 1.2.3 分点，一事实一行，总长 ≤10 行）。不写情绪、不写形容词")
     public String refreshHandoff(
