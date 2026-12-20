@@ -9,6 +9,7 @@ import com.workbench.application.scene.SceneService;
 import com.workbench.domain.actlog.ActLogRepository;
 import com.workbench.domain.category.CategoryRepository;
 import com.workbench.domain.memory.MemoryReader;
+import com.workbench.domain.toolinv.ToolInvocationRepository;
 import com.workbench.domain.panel.PanelRepository;
 import com.workbench.domain.scene.SceneRepository;
 import org.springframework.boot.SpringApplication;

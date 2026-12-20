@@ -10,12 +10,15 @@ import com.workbench.domain.chat.ChatMessageRepository;
 import com.workbench.domain.chat.ChatSession;
 import com.workbench.domain.chat.ChatSessionRepository;
 import com.workbench.domain.memory.MemoryReader;
+import com.workbench.domain.memory.MemoryWriter;
+import com.workbench.domain.toolinv.ToolInvocationRepository;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.stereotype.Service;
 import reactor.core.publisher.Flux;
+import reactor.core.publisher.Sinks;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -51,10 +54,14 @@ public class ChatService {
     private final DispatchService dispatch;
     private final IdeasService ideas;
 
+    private final MemoryWriter memoryWriter;
+    private final ToolInvocationRepository toolInvocations;
+
     public ChatService(ChatClient chatClient, MemoryReader memory,
                        ChatSessionRepository sessions, ChatMessageRepository messages,
                        com.workbench.domain.scene.SceneRepository scenes,
-                       AuthorityService authority, DispatchService dispatch, IdeasService ideas) {
+                       AuthorityService authority, DispatchService dispatch, IdeasService ideas,
+                       MemoryWriter memoryWriter, ToolInvocationRepository toolInvocations) {
         this.chatClient = chatClient;
         this.memory = memory;
         this.sessions = sessions;
@@ -63,6 +70,8 @@ public class ChatService {
         this.authority = authority;
         this.dispatch = dispatch;
         this.ideas = ideas;
+        this.memoryWriter = memoryWriter;
+        this.toolInvocations = toolInvocations;
     }
 
     /** 新建场景会话（标题缺省用「场景名 · MM-dd HH:mm」），归属当前用户。 */
@@ -100,12 +109,19 @@ public class ChatService {
 
         String system = buildSystemPrompt(session.sceneId());
         List<Message> history = historyOf(sessionId);
-        MemoryTools readTools = new MemoryTools(memory, session.sceneId());
+
+        // 工具事件通道：工具方法在 Spring AI 内部线程里执行，事件经带缓冲的
+        // unicast Sinks merge 进 token 流（前端看到「正在读取项目信息…」过程条）
+        Sinks.Many<ChatEvent> toolSink = Sinks.many().unicast().onBackpressureBuffer();
+        ToolTracer tracer = new ToolTracer(toolSink::tryEmitNext, toolInvocations,
+                sessionId, admin, callerId);
+
+        MemoryTools readTools = new MemoryTools(memory, session.sceneId(), tracer);
         WriteTools writeTools = new WriteTools(authority, dispatch, ideas,
-                sessionId, session.sceneId(), admin, callerId);
+                memory, memoryWriter, tracer, sessionId, session.sceneId(), admin, callerId);
 
         StringBuilder full = new StringBuilder();
-        return chatClient.prompt()
+        Flux<ChatEvent> tokens = chatClient.prompt()
                 .system(system)
                 .messages(history)
                 .user(content)
@@ -113,7 +129,9 @@ public class ChatService {
                 .stream()
                 .content()
                 .map(ChatEvent::token)
-                .doOnNext(ev -> full.append(ev.text()))
+                .doOnNext(ev -> full.append(ev.text()));
+        Flux<ChatEvent> merged = Flux.merge(tokens, toolSink.asFlux());
+        return merged
                 .concatWith(Flux.just(ChatEvent.done()))
                 // 完成或客户端中途断开都落库（断开存已有部分；错误不落）
                 .doFinally(signal -> {

@@ -15,6 +15,8 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
   const [draft, setDraft] = useState('');
   const [streaming, setStreaming] = useState(false);
   const [streamText, setStreamText] = useState('');
+  // 工具过程条：本轮 agent 调用的工具（⚙ 运行中 / ✓ 完成）
+  const [toolActs, setToolActs] = useState<Array<{ name: string; state: 'run' | 'done' }>>([]);
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -65,12 +67,28 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
     }]);
     setStreaming(true);
     setStreamText('');
+    setToolActs([]);
     const abort = new AbortController();
     abortRef.current = abort;
     try {
       await streamChat(activeId, content, (event, text) => {
         if (event === 'token') setStreamText((s) => s + text);
         else if (event === 'error') setStreamText((s) => s + `\n\n⚠ ${text}`);
+        else if (event === 'tool_start' || event === 'tool_result') {
+          let name = '';
+          try { name = JSON.parse(text).name ?? ''; } catch { name = ''; }
+          setToolActs((list) => {
+            if (event === 'tool_start') return [...list, { name, state: 'run' }];
+            const next = [...list];
+            for (let i = next.length - 1; i >= 0; i--) {
+              if (next[i].name === name && next[i].state === 'run') {
+                next[i] = { ...next[i], state: 'done' };
+                break;
+              }
+            }
+            return next;
+          });
+        }
       }, abort.signal);
     } catch (e) {
       if (!abort.signal.aborted) setStreamText((s) => s + `\n\n⚠ ${String(e)}`);
@@ -127,11 +145,20 @@ export default function ChatPanel({ sceneId }: { sceneId: string }) {
               : m.content}
           </div>
         ))}
+        {streaming && toolActs.length > 0 && (
+          <div className="chat-tools">
+            {toolActs.map((t, i) => (
+              <span key={i} className={'chat-tool ' + (t.state === 'run' ? 'run' : 'done')}>
+                {t.state === 'run' ? '⚙' : '✓'} {t.name}{t.state === 'run' ? '…' : ''}
+              </span>
+            ))}
+          </div>
+        )}
         {streaming && (
           <div className="chat-msg assistant streaming">
             {streamText
               ? <div className="md-body"><Markdown remarkPlugins={[remarkGfm]}>{streamText}</Markdown></div>
-              : <span className="chat-typing">思考中…</span>}
+              : <span className="chat-typing">{toolActs.length ? '干活中…' : '思考中…'}</span>}
           </div>
         )}
         <div ref={bottomRef} />

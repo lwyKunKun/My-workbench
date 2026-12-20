@@ -334,6 +334,19 @@ body {
 .chat-msg.streaming { opacity: 0.92; }
 .chat-typing { color: var(--text-dim); font-size: 12px; }
 
+.chat-tools { display: flex; flex-wrap: wrap; gap: 5px; align-self: flex-start; }
+.chat-tool {
+  font-size: 10.5px;
+  border-radius: 999px;
+  padding: 2px 10px;
+  background: var(--bg-soft);
+  color: var(--text-dim);
+  border: 1px dashed var(--border);
+}
+.chat-tool.run { color: #b8860b; border-color: #d9c58a; animation: pulse 1.2s ease-in-out infinite; }
+.chat-tool.done { color: #3d8b5f; border-style: solid; }
+@keyframes pulse { 50% { opacity: 0.55; } }
+
 .chat-input-row { display: flex; gap: 6px; flex: none; align-items: flex-end; }
 .chat-input {
   flex: 1;
