@@ -45,6 +45,7 @@ export default defineConfig({
       // WebSocket 握手与连接（ws 协议透传）
       '/prompt': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/dev': { target: 'http://127.0.0.1:8080', changeOrigin: true },
+      '/ai': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/websocket': { target: 'http://127.0.0.1:8080', changeOrigin: true, ws: true },
     },
   },

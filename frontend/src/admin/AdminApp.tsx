@@ -16,6 +16,9 @@ import ServerPage from './pages/monitor/ServerPage'
 import CachePage from './pages/monitor/CachePage'
 import DbPage from './pages/monitor/DbPage'
 import JobPage from './pages/monitor/JobPage'
+import AiLibraryPage from './pages/models/AiLibraryPage'
+import AiFeaturePage from './pages/models/AiFeaturePage'
+import AiSkillPage from './pages/models/AiSkillPage'
 import DevTemplatePage from './pages/dev/DevTemplatePage'
 import DevResourcePage from './pages/dev/DevResourcePage'
 import PromptCategoryPage from './pages/prompt/PromptCategoryPage'
@@ -66,6 +69,9 @@ export default function AdminApp() {
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminPlaceholderPage title="控制台" />} />
+            <Route path="models/library" element={<AiLibraryPage />} />
+            <Route path="models/features" element={<AiFeaturePage />} />
+            <Route path="models/skills" element={<AiSkillPage />} />
             <Route path="dev/template" element={<DevTemplatePage />} />
             <Route path="dev/resource" element={<DevResourcePage />} />
             <Route path="prompt/category" element={<PromptCategoryPage />} />
