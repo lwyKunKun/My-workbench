@@ -16,6 +16,8 @@ import ServerPage from './pages/monitor/ServerPage'
 import CachePage from './pages/monitor/CachePage'
 import DbPage from './pages/monitor/DbPage'
 import JobPage from './pages/monitor/JobPage'
+import PromptCategoryPage from './pages/prompt/PromptCategoryPage'
+import PromptInfoPage from './pages/prompt/PromptInfoPage'
 import './styles/admin.css'
 
 const qc = new QueryClient({
@@ -62,6 +64,8 @@ export default function AdminApp() {
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminPlaceholderPage title="控制台" />} />
+            <Route path="prompt/category" element={<PromptCategoryPage />} />
+            <Route path="prompt/info" element={<PromptInfoPage />} />
             <Route path="system/user" element={<UserPage />} />
             <Route path="system/menu" element={<MenuPage />} />
             <Route path="system/dict" element={<DictPage />} />

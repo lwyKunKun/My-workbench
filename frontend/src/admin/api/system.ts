@@ -4,7 +4,7 @@ import { getAdminToken } from './client';
 /** 分页表响应 */
 export type TableData<T> = { total: number; rows: T[]; code: number; msg: string };
 
-async function requestTable<T>(url: string, params?: Record<string, string | number | undefined>): Promise<TableData<T>> {
+export async function requestTable<T>(url: string, params?: Record<string, string | number | undefined>): Promise<TableData<T>> {
   const q = new URLSearchParams();
   if (params) {
     Object.entries(params).forEach(([k, v]) => {
