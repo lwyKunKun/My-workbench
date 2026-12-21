@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@/admin/components/ui/button'
+import { PageShell } from '@/admin/components/layout/page-shell';
+import { Input } from '@/admin/components/ui/input';
 import {
   addDictData, addDictType, deleteDictData, deleteDictType, listDictData, listDictType,
   updateDictData, updateDictType, type DictData, type DictType,
@@ -57,7 +58,8 @@ export default function DictPage() {
   }
 
   return (
-    <div className="p-6 space-y-4">
+    <PageShell title="字典管理" description="字典类型与字典数据">
+      <div className="space-y-4">
       <div>
         <h2 className="text-base font-[Georgia,serif]">字典管理</h2>
         <p className="text-xs text-muted-foreground">类型 + 数据项</p>
@@ -157,6 +159,7 @@ export default function DictPage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </PageShell>
   );
 }

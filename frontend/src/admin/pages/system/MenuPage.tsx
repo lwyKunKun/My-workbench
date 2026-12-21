@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@/admin/components/ui/button'
+import { PageShell } from '@/admin/components/layout/page-shell';
+import { Input } from '@/admin/components/ui/input';
 import {
   addMenu, deleteMenu, listMenu, updateMenu,
   type SysMenu,
@@ -117,12 +118,10 @@ export default function MenuPage() {
   }
 
   return (
-    <div className="p-6 space-y-4">
+    <PageShell title="菜单管理" description="系统菜单与按钮权限">
+      <div className="space-y-4">
       <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-base font-[Georgia,serif]">菜单管理</h2>
-          <p className="text-xs text-muted-foreground">sys_menu · M 目录 / C 菜单 / F 按钮</p>
-        </div>
+        <div />
         <Button size="sm" onClick={() => openAdd(0)}>＋ 顶级目录</Button>
       </div>
 
@@ -228,6 +227,7 @@ export default function MenuPage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </PageShell>
   );
 }

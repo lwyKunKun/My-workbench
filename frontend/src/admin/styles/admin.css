@@ -1,0 +1,32 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import './theme.css';
+
+@custom-variant dark (&:is(.dark *));
+
+/* 仅作用在管理后台根节点，避免污染场景工作台 Nature Distilled */
+.admin-root {
+  min-height: 100svh;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  background: var(--background);
+  color: var(--foreground);
+  font-family: ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+.admin-root * {
+  border-color: var(--border);
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.admin-root button:not(:disabled),
+.admin-root [role='button']:not(:disabled) {
+  cursor: pointer;
+}
+
+.admin-root body[data-scroll-locked] {
+  overflow: unset !important;
+}

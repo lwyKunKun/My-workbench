@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@/admin/components/ui/button'
+import { PageShell } from '@/admin/components/layout/page-shell';
+import { Input } from '@/admin/components/ui/input';
 import {
   addUser, changeUserStatus, deleteUser, listUser, resetUserPwd, updateUser,
   type UserVo,
@@ -98,14 +99,12 @@ export default function UserPage() {
   const pages = Math.max(1, Math.ceil(total / pageSize));
 
   return (
-    <div className="p-6 space-y-4">
-      <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-base font-[Georgia,serif]">用户管理</h2>
-          <p className="text-xs text-muted-foreground">sys_user · 同步场景 users 表</p>
-        </div>
-        <Button size="sm" onClick={openAdd}>＋ 新增</Button>
-      </div>
+    <PageShell
+      title="用户管理"
+      description="管理系统登录用户（同步场景 users 表）"
+      actions={<Button size="sm" onClick={openAdd}>新增用户</Button>}
+    >
+      <div className="space-y-4">
 
       <div className="flex flex-wrap gap-2 items-center">
         <Input className="max-w-[160px]" placeholder="用户名" value={userName}
@@ -208,5 +207,6 @@ export default function UserPage() {
         </div>
       )}
     </div>
+    </PageShell>
   );
 }

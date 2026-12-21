@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@/admin/components/ui/button'
+import { PageShell } from '@/admin/components/layout/page-shell';
+import { Input } from '@/admin/components/ui/input';
 import { deleteOss, listOss, uploadOss, type OssVo } from '../../api/system';
 import { getAdminToken as tok } from '../../api/client';
 
@@ -69,12 +70,10 @@ export default function OssPage() {
   const pages = Math.max(1, Math.ceil(total / 15));
 
   return (
-    <div className="p-6 space-y-4">
+    <PageShell title="文件管理" description="上传下载与文件记录">
+      <div className="space-y-4">
       <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-base font-[Georgia,serif]">文件管理</h2>
-          <p className="text-xs text-muted-foreground">上传到当前启用的 local 存储并记入 sys_oss</p>
-        </div>
+        <div />
         <div className="flex gap-2">
           <input ref={fileRef} type="file" multiple className="hidden" onChange={(e) => onUpload(e.target.files)} />
           <Button size="sm" disabled={busy} onClick={() => fileRef.current?.click()}>⬆ 上传</Button>
@@ -127,6 +126,7 @@ export default function OssPage() {
         <Button size="xs" variant="outline" disabled={pageNum <= 1} onClick={() => setPageNum((p) => p - 1)}>上一页</Button>
         <Button size="xs" variant="outline" disabled={pageNum >= pages} onClick={() => setPageNum((p) => p + 1)}>下一页</Button>
       </div>
-    </div>
+      </div>
+    </PageShell>
   );
 }

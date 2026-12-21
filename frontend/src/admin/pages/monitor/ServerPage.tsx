@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/admin/components/ui/button'
+import { PageShell } from '@/admin/components/layout/page-shell';
 import { monitorServer } from '../../api/system';
 
 function Card({ title, children }: { title: string; children: React.ReactNode }) {
@@ -31,12 +32,10 @@ export default function ServerPage() {
   const sys = data?.sys || {};
   const files: any[] = data?.files || [];
   return (
-    <div className="p-6 space-y-4">
+    <PageShell title="服务监控" description="CPU / 内存 / JVM / 磁盘">
+      <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-base font-[Georgia,serif]">服务监控</h2>
-          <p className="text-xs text-muted-foreground">CPU / 内存 / JVM / 磁盘</p>
-        </div>
+        <div />
         <Button size="sm" variant="outline" disabled={busy} onClick={load}>刷新</Button>
       </div>
       {err && <p className="text-xs text-destructive">{err}</p>}
@@ -80,6 +79,7 @@ export default function ServerPage() {
           </tbody>
         </table>
       </div>
-    </div>
+      </div>
+    </PageShell>
   );
 }

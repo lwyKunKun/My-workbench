@@ -1,0 +1,57 @@
+import { cn } from '@/lib/utils'
+import { Header } from '@/admin/components/layout/header'
+import { Main } from '@/admin/components/layout/main'
+import { Button } from '@/admin/components/ui/button'
+import { Moon, Sun } from 'lucide-react'
+import { useEffect, useState } from 'react'
+
+type PageShellProps = {
+  title: string
+  description?: string
+  actions?: React.ReactNode
+  fluid?: boolean
+  children: React.ReactNode
+}
+
+function ThemeToggle() {
+  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
+  useEffect(() => {
+    document.documentElement.classList.toggle('dark', dark)
+  }, [dark])
+  return (
+    <Button
+      variant="ghost"
+      size="icon"
+      className="size-8"
+      onClick={() => setDark((v) => !v)}
+      aria-label="切换主题"
+    >
+      {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
+    </Button>
+  )
+}
+
+/**
+ * 标准页面骨架（对齐 personal-work PageShell）：顶栏 + 标题区 + 内容。
+ */
+export function PageShell({ title, description, actions, fluid = false, children }: PageShellProps) {
+  return (
+    <>
+      <Header fixed>
+        <div className="ms-auto flex items-center gap-1">
+          <ThemeToggle />
+        </div>
+      </Header>
+      <Main fluid={fluid} className="flex flex-1 flex-col gap-4 sm:gap-6">
+        <div className={cn('flex flex-wrap items-end justify-between gap-2')}>
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
+            {description && <p className="text-muted-foreground text-sm">{description}</p>}
+          </div>
+          {actions}
+        </div>
+        {children}
+      </Main>
+    </>
+  )
+}

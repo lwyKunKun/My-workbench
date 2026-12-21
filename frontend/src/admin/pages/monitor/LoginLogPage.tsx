@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@/admin/components/ui/button'
+import { PageShell } from '@/admin/components/layout/page-shell';
+import { Input } from '@/admin/components/ui/input';
 import { cleanLoginLog, deleteLoginLog, listLoginLog, type LoginLogVo } from '../../api/system';
 
 export default function LoginLogPage() {
@@ -21,12 +22,10 @@ export default function LoginLogPage() {
   const pages = Math.max(1, Math.ceil(total / 15));
 
   return (
-    <div className="p-6 space-y-4">
+    <PageShell title="登录日志" description="后台登录记录">
+      <div className="space-y-4">
       <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-base font-[Georgia,serif]">登录日志</h2>
-          <p className="text-xs text-muted-foreground">sys_logininfor</p>
-        </div>
+        <div />
         <Button size="sm" variant="outline" className="text-destructive" onClick={async () => {
           if (!confirm('清空全部登录日志？')) return;
           await cleanLoginLog(); load();
@@ -68,6 +67,7 @@ export default function LoginLogPage() {
         <Button size="xs" variant="outline" disabled={pageNum <= 1} onClick={() => setPageNum((p) => p - 1)}>上一页</Button>
         <Button size="xs" variant="outline" disabled={pageNum >= pages} onClick={() => setPageNum((p) => p + 1)}>下一页</Button>
       </div>
-    </div>
+      </div>
+    </PageShell>
   );
 }

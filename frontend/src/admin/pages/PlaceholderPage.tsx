@@ -1,15 +1,22 @@
-import { useLocation } from 'react-router-dom';
+import { useLocation } from 'react-router-dom'
+import { PageShell } from '@/admin/components/layout/page-shell'
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/admin/components/ui/card'
 
-/** 尚未移植业务页的占位。 */
 export default function AdminPlaceholderPage({ title }: { title?: string }) {
-  const loc = useLocation();
+  const loc = useLocation()
   return (
-    <div className="p-6">
-      <h2 className="text-base font-[Georgia,serif] mb-2">{title || '功能建设中'}</h2>
-      <p className="text-sm text-muted-foreground">
-        路径 <code className="text-xs bg-muted px-1 rounded">{loc.pathname}</code>
-        —— M1+ 将从 personal-work 整包迁入对应 features。
-      </p>
-    </div>
-  );
+    <PageShell title={title || '功能建设中'} description="该模块页面将在后续里程碑从 personal-work 完整迁入">
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">路由占位</CardTitle>
+          <CardDescription>
+            当前路径 <code className="rounded bg-muted px-1.5 py-0.5 text-xs">{loc.pathname}</code>
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="text-sm text-muted-foreground">
+          后端菜单与权限已就绪；此页为前端占位。已实现的系统/监控功能可从左侧菜单进入。
+        </CardContent>
+      </Card>
+    </PageShell>
+  )
 }

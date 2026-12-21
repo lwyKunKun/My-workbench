@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@/admin/components/ui/button'
+import { PageShell } from '@/admin/components/layout/page-shell';
+import { Input } from '@/admin/components/ui/input';
 import { addNotice, deleteNotice, listNotice, updateNotice, type NoticeVo } from '../../api/system';
 
 export default function NoticePage() {
@@ -37,12 +38,10 @@ export default function NoticePage() {
   const pages = Math.max(1, Math.ceil(total / 10));
 
   return (
-    <div className="p-6 space-y-4">
+    <PageShell title="通知公告" description="系统通知与公告">
+      <div className="space-y-4">
       <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-base font-[Georgia,serif]">通知公告</h2>
-          <p className="text-xs text-muted-foreground">sys_notice</p>
-        </div>
+        <div />
         <Button size="sm" onClick={() => setEdit({ noticeTitle: '', noticeType: '1', noticeContent: '', status: '0' })}>＋ 新增</Button>
       </div>
       <div className="flex gap-2">
@@ -106,6 +105,7 @@ export default function NoticePage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </PageShell>
   );
 }

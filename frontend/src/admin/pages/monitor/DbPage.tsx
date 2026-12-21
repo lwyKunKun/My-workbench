@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/admin/components/ui/button'
+import { PageShell } from '@/admin/components/layout/page-shell';
 import { monitorDb } from '../../api/system';
 
 export default function DbPage() {
@@ -14,12 +15,10 @@ export default function DbPage() {
   const server = data?.server || {};
   const activity: any[] = data?.activity || [];
   return (
-    <div className="p-6 space-y-4">
+    <PageShell title="数据库监控" description="连接池与 PostgreSQL">
+      <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-base font-[Georgia,serif]">数据库监控</h2>
-          <p className="text-xs text-muted-foreground">HikariCP + PostgreSQL</p>
-        </div>
+        <div />
         <Button size="sm" variant="outline" onClick={load}>刷新</Button>
       </div>
       {err && <p className="text-xs text-destructive">{err}</p>}
@@ -55,6 +54,7 @@ export default function DbPage() {
           </tbody>
         </table>
       </div>
-    </div>
+      </div>
+    </PageShell>
   );
 }

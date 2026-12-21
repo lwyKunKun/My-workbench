@@ -1,50 +1,60 @@
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
-import AdminLayout from './layout/AdminLayout';
-import AdminLoginPage from './pages/LoginPage';
-import AdminPlaceholderPage from './pages/PlaceholderPage';
-import UserPage from './pages/system/UserPage';
-import MenuPage from './pages/system/MenuPage';
-import DictPage from './pages/system/DictPage';
-import NoticePage from './pages/system/NoticePage';
-import OperLogPage from './pages/monitor/OperLogPage';
-import LoginLogPage from './pages/monitor/LoginLogPage';
-import StoragePage from './pages/system/StoragePage';
-import OssPage from './pages/system/OssPage';
-import ServerPage from './pages/monitor/ServerPage';
-import CachePage from './pages/monitor/CachePage';
-import DbPage from './pages/monitor/DbPage';
-import JobPage from './pages/monitor/JobPage';
+import { useEffect } from 'react'
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import AdminLayout from './layout/AdminLayout'
+import AdminLoginPage from './pages/LoginPage'
+import AdminPlaceholderPage from './pages/PlaceholderPage'
+import UserPage from './pages/system/UserPage'
+import MenuPage from './pages/system/MenuPage'
+import DictPage from './pages/system/DictPage'
+import NoticePage from './pages/system/NoticePage'
+import OperLogPage from './pages/monitor/OperLogPage'
+import LoginLogPage from './pages/monitor/LoginLogPage'
+import StoragePage from './pages/system/StoragePage'
+import OssPage from './pages/system/OssPage'
+import ServerPage from './pages/monitor/ServerPage'
+import CachePage from './pages/monitor/CachePage'
+import DbPage from './pages/monitor/DbPage'
+import JobPage from './pages/monitor/JobPage'
+import './styles/admin.css'
 
-/**
- * 管理后台壳：/admin/*
- * M1：用户管理、菜单管理已接；其余仍占位。
- */
+const qc = new QueryClient({
+  defaultOptions: { queries: { retry: 1, refetchOnWindowFocus: false } },
+})
+
+/** 管理后台 —— UI 对齐 personal-work / shadcn-admin。 */
 export default function AdminApp() {
+  useEffect(() => {
+    document.documentElement.classList.remove('dark')
+  }, [])
+
   return (
-    <BrowserRouter>
-      <Routes>
-        <Route path="/admin/login" element={<AdminLoginPage />} />
-        <Route path="/admin" element={<AdminLayout />}>
-          <Route index element={<AdminPlaceholderPage title="控制台首页" />} />
-          <Route path="system/user" element={<UserPage />} />
-          <Route path="system/menu" element={<MenuPage />} />
-          <Route path="system/dict" element={<DictPage />} />
-          <Route path="system/notice" element={<NoticePage />} />
-          <Route path="system/storage" element={<StoragePage />} />
-          <Route path="system/oss" element={<OssPage />} />
-          <Route path="monitor/log/operlog" element={<OperLogPage />} />
-          <Route path="monitor/operlog" element={<OperLogPage />} />
-          <Route path="monitor/log/logininfor" element={<LoginLogPage />} />
-          <Route path="monitor/logininfor" element={<LoginLogPage />} />
-          <Route path="monitor/server" element={<ServerPage />} />
-          <Route path="monitor/cache" element={<CachePage />} />
-          <Route path="monitor/db" element={<DbPage />} />
-          <Route path="monitor/job" element={<JobPage />} />
-          <Route path="tool/job" element={<JobPage />} />
-          <Route path="*" element={<AdminPlaceholderPage />} />
-        </Route>
-        <Route path="*" element={<Navigate to="/admin" replace />} />
-      </Routes>
-    </BrowserRouter>
-  );
+    <QueryClientProvider client={qc}>
+      <BrowserRouter>
+        <Routes>
+          <Route path="/admin/login" element={<AdminLoginPage />} />
+          <Route path="/admin" element={<AdminLayout />}>
+            <Route index element={<AdminPlaceholderPage title="控制台" />} />
+            <Route path="system/user" element={<UserPage />} />
+            <Route path="system/menu" element={<MenuPage />} />
+            <Route path="system/dict" element={<DictPage />} />
+            <Route path="system/notice" element={<NoticePage />} />
+            <Route path="system/storage" element={<StoragePage />} />
+            <Route path="system/oss" element={<OssPage />} />
+            <Route path="monitor/log/operlog" element={<OperLogPage />} />
+            <Route path="monitor/operlog" element={<OperLogPage />} />
+            <Route path="monitor/log/logininfor" element={<LoginLogPage />} />
+            <Route path="monitor/logininfor" element={<LoginLogPage />} />
+            <Route path="monitor/server" element={<ServerPage />} />
+            <Route path="monitor/cache" element={<CachePage />} />
+            <Route path="monitor/db" element={<DbPage />} />
+            <Route path="monitor/job" element={<JobPage />} />
+            <Route path="tool/job" element={<JobPage />} />
+            <Route path="*" element={<AdminPlaceholderPage />} />
+          </Route>
+          <Route path="*" element={<Navigate to="/admin" replace />} />
+        </Routes>
+      </BrowserRouter>
+    </QueryClientProvider>
+  )
 }

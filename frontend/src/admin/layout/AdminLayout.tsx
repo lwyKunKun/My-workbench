@@ -1,132 +1,176 @@
-import { useEffect, useMemo, useState } from 'react';
-import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { Button } from '@/components/ui/button';
+import { useEffect, useMemo, useState } from 'react'
+import { Outlet, useNavigate } from 'react-router-dom'
 import {
-  adminGetInfo, adminGetRouters, getAdminToken, setAdminToken,
+  LayoutDashboard,
+  Users,
+  Menu,
+  BookOpen,
+  Megaphone,
+  FolderOpen,
+  HardDrive,
+  Server,
+  Database,
+  Timer,
+  ScrollText,
+  Activity,
+} from 'lucide-react'
+import { SidebarInset, SidebarProvider } from '@/admin/components/ui/sidebar'
+import { TooltipProvider } from '@/admin/components/ui/tooltip'
+import { Toaster } from '@/admin/components/ui/sonner'
+import { AppSidebar } from '@/admin/components/layout/app-sidebar'
+import {
+  adminGetInfo,
+  adminGetRouters,
+  getAdminToken,
   type RouterVo,
-} from '../api/client';
+} from '@/admin/api/client'
+import type { NavGroup, NavItem, SidebarData } from '@/admin/components/layout/types'
+import '../styles/admin.css'
 
-type Leaf = { title: string; to: string };
-type Group = { title: string; children: Leaf[] };
-
-function joinPath(parent: string, child: string): string {
-  if (!child) return parent;
-  if (child.startsWith('/')) {
-    return child.startsWith('/admin') ? child : `/admin${child}`.replace(/\/+/g, '/');
-  }
-  const base = parent.endsWith('/') ? parent.slice(0, -1) : parent;
-  return `${base}/${child}`.replace(/\/+/g, '/');
+const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
+  系统管理: LayoutDashboard,
+  用户管理: Users,
+  菜单管理: Menu,
+  字典管理: BookOpen,
+  通知公告: Megaphone,
+  文件管理: FolderOpen,
+  对象存储: HardDrive,
+  系统监控: Activity,
+  服务监控: Server,
+  缓存监控: Database,
+  数据库监控: Database,
+  登录日志: ScrollText,
+  操作日志: ScrollText,
+  系统工具: Timer,
+  定时任务: Timer,
+  日志管理: ScrollText,
 }
 
-/** 把 getRouters 树压成「顶级分组 → 叶子链接」，支持三级（监控/日志/操作日志）。 */
-function flattenMenus(routers: RouterVo[]): Group[] {
-  const groups: Group[] = [];
+function joinAdminPath(parent: string, child: string): string {
+  if (!child) return parent
+  if (child.startsWith('/')) {
+    return child.startsWith('/admin') ? child : `/admin${child}`.replace(/\/+/g, '/')
+  }
+  const base = parent.replace(/\/$/, '')
+  return `${base}/${child}`.replace(/\/+/g, '/')
+}
 
-  function collectLeaves(nodes: RouterVo[], parentPath: string, into: Leaf[]) {
+/** getRouters → shadcn 侧栏 NavGroup */
+function routersToNavGroups(routers: RouterVo[]): NavGroup[] {
+  const groups: NavGroup[] = []
+
+  function toItems(nodes: RouterVo[], parentPath: string): NavItem[] {
+    const items: NavItem[] = []
     for (const n of nodes) {
-      if (n.hidden) continue;
-      const title = n.meta?.title || n.name || n.path;
-      const path = joinPath(parentPath, n.path || '');
+      if (n.hidden) continue
+      const title = n.meta?.title || n.name || n.path
+      const path = joinAdminPath(parentPath, n.path || '')
+      const icon = ICON_MAP[title]
       if (n.children && n.children.length > 0) {
-        collectLeaves(n.children, path, into);
+        // 若子级还有 children（三级），压成叶子
+        const leaves: { title: string; url: string }[] = []
+        const walk = (list: RouterVo[], base: string) => {
+          for (const c of list) {
+            if (c.hidden) continue
+            const t = c.meta?.title || c.name || c.path
+            const p = joinAdminPath(base, c.path || '')
+            if (c.children?.length) walk(c.children, p)
+            else leaves.push({ title: t, url: p.startsWith('/admin') ? p : joinAdminPath('/admin', p) })
+          }
+        }
+        walk(n.children, path)
+        if (leaves.length === 1 && leaves[0].title === title) {
+          items.push({ title, url: leaves[0].url, icon })
+        } else if (leaves.length > 0) {
+          items.push({
+            title,
+            icon,
+            items: leaves.map((l) => ({ title: l.title, url: l.url, icon: ICON_MAP[l.title] })),
+          })
+        }
       } else {
-        // 有些目录被包成 frame：path 已是完整叶子
-        into.push({ title, to: path.startsWith('/admin') ? path : joinPath('/admin', path) });
+        const url = path.startsWith('/admin') ? path : joinAdminPath('/admin', path)
+        items.push({ title, url, icon })
       }
     }
+    return items
   }
 
   for (const r of routers) {
-    if (r.hidden) continue;
-    const title = r.meta?.title || r.name || r.path;
-    const base = joinPath('/admin', r.path || '');
-    const leaves: Leaf[] = [];
-    if (r.children && r.children.length > 0) {
-      collectLeaves(r.children, base, leaves);
-    } else {
-      leaves.push({ title, to: base });
-    }
-    // 去重
-    const seen = new Set<string>();
-    const uniq = leaves.filter((l) => {
-      if (seen.has(l.to)) return false;
-      seen.add(l.to);
-      return true;
-    });
-    groups.push({ title, children: uniq });
+    if (r.hidden) continue
+    const title = r.meta?.title || r.name || r.path
+    const base = joinAdminPath('/admin', r.path || '')
+    const items = r.children?.length
+      ? toItems(r.children, base)
+      : [{ title, url: base, icon: ICON_MAP[title] }]
+    groups.push({ title, items })
   }
-  return groups;
+  return groups
 }
 
+/**
+ * 管理后台布局 —— 对齐 personal-work / shadcn-admin：
+ * SidebarProvider + inset Sidebar + Header/Main 内容区。
+ */
 export default function AdminLayout() {
-  const nav = useNavigate();
-  const loc = useLocation();
-  const [user, setUser] = useState<string>('');
-  const [routers, setRouters] = useState<RouterVo[]>([]);
-  const [err, setErr] = useState('');
-  const [open, setOpen] = useState<Record<string, boolean>>({});
+  const nav = useNavigate()
+  const [userName, setUserName] = useState('管理员')
+  const [routers, setRouters] = useState<RouterVo[]>([])
+  const [err, setErr] = useState('')
+  const [ready, setReady] = useState(false)
 
   useEffect(() => {
     if (!getAdminToken()) {
-      nav('/admin/login', { replace: true });
-      return;
+      nav('/admin/login', { replace: true })
+      return
     }
     Promise.all([adminGetInfo(), adminGetRouters()])
       .then(([info, rts]) => {
-        setUser(info.user.nickname || info.user.username);
-        setRouters(rts);
-        const o: Record<string, boolean> = {};
-        rts.forEach((r) => { o[r.meta?.title || r.path] = true; });
-        setOpen(o);
+        setUserName(info.user.nickname || info.user.username)
+        setRouters(rts)
+        setReady(true)
       })
-      .catch((e) => setErr(String(e)));
-  }, [nav]);
+      .catch((e) => {
+        setErr(String(e))
+        setReady(true)
+      })
+  }, [nav])
 
-  const menu = useMemo(() => flattenMenus(routers), [routers]);
+  const sidebarData: SidebarData = useMemo(
+    () => ({
+      user: { name: userName, email: 'admin' },
+      navGroups: routersToNavGroups(routers),
+    }),
+    [userName, routers]
+  )
 
-  function logout() {
-    const token = getAdminToken();
-    fetch('/logout', { method: 'POST', headers: token ? { Authorization: `Bearer ${token}` } : {} }).catch(() => {});
-    setAdminToken(null);
-    nav('/admin/login', { replace: true });
+  if (!ready) {
+    return (
+      <div className="admin-root flex min-h-svh items-center justify-center text-sm text-muted-foreground">
+        加载中…
+      </div>
+    )
   }
 
   return (
-    <div className="min-h-dvh flex bg-background text-foreground">
-      <aside className="w-56 shrink-0 border-r border-border bg-card flex flex-col overflow-y-auto">
-        <div className="p-3 text-sm font-[Georgia,serif] border-b border-border">工作台 Admin</div>
-        <nav className="flex-1 p-2 text-xs flex flex-col gap-1">
-          {menu.map((m) => (
-            <div key={m.title}>
-              <button
-                type="button"
-                className="w-full text-left px-2 py-1.5 rounded-md text-muted-foreground hover:bg-accent"
-                onClick={() => setOpen((s) => ({ ...s, [m.title]: !s[m.title] }))}
-              >
-                {(open[m.title] ? '▾ ' : '▸ ') + m.title}
-              </button>
-              {open[m.title] && m.children.map((c) => (
-                <Link
-                  key={c.to}
-                  to={c.to}
-                  className={'block ml-3 px-2 py-1 rounded-md ' + (loc.pathname === c.to ? 'bg-accent text-accent-foreground font-medium' : 'hover:bg-muted')}
-                >
-                  {c.title}
-                </Link>
-              ))}
+    <div className="admin-root">
+      <TooltipProvider delayDuration={0}>
+      <SidebarProvider
+        defaultOpen
+        style={{ '--sidebar-width': '16rem' } as React.CSSProperties}
+      >
+        <AppSidebar data={sidebarData} />
+        <SidebarInset className="@container/content has-data-[layout=fixed]:h-svh peer-data-[variant=inset]:has-data-[layout=fixed]:h-[calc(100svh-(var(--spacing)*4))]">
+          {err && (
+            <div className="m-4 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
+              {err}
             </div>
-          ))}
-        </nav>
-        <div className="p-2 border-t border-border flex flex-col gap-1">
-          <div className="text-[11px] text-muted-foreground px-1 truncate">{user}</div>
-          <Button size="xs" variant="outline" onClick={() => nav('/')}>场景工作台</Button>
-          <Button size="xs" variant="ghost" onClick={logout}>退出后台</Button>
-        </div>
-      </aside>
-      <main className="flex-1 min-w-0 overflow-auto">
-        {err && <div className="p-4 text-sm text-destructive">{err}</div>}
-        <Outlet />
-      </main>
+          )}
+          <Outlet />
+        </SidebarInset>
+      </SidebarProvider>
+      <Toaster richColors position="top-center" />
+      </TooltipProvider>
     </div>
-  );
+  )
 }

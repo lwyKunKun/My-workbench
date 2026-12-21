@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@/admin/components/ui/button'
+import { PageShell } from '@/admin/components/layout/page-shell';
+import { Input } from '@/admin/components/ui/input';
 import {
   addJob, changeJobStatus, cleanJobLog, deleteJob, deleteJobLog, listJob, listJobLog, runJob, updateJob,
   type JobLogVo, type JobVo,
@@ -44,12 +45,10 @@ export default function JobPage() {
   }
 
   return (
-    <div className="p-6 space-y-4">
+    <PageShell title="定时任务" description="任务调度与执行日志">
+      <div className="space-y-4">
       <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-base font-[Georgia,serif]">定时任务</h2>
-          <p className="text-xs text-muted-foreground">Spring 调度 · invoke_target 例：demoTask.ping</p>
-        </div>
+        <div />
         <div className="flex gap-2">
           <Button size="sm" variant={tab === 'job' ? 'default' : 'outline'} onClick={() => setTab('job')}>任务</Button>
           <Button size="sm" variant={tab === 'log' ? 'default' : 'outline'} onClick={() => setTab('log')}>日志</Button>
@@ -167,6 +166,7 @@ export default function JobPage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </PageShell>
   );
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button } from '@/admin/components/ui/button'
+import { PageShell } from '@/admin/components/layout/page-shell';
 import {
   monitorCache, monitorCacheClear, monitorCacheKeys, monitorCacheNames, monitorCacheValue,
 } from '../../api/system';
@@ -35,12 +36,10 @@ export default function CachePage() {
   const highlight = ['redis_version', 'used_memory_human', 'connected_clients', 'uptime_in_seconds', 'role'];
 
   return (
-    <div className="p-6 space-y-4">
+    <PageShell title="缓存监控" description={`Redis 状态与键值 · 共 ${dbSize} 个键`}>
+      <div className="space-y-4">
       <div className="flex items-center justify-between">
-        <div>
-          <h2 className="text-base font-[Georgia,serif]">缓存监控</h2>
-          <p className="text-xs text-muted-foreground">Redis · 键数量 {dbSize}</p>
-        </div>
+        <div />
         <Button size="sm" variant="outline" onClick={load}>刷新</Button>
       </div>
       {err && <p className="text-xs text-destructive">{err}</p>}
@@ -87,6 +86,7 @@ export default function CachePage() {
           <pre className="text-[11px] whitespace-pre-wrap bg-muted p-2 rounded-lg">{value == null ? '—' : JSON.stringify(value, null, 2)}</pre>
         </div>
       </div>
-    </div>
+      </div>
+    </PageShell>
   );
 }

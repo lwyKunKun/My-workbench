@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
+import { Button } from '@/admin/components/ui/button'
+import { PageShell } from '@/admin/components/layout/page-shell';
+import { Input } from '@/admin/components/ui/input';
 import {
   activateStorage, addStorage, deleteStorage, listStorage, testStorage, updateStorage,
   type StorageConfig,
@@ -34,12 +35,10 @@ export default function StoragePage() {
   }
 
   return (
-    <div className="p-6 space-y-4">
+    <PageShell title="对象存储" description="存储配置与启用切换">
+      <div className="space-y-4">
       <div className="flex items-end justify-between gap-3 flex-wrap">
-        <div>
-          <h2 className="text-base font-[Georgia,serif]">对象存储</h2>
-          <p className="text-xs text-muted-foreground">默认 local 本机目录；可登记多条目并切换启用</p>
-        </div>
+        <div />
         <Button size="sm" onClick={() => setEdit({
           storageName: '', provider: 'local', bucketName: 'files', endpoint: '', region: 'local',
           publicRead: true, pathStyle: false, isActive: false, accessKey: '', secretKey: '',
@@ -130,6 +129,7 @@ export default function StoragePage() {
           </div>
         </div>
       )}
-    </div>
+      </div>
+    </PageShell>
   );
 }
