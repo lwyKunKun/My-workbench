@@ -17,6 +17,7 @@ import CachePage from './pages/monitor/CachePage'
 import DbPage from './pages/monitor/DbPage'
 import JobPage from './pages/monitor/JobPage'
 import FlashNotePage from './pages/m4/FlashNotePage'
+import VaultPage from './pages/m4/VaultPage'
 import GitHubRepoPage from './pages/m4/GitHubRepoPage'
 import TaskPage from './pages/m4/TaskPage'
 import KbSpacePage from './pages/kb/KbSpacePage'
@@ -79,6 +80,8 @@ export default function AdminApp() {
             <Route path="flash/note" element={<FlashNotePage />} />
             <Route path="notes/flash" element={<FlashNotePage />} />
             <Route path="notes/note" element={<FlashNotePage />} />
+            <Route path="security/vault" element={<VaultPage />} />
+            <Route path="vault" element={<VaultPage />} />
             <Route path="github/repo" element={<GitHubRepoPage />} />
             <Route path="task/list" element={<TaskPage />} />
             <Route path="task" element={<TaskPage />} />
