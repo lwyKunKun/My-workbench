@@ -30,16 +30,28 @@ public class SysMenuController {
         return R.ok(menus.selectMenuListAll(menuName, status));
     }
 
-    @GetMapping("/{menuId}")
-    public R<SysMenuEntity> getInfo(@PathVariable Long menuId) {
-        SecurityUtils.getLoginUser();
-        return R.ok(menus.selectById(menuId));
-    }
-
     @GetMapping("/treeselect")
     public R<List<Map<String, Object>>> treeselect() {
         SecurityUtils.getLoginUser();
         return R.ok(menus.buildMenuTreeSelect(menus.selectMenuTreeAll()));
+    }
+
+    /**
+     * 拖拽排序：body = [{ menuId, orderNum, parentId? }, ...]
+     * 必须写在 /{menuId} 之前；menuId 限数字，避免 sort 被当成路径变量。
+     */
+    @Log(title = "菜单管理", businessType = "UPDATE")
+    @PutMapping("/sort")
+    public R<Void> sort(@RequestBody List<SysMenuService.MenuSortItem> items) {
+        SecurityUtils.getLoginUser();
+        menus.sortMenus(items);
+        return R.ok();
+    }
+
+    @GetMapping("/{menuId:\\d+}")
+    public R<SysMenuEntity> getInfo(@PathVariable Long menuId) {
+        SecurityUtils.getLoginUser();
+        return R.ok(menus.selectById(menuId));
     }
 
     @Log(title = "菜单管理", businessType = "INSERT")
@@ -61,7 +73,7 @@ public class SysMenuController {
     }
 
     @Log(title = "菜单管理", businessType = "DELETE")
-    @DeleteMapping("/{menuId}")
+    @DeleteMapping("/{menuId:\\d+}")
     public R<Void> remove(@PathVariable Long menuId) {
         SecurityUtils.getLoginUser();
         menus.deleteById(menuId);

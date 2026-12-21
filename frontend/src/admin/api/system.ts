@@ -109,6 +109,16 @@ export function deleteMenu(menuId: number) {
   return adminRequest<void>(`/system/menu/${menuId}`, { method: 'DELETE' });
 }
 
+/** 拖拽排序：同级菜单批量写 orderNum（可选 parentId） */
+export type MenuSortItem = { menuId: number; orderNum: number; parentId?: number };
+
+export function sortMenus(items: MenuSortItem[]) {
+  return adminRequest<void>('/system/menu/sort', {
+    method: 'PUT',
+    body: JSON.stringify(items),
+  });
+}
+
 /* ---- 字典 ---- */
 export type DictType = {
   id?: number; dictName: string; dictType: string; sort?: number; status?: string; remark?: string;

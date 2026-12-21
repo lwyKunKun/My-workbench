@@ -165,6 +165,42 @@ public class SysMenuService {
         return routers;
     }
 
+
+    /**
+     * 批量拖拽排序：更新同级 orderNum（可选同步 parentId，便于日后跨级）。
+     * items 按新顺序传入；orderNum 由调用方给出最终值。
+     */
+    @Transactional
+    public void sortMenus(List<MenuSortItem> items) {
+        if (items == null || items.isEmpty()) {
+            throw new ServiceException("排序项不能为空");
+        }
+        for (MenuSortItem item : items) {
+            if (item == null || item.menuId == null) {
+                throw new ServiceException("menuId 必填");
+            }
+            SysMenuEntity db = selectById(item.menuId);
+            if (item.parentId != null) {
+                if (Objects.equals(item.menuId, item.parentId)) {
+                    throw new ServiceException("上级菜单不能选择自己");
+                }
+                if (item.parentId != 0L && menus.findById(item.parentId).isEmpty()) {
+                    throw new ServiceException("父菜单不存在: " + item.parentId);
+                }
+                db.parentId = item.parentId;
+            }
+            db.orderNum = item.orderNum == null ? 0 : item.orderNum;
+            menus.save(db);
+        }
+    }
+
+    /** 菜单排序请求项 */
+    public static class MenuSortItem {
+        public Long menuId;
+        public Integer orderNum;
+        public Long parentId;
+    }
+
     private void validateMenu(SysMenuEntity menu, boolean creating) {
         if (!StringUtils.hasText(menu.menuName)) throw new ServiceException("菜单名称不能为空");
         if (!StringUtils.hasText(menu.menuType)
@@ -191,7 +227,20 @@ public class SysMenuService {
                 map.get(pid).children.add(m);
             }
         }
+        sortTree(roots);
         return roots;
+    }
+
+    private void sortTree(List<SysMenuEntity> nodes) {
+        if (nodes == null || nodes.isEmpty()) return;
+        nodes.sort(Comparator
+                .comparing((SysMenuEntity m) -> m.orderNum == null ? 0 : m.orderNum)
+                .thenComparing(m -> m.menuId == null ? 0L : m.menuId));
+        for (SysMenuEntity n : nodes) {
+            if (n.children != null && !n.children.isEmpty()) {
+                sortTree(n.children);
+            }
+        }
     }
 
     private boolean isMenuFrame(SysMenuEntity m) {
