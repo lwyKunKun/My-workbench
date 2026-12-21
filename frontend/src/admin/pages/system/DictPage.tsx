@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
 import { PageShell } from '@/admin/components/layout/page-shell';
 import { Input } from '@/admin/components/ui/input';
@@ -8,6 +9,7 @@ import {
 } from '../../api/system';
 
 export default function DictPage() {
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const [types, setTypes] = useState<DictType[]>([]);
   const [active, setActive] = useState<string>('');
   const [data, setData] = useState<DictData[]>([]);
@@ -86,7 +88,14 @@ export default function DictPage() {
                   <td className="p-2 space-x-1" onClick={(e) => e.stopPropagation()}>
                     <Button size="xs" variant="outline" onClick={() => setTypeForm({ ...t })}>编辑</Button>
                     <Button size="xs" variant="ghost" className="text-destructive" onClick={async () => {
-                      if (!t.id || !confirm('删除类型及全部数据？')) return;
+                      if (!t.id) return;
+                      const ok = await confirm({
+                        title: '删除字典类型',
+                        description: <>将同时删除类型 <span className="font-medium text-foreground">{t.dictName}</span> 及其全部字典数据，且不可恢复。</>,
+                        confirmText: '删除',
+                        destructive: true,
+                      })
+                      if (!ok) return
                       await deleteDictType([t.id]); loadTypes(); setData([]);
                     }}>删</Button>
                   </td>
@@ -115,7 +124,14 @@ export default function DictPage() {
                   <td className="p-2 space-x-1">
                     <Button size="xs" variant="outline" onClick={() => setDataForm({ ...d })}>编辑</Button>
                     <Button size="xs" variant="ghost" className="text-destructive" onClick={async () => {
-                      if (!d.id || !confirm('删除？')) return;
+                      if (!d.id) return;
+                      const ok = await confirm({
+                        title: '删除字典数据',
+                        description: <>确定删除「{d.dictLabel}」？</>,
+                        confirmText: '删除',
+                        destructive: true,
+                      })
+                      if (!ok) return
                       await deleteDictData([d.id]); loadData(active);
                     }}>删</Button>
                   </td>
@@ -160,6 +176,7 @@ export default function DictPage() {
         </div>
       )}
       </div>
+    {confirmDialog}
     </PageShell>
   );
 }

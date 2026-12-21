@@ -14,10 +14,10 @@ export function AppSidebar({ data }: { data: SidebarData }) {
   const groups = data.navGroups.filter((g) => g.items.length > 0)
   return (
     <Sidebar collapsible="icon" variant="inset">
-      <SidebarHeader>
+      <SidebarHeader className="gap-1 p-2">
         <AppTitle />
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className="gap-0.5 px-0 py-1">
         {groups.length === 0 ? (
           <div className="px-3 py-2 text-xs text-sidebar-foreground/70">
             暂无菜单（检查 getRouters / 权限）
@@ -26,7 +26,7 @@ export function AppSidebar({ data }: { data: SidebarData }) {
           groups.map((g) => <NavGroup key={g.title} title={g.title} items={g.items} />)
         )}
       </SidebarContent>
-      <SidebarFooter>
+      <SidebarFooter className="gap-1 p-2">
         <NavUser user={data.user} />
       </SidebarFooter>
       <SidebarRail />

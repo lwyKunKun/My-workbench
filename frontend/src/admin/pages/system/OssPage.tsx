@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
 import { PageShell } from '@/admin/components/layout/page-shell';
 import { Input } from '@/admin/components/ui/input';
@@ -13,6 +14,7 @@ function fmtSize(n?: number) {
 }
 
 export default function OssPage() {
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<OssVo[]>([]);
   const [total, setTotal] = useState(0);
   const [pageNum, setPageNum] = useState(1);
@@ -111,7 +113,13 @@ export default function OssPage() {
                 <td className="p-2 space-x-1 whitespace-nowrap">
                   <Button size="xs" variant="outline" onClick={() => openFile(o)}>下载</Button>
                   <Button size="xs" variant="ghost" className="text-destructive" onClick={async () => {
-                    if (!confirm(`删除 ${o.originalName}？`)) return;
+                    const ok = await confirm({
+                      title: '删除文件',
+                      description: <>确定删除文件 <span className="font-medium text-foreground">{o.originalName}</span>？</>,
+                      confirmText: '删除',
+                      destructive: true,
+                    })
+                    if (!ok) return
                     await deleteOss([o.ossId]); load();
                   }}>删</Button>
                 </td>
@@ -127,6 +135,7 @@ export default function OssPage() {
         <Button size="xs" variant="outline" disabled={pageNum >= pages} onClick={() => setPageNum((p) => p + 1)}>下一页</Button>
       </div>
       </div>
+    {confirmDialog}
     </PageShell>
   );
 }

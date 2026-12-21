@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
 import { PageShell } from '@/admin/components/layout/page-shell';
 import { Input } from '@/admin/components/ui/input';
@@ -8,6 +9,7 @@ import {
 } from '../../api/system';
 
 export default function JobPage() {
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<JobVo[]>([]);
   const [logs, setLogs] = useState<JobLogVo[]>([]);
   const [total, setTotal] = useState(0);
@@ -59,7 +61,13 @@ export default function JobPage() {
           )}
           {tab === 'log' && (
             <Button size="sm" variant="outline" className="text-destructive" onClick={async () => {
-              if (!confirm('清空任务日志？')) return;
+              const ok = await confirm({
+                title: '清空任务日志',
+                description: '将删除全部定时任务执行日志，且不可恢复。',
+                confirmText: '清空',
+                destructive: true,
+              })
+              if (!ok) return
               await cleanJobLog(); loadLogs();
             }}>清空日志</Button>
           )}
@@ -96,7 +104,14 @@ export default function JobPage() {
                       }}>执行一次</Button>
                       <Button size="xs" variant="outline" onClick={() => setEdit({ ...j })}>编辑</Button>
                       <Button size="xs" variant="ghost" className="text-destructive" onClick={async () => {
-                        if (!j.jobId || !confirm('删除任务？')) return;
+                        if (!j.jobId) return;
+                        const ok = await confirm({
+                          title: '删除定时任务',
+                          description: <>确定删除任务「{j.jobName}」？</>,
+                          confirmText: '删除',
+                          destructive: true,
+                        })
+                        if (!ok) return
                         await deleteJob([j.jobId]); load();
                       }}>删</Button>
                     </td>
@@ -167,6 +182,7 @@ export default function JobPage() {
         </div>
       )}
       </div>
+    {confirmDialog}
     </PageShell>
   );
 }

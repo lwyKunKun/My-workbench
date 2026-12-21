@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
 import { PageShell } from '@/admin/components/layout/page-shell';
 import { Input } from '@/admin/components/ui/input';
@@ -8,6 +9,7 @@ import {
 } from '../../api/system';
 
 export default function UserPage() {
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<UserVo[]>([]);
   const [total, setTotal] = useState(0);
   const [pageNum, setPageNum] = useState(1);
@@ -76,7 +78,13 @@ export default function UserPage() {
   }
 
   async function onDelete(u: UserVo) {
-    if (!confirm(`删除用户 ${u.userName}？`)) return;
+    const ok = await confirm({
+      title: '删除用户',
+      description: <>确定删除用户 <span className="font-medium text-foreground">{u.userName}</span>？此操作不可恢复。</>,
+      confirmText: '删除',
+      destructive: true,
+    })
+    if (!ok) return
     try {
       await deleteUser([u.userId]);
       setMsg('已删除');
@@ -207,6 +215,7 @@ export default function UserPage() {
         </div>
       )}
     </div>
+    {confirmDialog}
     </PageShell>
   );
 }

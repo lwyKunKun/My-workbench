@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
 import { PageShell } from '@/admin/components/layout/page-shell';
 import { Input } from '@/admin/components/ui/input';
@@ -8,6 +9,7 @@ import {
 } from '../../api/system';
 
 export default function StoragePage() {
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<StorageConfig[]>([]);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -81,7 +83,14 @@ export default function StoragePage() {
                   }}>测试</Button>
                   <Button size="xs" variant="outline" onClick={() => setEdit({ ...r, secretKey: '' })}>编辑</Button>
                   <Button size="xs" variant="ghost" className="text-destructive" onClick={async () => {
-                    if (!r.storageId || !confirm('删除该存储配置？')) return;
+                    if (!r.storageId) return;
+                    const ok = await confirm({
+                      title: '删除存储配置',
+                      description: <>确定删除存储「{r.storageName || r.storageId}」？</>,
+                      confirmText: '删除',
+                      destructive: true,
+                    })
+                    if (!ok) return
                     await deleteStorage(r.storageId); load();
                   }}>删</Button>
                 </td>
@@ -130,6 +139,7 @@ export default function StoragePage() {
         </div>
       )}
       </div>
+    {confirmDialog}
     </PageShell>
   );
 }

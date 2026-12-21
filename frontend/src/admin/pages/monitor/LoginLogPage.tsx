@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
 import { PageShell } from '@/admin/components/layout/page-shell';
 import { Input } from '@/admin/components/ui/input';
 import { cleanLoginLog, deleteLoginLog, listLoginLog, type LoginLogVo } from '../../api/system';
 
 export default function LoginLogPage() {
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<LoginLogVo[]>([]);
   const [total, setTotal] = useState(0);
   const [pageNum, setPageNum] = useState(1);
@@ -27,7 +29,13 @@ export default function LoginLogPage() {
       <div className="flex items-end justify-between gap-3 flex-wrap">
         <div />
         <Button size="sm" variant="outline" className="text-destructive" onClick={async () => {
-          if (!confirm('清空全部登录日志？')) return;
+          const ok = await confirm({
+            title: '清空登录日志',
+            description: '将删除全部登录日志记录，且不可恢复。确定继续？',
+            confirmText: '清空',
+            destructive: true,
+          })
+          if (!ok) return
           await cleanLoginLog(); load();
         }}>清空</Button>
       </div>
@@ -68,6 +76,7 @@ export default function LoginLogPage() {
         <Button size="xs" variant="outline" disabled={pageNum >= pages} onClick={() => setPageNum((p) => p + 1)}>下一页</Button>
       </div>
       </div>
+    {confirmDialog}
     </PageShell>
   );
 }

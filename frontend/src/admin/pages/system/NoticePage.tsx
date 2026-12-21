@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState } from 'react';
+import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
 import { PageShell } from '@/admin/components/layout/page-shell';
 import { Input } from '@/admin/components/ui/input';
 import { addNotice, deleteNotice, listNotice, updateNotice, type NoticeVo } from '../../api/system';
 
 export default function NoticePage() {
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<NoticeVo[]>([]);
   const [total, setTotal] = useState(0);
   const [pageNum, setPageNum] = useState(1);
@@ -67,7 +69,14 @@ export default function NoticePage() {
                 <td className="p-2 space-x-1">
                   <Button size="xs" variant="outline" onClick={() => setEdit({ ...n })}>编辑</Button>
                   <Button size="xs" variant="ghost" className="text-destructive" onClick={async () => {
-                    if (!n.noticeId || !confirm('删除？')) return;
+                    if (!n.noticeId) return;
+                    const ok = await confirm({
+                      title: '删除通知',
+                      description: <>确定删除「{n.noticeTitle}」？</>,
+                      confirmText: '删除',
+                      destructive: true,
+                    })
+                    if (!ok) return
                     await deleteNotice([n.noticeId]); load();
                   }}>删</Button>
                 </td>
@@ -106,6 +115,7 @@ export default function NoticePage() {
         </div>
       )}
       </div>
+    {confirmDialog}
     </PageShell>
   );
 }

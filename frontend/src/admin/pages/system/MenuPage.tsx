@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useConfirm } from '@/admin/hooks/use-confirm'
 import {
   DndContext,
   closestCenter,
@@ -167,6 +168,7 @@ function SortableRow({
 }
 
 export default function MenuPage() {
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const [flat, setFlat] = useState<SysMenu[]>([])
   const [err, setErr] = useState('')
   const [msg, setMsg] = useState('')
@@ -235,6 +237,25 @@ export default function MenuPage() {
     })
   }
 
+  /** 展开所有带 children 的目录/节点 */
+  function expandAll() {
+    const ids = new Set<number>()
+    const walk = (nodes: SysMenu[]) => {
+      for (const n of nodes) {
+        if (n.menuId && n.children && n.children.length > 0) {
+          ids.add(n.menuId)
+          walk(n.children)
+        }
+      }
+    }
+    walk(tree)
+    setOpen(ids)
+  }
+
+  function collapseAll() {
+    setOpen(new Set())
+  }
+
   function openAdd(parentId = 0) {
     const siblings = flat.filter((m) => parentKey(m) === parentId)
     const maxOrder = siblings.reduce((n, m) => Math.max(n, m.orderNum ?? 0), 0)
@@ -276,7 +297,13 @@ export default function MenuPage() {
 
   async function onDelete(row: SysMenu) {
     if (!row.menuId) return
-    if (!confirm(`删除菜单「${row.menuName}」？`)) return
+    const ok = await confirm({
+      title: '删除菜单',
+      description: <>确定删除菜单「<span className="font-medium text-foreground">{row.menuName}</span>」？存在子菜单时将无法删除。</>,
+      confirmText: '删除',
+      destructive: true,
+    })
+    if (!ok) return
     try {
       await deleteMenu(row.menuId)
       setMsg('已删除')
@@ -361,11 +388,19 @@ export default function MenuPage() {
         <div className="flex flex-wrap items-end justify-between gap-3">
           <p className="text-xs text-muted-foreground">
             按住左侧 <GripVertical className="inline size-3.5 align-text-bottom" />{' '}
-            拖动，仅限同一父级内调整顺序；保存后侧栏菜单顺序同步生效。
+            拖动，仅限同一父级内调整顺序；点击名称前箭头可收起/展开目录。
           </p>
-          <Button size="sm" onClick={() => openAdd(0)}>
-            ＋ 顶级目录
-          </Button>
+          <div className="flex flex-wrap gap-2">
+            <Button size="sm" variant="outline" onClick={expandAll}>
+              全部展开
+            </Button>
+            <Button size="sm" variant="outline" onClick={collapseAll}>
+              全部收起
+            </Button>
+            <Button size="sm" onClick={() => openAdd(0)}>
+              ＋ 顶级目录
+            </Button>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">
@@ -527,6 +562,7 @@ export default function MenuPage() {
           </div>
         )}
       </div>
+    {confirmDialog}
     </PageShell>
   )
 }

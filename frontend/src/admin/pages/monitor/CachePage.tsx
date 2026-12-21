@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
 import { PageShell } from '@/admin/components/layout/page-shell';
 import {
@@ -6,6 +7,7 @@ import {
 } from '../../api/system';
 
 export default function CachePage() {
+  const { confirm, dialog: confirmDialog } = useConfirm()
   const [info, setInfo] = useState<Record<string, string>>({});
   const [dbSize, setDbSize] = useState(0);
   const [names, setNames] = useState<Record<string, string>>({});
@@ -74,7 +76,13 @@ export default function CachePage() {
                         try { setValue(await monitorCacheValue(k)); } catch (e) { setErr(String(e)); }
                       }}>{k}</button>
               <Button size="xs" variant="ghost" className="text-destructive" onClick={async () => {
-                if (!confirm('删除该键？')) return;
+                const ok = await confirm({
+                  title: '删除缓存键',
+                  description: <>确定删除键 <code className="rounded bg-muted px-1 text-xs">{k}</code>？</>,
+                  confirmText: '删除',
+                  destructive: true,
+                })
+                if (!ok) return
                 await monitorCacheClear(k); setMsg('已删除'); loadKeys(activePrefix); load();
               }}>删</Button>
             </div>
@@ -87,6 +95,7 @@ export default function CachePage() {
         </div>
       </div>
       </div>
+    {confirmDialog}
     </PageShell>
   );
 }
