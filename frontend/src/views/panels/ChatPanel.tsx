@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import { emitMemoryChanged } from '../../lib/wbEvents';
@@ -34,11 +34,54 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
   const [railOpen, setRailOpen] = useState(true);
   // 沉浸右栏：项目目录可最小化（默认展开；无绑定时可收起省空间）
   const [projMin, setProjMin] = useState(false);
+  // 拖动：右栏宽度 %、项目目录高度 %（相对右栏内容区）
+  const [sidePct, setSidePct] = useState(36);
+  const [projPct, setProjPct] = useState(42);
+  const dragRef = useRef<{ kind: 'side' | 'proj'; start: number; base: number } | null>(null);
   // 沉浸三栏时左轨保持打开
   const showRail = immersive || railOpen;
   const [expandedTool, setExpandedTool] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
+  const workbenchRef = useRef<HTMLDivElement>(null);
+  const sideRef = useRef<HTMLElement>(null);
+
+  const onDragStart = useCallback((kind: 'side' | 'proj', e: ReactPointerEvent<HTMLDivElement>) => {
+    e.preventDefault();
+    (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
+    dragRef.current = {
+      kind,
+      start: kind === 'side' ? e.clientX : e.clientY,
+      base: kind === 'side' ? sidePct : projPct,
+    };
+  }, [sidePct, projPct]);
+
+  useEffect(() => {
+    const onMove = (e: PointerEvent) => {
+      const d = dragRef.current;
+      if (!d) return;
+      if (d.kind === 'side') {
+        const box = workbenchRef.current?.getBoundingClientRect();
+        if (!box || box.width < 80) return;
+        const deltaPct = ((d.start - e.clientX) / box.width) * 100; // 向左拖 → 右栏变宽
+        setSidePct(Math.min(55, Math.max(22, d.base + deltaPct)));
+      } else {
+        const box = sideRef.current?.getBoundingClientRect();
+        if (!box || box.height < 80) return;
+        const deltaPct = ((e.clientY - d.start) / box.height) * 100; // 向下拖 → 目录变高
+        setProjPct(Math.min(70, Math.max(18, d.base + deltaPct)));
+      }
+    };
+    const onUp = () => { dragRef.current = null; };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+    return () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+    };
+  }, []);
 
   useEffect(() => {
     let alive = true;
@@ -236,9 +279,12 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
   }
 
   return (
-    <div className={'chat-wrap chat-workbench'
+    <div
+      ref={workbenchRef}
+      className={'chat-wrap chat-workbench'
       + (showRail ? '' : ' rail-collapsed')
-      + (immersive ? ' immersive' : '')}>
+      + (immersive ? ' immersive' : '')}
+    >
       {/* ── 左轨：会话列表 ───────────────────────── */}
       <aside className="chat-rail">
         <div className="chat-rail-head">
@@ -414,30 +460,52 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
 
       {/* ── 右栏（仅 ▲ 沉浸）：§〇 + 项目目录 ─────────── */}
       {immersive && (
-        <aside className="chat-side">
-          <div className={'chat-side-sec' + (projMin ? ' grow' : ' grow')}>
-            <div className="chat-side-h">📋 项目信息 · §〇</div>
-            <div className="chat-side-body">
-              <ProjectInfoPanel sceneId={sceneId} />
-            </div>
-          </div>
-          <div className={'chat-side-sec' + (projMin ? ' collapsed' : ' grow')}>
-            <div className="chat-side-h">
-              <span>📁 项目目录</span>
-              <button
-                type="button"
-                className="chat-side-min"
-                title={projMin ? '展开项目目录' : '最小化项目目录'}
-                onClick={() => setProjMin((v) => !v)}
-              >{projMin ? '▲' : '▼'}</button>
+        <>
+          <div
+            className="chat-split-v"
+            title="拖动调整右栏宽度"
+            onPointerDown={(e) => onDragStart('side', e)}
+          />
+          <aside
+            ref={sideRef}
+            className="chat-side"
+            style={{ flex: `0 0 ${sidePct}%`, maxWidth: 'none', minWidth: 220 }}
+          >
+            <div
+              className="chat-side-sec"
+              style={projMin ? { flex: '1 1 0' } : { flex: `1 1 ${100 - projPct}%`, minHeight: 0 }}
+            >
+              <div className="chat-side-h">📋 项目信息 · §〇</div>
+              <div className="chat-side-body">
+                <ProjectInfoPanel sceneId={sceneId} />
+              </div>
             </div>
             {!projMin && (
-              <div className="chat-side-body">
-                <ProjectPanel sceneId={sceneId} />
-              </div>
+              <div
+                className="chat-split-h"
+                title="拖动调整项目目录高度"
+                onPointerDown={(e) => onDragStart('proj', e)}
+              />
             )}
-          </div>
-        </aside>
+            <div className={'chat-side-sec' + (projMin ? ' collapsed' : '')}
+                 style={projMin ? undefined : { flex: `0 0 ${projPct}%`, minHeight: 0 }}>
+              <div className="chat-side-h">
+                <span>📁 项目目录</span>
+                <button
+                  type="button"
+                  className="chat-side-min"
+                  title={projMin ? '展开项目目录' : '最小化项目目录'}
+                  onClick={() => setProjMin((v) => !v)}
+                >{projMin ? '▲' : '▼'}</button>
+              </div>
+              {!projMin && (
+                <div className="chat-side-body">
+                  <ProjectPanel sceneId={sceneId} />
+                </div>
+              )}
+            </div>
+          </aside>
+        </>
       )}
     </div>
   );

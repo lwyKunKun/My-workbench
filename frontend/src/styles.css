@@ -1942,3 +1942,41 @@ select.dlg-input { appearance: auto; }
 .ib-round-row.me .ib-who { color: #5b3cc4; }
 .ib-round-row.ai .ib-who { color: #3d8b5f; }
 .ib-pre.advice { background: #f5f3ff; border: 1px solid #e9e2ff; }
+
+/* 沉浸分栏拖动手柄 */
+.chat-split-v {
+  flex: none;
+  width: 5px;
+  margin: 0 -1px;
+  cursor: col-resize;
+  position: relative;
+  z-index: 2;
+  background: transparent;
+  touch-action: none;
+}
+.chat-split-v:hover,
+.chat-split-v:active {
+  background: linear-gradient(90deg, transparent, #c4b5fd 40%, #c4b5fd 60%, transparent);
+}
+.chat-split-h {
+  flex: none;
+  height: 5px;
+  cursor: row-resize;
+  position: relative;
+  z-index: 2;
+  background: transparent;
+  touch-action: none;
+}
+.chat-split-h:hover,
+.chat-split-h:active {
+  background: linear-gradient(180deg, transparent, #c4b5fd 40%, #c4b5fd 60%, transparent);
+}
+.chat-workbench.immersive .chat-main {
+  flex: 1 1 0 !important; /* 右栏用 inline flex-basis，中栏吃剩余 */
+  min-width: 240px;
+}
+.chat-workbench.immersive.dragging,
+.chat-workbench.immersive.dragging * {
+  user-select: none !important;
+  cursor: inherit;
+}
