@@ -1785,12 +1785,33 @@ select.dlg-input { appearance: auto; }
 .chat-side-sec:last-child { border-bottom: 0; }
 .chat-side-h {
   flex: none;
+  display: flex;
+  align-items: center;
+  gap: 6px;
   font-size: 11px;
   font-weight: 700;
   color: var(--text-dim);
   padding: 7px 10px;
   border-bottom: 1px dashed var(--border);
   letter-spacing: 0.02em;
+}
+.chat-side-h > span { flex: 1; min-width: 0; }
+.chat-side-min {
+  flex: none;
+  width: 22px; height: 20px;
+  border: 0; border-radius: 6px;
+  background: transparent;
+  color: var(--text-dim);
+  font-size: 10px;
+  cursor: pointer;
+  line-height: 1;
+}
+.chat-side-min:hover { background: var(--bg-soft); color: var(--text); }
+.chat-side-sec.collapsed {
+  flex: none !important;
+}
+.chat-side-sec.collapsed .chat-side-h {
+  border-bottom: 0;
 }
 .chat-side-body {
   flex: 1 1 0;

@@ -32,6 +32,8 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
   /** 本轮结束后挂到 assistant 气泡上的工具（本地，刷新后靠 histTools）。 */
   const [frozenTools, setFrozenTools] = useState<LiveTool[]>([]);
   const [railOpen, setRailOpen] = useState(true);
+  // 沉浸右栏：项目目录可最小化（默认展开；无绑定时可收起省空间）
+  const [projMin, setProjMin] = useState(false);
   // 沉浸三栏时左轨保持打开
   const showRail = immersive || railOpen;
   const [expandedTool, setExpandedTool] = useState<string | null>(null);
@@ -413,17 +415,27 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
       {/* ── 右栏（仅 ▲ 沉浸）：§〇 + 项目目录 ─────────── */}
       {immersive && (
         <aside className="chat-side">
-          <div className="chat-side-sec grow">
+          <div className={'chat-side-sec' + (projMin ? ' grow' : ' grow')}>
             <div className="chat-side-h">📋 项目信息 · §〇</div>
             <div className="chat-side-body">
               <ProjectInfoPanel sceneId={sceneId} />
             </div>
           </div>
-          <div className="chat-side-sec grow">
-            <div className="chat-side-h">📁 项目目录</div>
-            <div className="chat-side-body">
-              <ProjectPanel sceneId={sceneId} />
+          <div className={'chat-side-sec' + (projMin ? ' collapsed' : ' grow')}>
+            <div className="chat-side-h">
+              <span>📁 项目目录</span>
+              <button
+                type="button"
+                className="chat-side-min"
+                title={projMin ? '展开项目目录' : '最小化项目目录'}
+                onClick={() => setProjMin((v) => !v)}
+              >{projMin ? '▲' : '▼'}</button>
             </div>
+            {!projMin && (
+              <div className="chat-side-body">
+                <ProjectPanel sceneId={sceneId} />
+              </div>
+            )}
           </div>
         </aside>
       )}
