@@ -64,7 +64,8 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
       const side = sideRef.current;
       if (!d || !side) return;
       const maxH = Math.max(140, Math.floor(side.clientHeight * 0.72));
-      const next = Math.min(maxH, Math.max(96, d.h0 - (e.clientY - d.y0))); // 向下拖 → 目录变高（手柄下移，目录区增高）
+      // 向下拖 clientY↑ → 目录增高；向上拖 → 变矮
+      const next = Math.min(maxH, Math.max(96, d.h0 + (e.clientY - d.y0)));
       cancelAnimationFrame(rafRef.current);
       rafRef.current = requestAnimationFrame(() => setProjH(next));
     };
@@ -463,10 +464,8 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
       {/* ── 右栏（仅 ▲ 沉浸）：§〇 + 可上下拖的项目目录 ── */}
       {immersive && (
         <aside ref={sideRef} className="chat-side">
-          <div
-            className="chat-side-sec grow"
-            style={projMin ? undefined : (projH > 0 ? { flex: '1 1 0', minHeight: 0 } : undefined)}
-          >
+          {/* 上：§〇 吃剩余 */}
+          <div className="chat-side-sec chat-side-info">
             <div className="chat-side-h">📋 项目信息 · §〇</div>
             <div className="chat-side-body">
               <ProjectInfoPanel sceneId={sceneId} />
@@ -476,16 +475,17 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
           {!projMin && (
             <div
               className={'chat-split-h' + (dragging ? ' active' : '')}
-              title="按住上下拖：向下拖 → 项目目录变高"
+              title="上下拖：向下 = 项目目录变高"
               onPointerDown={onProjDragDown}
             >
               <span className="chat-split-grip" aria-hidden />
             </div>
           )}
 
+          {/* 下：项目目录，高度由 projH 控制；向下拖增大 */}
           <div
-            className={'chat-side-sec' + (projMin ? ' collapsed' : '')}
-            style={projMin || projH <= 0 ? undefined : { flex: 'none', height: projH, minHeight: 0 }}
+            className={'chat-side-sec chat-side-proj' + (projMin ? ' collapsed' : '')}
+            style={projMin ? undefined : { height: projH > 0 ? projH : '42%' }}
           >
             <div className="chat-side-h">
               <span>📁 项目目录</span>
