@@ -10,6 +10,10 @@ import OperLogPage from './pages/monitor/OperLogPage';
 import LoginLogPage from './pages/monitor/LoginLogPage';
 import StoragePage from './pages/system/StoragePage';
 import OssPage from './pages/system/OssPage';
+import ServerPage from './pages/monitor/ServerPage';
+import CachePage from './pages/monitor/CachePage';
+import DbPage from './pages/monitor/DbPage';
+import JobPage from './pages/monitor/JobPage';
 
 /**
  * 管理后台壳：/admin/*
@@ -32,6 +36,11 @@ export default function AdminApp() {
           <Route path="monitor/operlog" element={<OperLogPage />} />
           <Route path="monitor/log/logininfor" element={<LoginLogPage />} />
           <Route path="monitor/logininfor" element={<LoginLogPage />} />
+          <Route path="monitor/server" element={<ServerPage />} />
+          <Route path="monitor/cache" element={<CachePage />} />
+          <Route path="monitor/db" element={<DbPage />} />
+          <Route path="monitor/job" element={<JobPage />} />
+          <Route path="tool/job" element={<JobPage />} />
           <Route path="*" element={<AdminPlaceholderPage />} />
         </Route>
         <Route path="*" element={<Navigate to="/admin" replace />} />

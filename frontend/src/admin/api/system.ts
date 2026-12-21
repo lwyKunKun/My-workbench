@@ -268,3 +268,63 @@ export function downloadOssUrl(ossId: number) {
 export function deleteOss(ids: number[]) {
   return adminRequest<void>(`/system/oss/${ids.join(',')}`, { method: 'DELETE' });
 }
+
+/* ---- 监控 / 定时任务 ---- */
+export function monitorServer() {
+  return adminRequest<Record<string, any>>('/monitor/server');
+}
+export function monitorCache() {
+  return adminRequest<{ info: Record<string, string>; dbSize: number }>('/monitor/cache');
+}
+export function monitorCacheNames() {
+  return adminRequest<Record<string, string>>('/monitor/cache/getNames');
+}
+export function monitorCacheKeys(prefix: string) {
+  const p = encodeURIComponent(prefix || ' ');
+  return adminRequest<string[]>(`/monitor/cache/getKeys/${p}`);
+}
+export function monitorCacheValue(key: string) {
+  return adminRequest<unknown>(`/monitor/cache/getValue?key=${encodeURIComponent(key)}`);
+}
+export function monitorCacheClear(key: string) {
+  return adminRequest<void>(`/monitor/cache/clear?key=${encodeURIComponent(key)}`, { method: 'DELETE' });
+}
+export function monitorDb() {
+  return adminRequest<Record<string, any>>('/monitor/db');
+}
+
+export type JobVo = {
+  jobId?: number; jobName: string; jobGroup?: string; invokeTarget: string;
+  cronExpression: string; status?: string; remark?: string; running?: boolean; createTime?: string;
+};
+export type JobLogVo = {
+  jobLogId: number; jobId?: number; jobName?: string; invokeTarget?: string;
+  jobMessage?: string; status?: string; exceptionInfo?: string; startTime?: string; stopTime?: string;
+};
+export function listJob(params: { pageNum?: number; pageSize?: number; jobName?: string; status?: string }) {
+  return requestTable<JobVo>('/monitor/job/list', params as any);
+}
+export function addJob(data: JobVo) {
+  return adminRequest<void>('/monitor/job', { method: 'POST', body: JSON.stringify(data) });
+}
+export function updateJob(data: JobVo) {
+  return adminRequest<void>('/monitor/job', { method: 'PUT', body: JSON.stringify(data) });
+}
+export function deleteJob(ids: number[]) {
+  return adminRequest<void>(`/monitor/job/${ids.join(',')}`, { method: 'DELETE' });
+}
+export function changeJobStatus(jobId: number, status: '0' | '1') {
+  return adminRequest<void>('/monitor/job/changeStatus', { method: 'PUT', body: JSON.stringify({ jobId, status }) });
+}
+export function runJob(jobId: number) {
+  return adminRequest<void>('/monitor/job/run', { method: 'PUT', body: JSON.stringify({ jobId }) });
+}
+export function listJobLog(params: { pageNum?: number; pageSize?: number; jobName?: string; status?: string }) {
+  return requestTable<JobLogVo>('/monitor/job/log/list', params as any);
+}
+export function deleteJobLog(ids: number[]) {
+  return adminRequest<void>(`/monitor/job/log/${ids.join(',')}`, { method: 'DELETE' });
+}
+export function cleanJobLog() {
+  return adminRequest<void>('/monitor/job/log/clean', { method: 'DELETE' });
+}
