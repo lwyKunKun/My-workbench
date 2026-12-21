@@ -1,0 +1,54 @@
+package com.workbench.infra.m4;
+
+import jakarta.persistence.*;
+import java.time.Instant;
+
+@Entity
+@Table(name = "pw_github_repo")
+public class GitHubRepoEntity {
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    public Long id;
+    @Column(length = 100)
+    public String owner = "";
+    @Column(name = "repo_name", length = 150)
+    public String repoName = "";
+    @Column(name = "repo_url", nullable = false, length = 500)
+    public String repoUrl;
+    @Column(nullable = false, length = 200)
+    public String title;
+    @Column(length = 1000)
+    public String description = "";
+    @Column(length = 50)
+    public String language = "";
+    public Integer stars = 0;
+    /** 标签，逗号分隔 */
+    @Column(length = 500)
+    public String tags = "";
+    /** README 正文（Markdown，供 KB 同步） */
+    @Column(name = "readme_content", nullable = false, columnDefinition = "text")
+    public String readmeContent = "";
+    /** 是否同步知识库（1 是 0 否；索引动作后续接 KB 管线） */
+    @Column(name = "sync_rag", columnDefinition = "bpchar(1)")
+    public String syncRag = "1";
+    @Column(name = "kb_space_id")
+    public Long kbSpaceId;
+    @Column(name = "kb_document_id")
+    public Long kbDocumentId;
+    @Column(name = "rag_status", length = 16)
+    public String ragStatus = "";
+    @Column(name = "rag_error", length = 500)
+    public String ragError;
+    @Column(name = "sort_order")
+    public Integer sortOrder = 0;
+    @Column(length = 500)
+    public String remark;
+    @Column(name = "create_by", length = 64)
+    public String createBy;
+    @Column(name = "create_time")
+    public Instant createTime;
+    @Column(name = "update_by", length = 64)
+    public String updateBy;
+    @Column(name = "update_time")
+    public Instant updateTime;
+}

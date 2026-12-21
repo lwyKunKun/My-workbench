@@ -16,6 +16,8 @@ import ServerPage from './pages/monitor/ServerPage'
 import CachePage from './pages/monitor/CachePage'
 import DbPage from './pages/monitor/DbPage'
 import JobPage from './pages/monitor/JobPage'
+import GitHubRepoPage from './pages/m4/GitHubRepoPage'
+import TaskPage from './pages/m4/TaskPage'
 import KbSpacePage from './pages/kb/KbSpacePage'
 import KbDocumentPage from './pages/kb/KbDocumentPage'
 import KbChatPage from './pages/kb/KbChatPage'
@@ -72,6 +74,9 @@ export default function AdminApp() {
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminPlaceholderPage title="控制台" />} />
+            <Route path="github/repo" element={<GitHubRepoPage />} />
+            <Route path="task/list" element={<TaskPage />} />
+            <Route path="task" element={<TaskPage />} />
             <Route path="kb/space" element={<KbSpacePage />} />
             <Route path="kb/document" element={<KbDocumentPage />} />
             <Route path="kb/chat" element={<KbChatPage />} />
