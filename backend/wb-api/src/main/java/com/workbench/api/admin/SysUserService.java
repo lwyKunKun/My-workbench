@@ -19,10 +19,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Pattern;
 
 /** 用户管理：sys_user 为主；同步场景 users 表，保证场景壳能登录。 */
 @Service
 public class SysUserService {
+    private static final Pattern PHONE = Pattern.compile("^1\\d{10}$");
+
     private final SysUserJpa users;
     private final UserRepository sceneUsers;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
@@ -34,6 +37,16 @@ public class SysUserService {
 
     public SysUserEntity selectByUserName(String username) {
         return users.findByUserNameAndDelFlag(username, "0").orElse(null);
+    }
+
+    /** 用户名或手机号查找（登录用） */
+    public SysUserEntity selectByLoginAccount(String account) {
+        if (!StringUtils.hasText(account)) return null;
+        String a = account.trim();
+        if (isPhone(a)) {
+            return users.findByPhonenumberAndDelFlag(a, "0").orElse(null);
+        }
+        return users.findByUserNameAndDelFlag(a, "0").orElse(null);
     }
 
     public SysUserEntity requireById(Long id) {
@@ -48,11 +61,11 @@ public class SysUserService {
         return r.contains("admin") || "admin".equalsIgnoreCase(u.userName);
     }
 
-    public TableDataInfo<Map<String, Object>> page(String userName, String status, int pageNum, int pageSize) {
+    public TableDataInfo<Map<String, Object>> page(String keyword, String status, int pageNum, int pageSize) {
         int pn = Math.max(pageNum, 1);
         int ps = Math.min(Math.max(pageSize, 1), 100);
         Page<SysUserEntity> page = users.search(
-                userName == null ? "" : userName.trim(),
+                keyword == null ? "" : keyword.trim(),
                 status == null ? "" : status.trim(),
                 PageRequest.of(pn - 1, ps));
         List<Map<String, Object>> rows = new ArrayList<>();
@@ -67,20 +80,34 @@ public class SysUserService {
     }
 
     @Transactional
-    public void insert(String userName, String nickName, String password, String status, String remark) {
+    public void insert(String userName, String nickName, String phonenumber, String password,
+                       String status, String remark) {
         if (!StringUtils.hasText(userName) || !userName.matches("[A-Za-z0-9_-]{2,30}")) {
             throw new ServiceException("用户名须为 2-30 位字母/数字/_/-");
         }
-        if (!StringUtils.hasText(password) || password.length() < 6) {
+        String phone = normalizePhone(phonenumber);
+        if (!StringUtils.hasText(phone)) {
+            throw new ServiceException("手机号不能为空");
+        }
+        if (!isPhone(phone)) {
+            throw new ServiceException("手机号须为 11 位且以 1 开头");
+        }
+        // 初始密码：未填则用手机号后 6 位
+        String rawPwd = StringUtils.hasText(password) ? password : phoneTail6(phone);
+        if (rawPwd.length() < 6) {
             throw new ServiceException("密码至少 6 位");
         }
         if (users.existsByUserNameAndDelFlag(userName, "0")) {
             throw new ServiceException("用户名已存在");
         }
-        String hash = encoder.encode(password);
+        if (users.existsByPhonenumberAndDelFlag(phone, "0")) {
+            throw new ServiceException("手机号已被占用");
+        }
+        String hash = encoder.encode(rawPwd);
         SysUserEntity e = new SysUserEntity();
         e.userName = userName.trim();
         e.nickName = StringUtils.hasText(nickName) ? nickName.trim() : e.userName;
+        e.phonenumber = phone;
         e.password = hash;
         e.status = StringUtils.hasText(status) ? status : Constants.NORMAL;
         e.delFlag = "0";
@@ -88,7 +115,6 @@ public class SysUserService {
         e.createTime = Instant.now();
         users.save(e);
 
-        // 同步场景 users（同名则跳过）
         if (sceneUsers.findByUsername(e.userName).isEmpty()) {
             String role = isAdminRemark(e) ? "admin" : "user";
             sceneUsers.save(new User(null, e.userName, hash, role, e.nickName, Instant.now()));
@@ -96,17 +122,28 @@ public class SysUserService {
     }
 
     @Transactional
-    public void update(Long userId, String nickName, String status, String remark) {
+    public void update(Long userId, String nickName, String phonenumber, String status, String remark) {
         SysUserEntity e = requireById(userId);
         if (StringUtils.hasText(nickName)) e.nickName = nickName.trim();
+        if (phonenumber != null) {
+            String phone = normalizePhone(phonenumber);
+            if (!StringUtils.hasText(phone)) {
+                throw new ServiceException("手机号不能为空");
+            }
+            if (!isPhone(phone)) {
+                throw new ServiceException("手机号须为 11 位且以 1 开头");
+            }
+            if (users.existsOtherByPhonenumber(phone, userId)) {
+                throw new ServiceException("手机号已被占用");
+            }
+            e.phonenumber = phone;
+        }
         if (StringUtils.hasText(status)) e.status = status;
         if (remark != null) e.remark = remark;
         users.save(e);
-        sceneUsers.findByUsername(e.userName).ifPresent(su -> {
-            // 场景用户只有 displayName；角色随 remark 变化不强制改，避免误降权
-            sceneUsers.save(new User(su.id(), su.username(), su.passwordHash(), su.role(),
-                    e.nickName, su.createdAt()));
-        });
+        sceneUsers.findByUsername(e.userName).ifPresent(su ->
+                sceneUsers.save(new User(su.id(), su.username(), su.passwordHash(), su.role(),
+                        e.nickName, su.createdAt())));
     }
 
     @Transactional
@@ -128,17 +165,30 @@ public class SysUserService {
         }
     }
 
+    /**
+     * 重置密码：未传 password 时，重置为手机号后 6 位。
+     * @return 明文新密码（仅本次返回，便于前端提示）
+     */
     @Transactional
-    public void resetPwd(Long userId, String password) {
-        if (!StringUtils.hasText(password) || password.length() < 6) {
-            throw new ServiceException("密码至少 6 位");
-        }
+    public String resetPwd(Long userId, String password) {
         SysUserEntity e = requireById(userId);
-        String hash = encoder.encode(password);
+        String raw;
+        if (StringUtils.hasText(password)) {
+            if (password.length() < 6) throw new ServiceException("密码至少 6 位");
+            raw = password;
+        } else {
+            String phone = normalizePhone(e.phonenumber);
+            if (!isPhone(phone)) {
+                throw new ServiceException("用户未绑定有效手机号，无法按手机号后 6 位重置，请先完善手机号");
+            }
+            raw = phoneTail6(phone);
+        }
+        String hash = encoder.encode(raw);
         e.password = hash;
         users.save(e);
         sceneUsers.findByUsername(e.userName).ifPresent(su ->
                 sceneUsers.save(new User(su.id(), su.username(), hash, su.role(), su.displayName(), su.createdAt())));
+        return raw;
     }
 
     @Transactional
@@ -156,11 +206,27 @@ public class SysUserService {
         users.save(e);
     }
 
+    public static boolean isPhone(String s) {
+        return s != null && PHONE.matcher(s).matches();
+    }
+
+    public static String normalizePhone(String s) {
+        if (s == null) return "";
+        return s.trim().replaceAll("\\s+", "");
+    }
+
+    public static String phoneTail6(String phone) {
+        String p = normalizePhone(phone);
+        if (p.length() < 6) return p;
+        return p.substring(p.length() - 6);
+    }
+
     private static Map<String, Object> toVo(SysUserEntity u) {
         Map<String, Object> m = new HashMap<>();
         m.put("userId", u.userId);
         m.put("userName", u.userName);
         m.put("nickName", u.nickName);
+        m.put("phonenumber", u.phonenumber == null ? "" : u.phonenumber);
         m.put("status", u.status);
         m.put("remark", u.remark);
         m.put("createTime", u.createTime);

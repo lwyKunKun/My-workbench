@@ -25,14 +25,20 @@ public class SysUserController {
     @GetMapping("/list")
     public TableDataInfo<Map<String, Object>> list(
             @RequestParam(required = false) String userName,
+            @RequestParam(required = false) String phonenumber,
             @RequestParam(required = false) String status,
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize) {
         requireLogin();
-        return users.page(userName, status, pageNum, pageSize);
+        // userName 参数同时支持搜用户名/昵称/手机号
+        String keyword = userName;
+        if ((keyword == null || keyword.isBlank()) && phonenumber != null) {
+            keyword = phonenumber;
+        }
+        return users.page(keyword, status, pageNum, pageSize);
     }
 
-    @GetMapping("/{userId}")
+    @GetMapping("/{userId:\\d+}")
     public R<Map<String, Object>> getInfo(@PathVariable Long userId) {
         requireLogin();
         return R.ok(users.detail(userId));
@@ -45,6 +51,7 @@ public class SysUserController {
         users.insert(
                 body.get("userName"),
                 body.get("nickName"),
+                body.get("phonenumber"),
                 body.get("password"),
                 body.get("status"),
                 body.get("remark"));
@@ -60,6 +67,7 @@ public class SysUserController {
         users.update(
                 userId,
                 str(body.get("nickName")),
+                str(body.get("phonenumber")),
                 str(body.get("status")),
                 str(body.get("remark")));
         return R.ok();
@@ -78,14 +86,21 @@ public class SysUserController {
         return R.ok();
     }
 
+    /**
+     * 重置密码。body 可只传 userId：密码重置为手机号后 6 位。
+     * 返回 data.newPassword 明文（仅本次）。
+     */
+    @Log(title = "用户管理", businessType = "UPDATE")
     @PutMapping("/resetPwd")
-    public R<Void> resetPwd(@RequestBody Map<String, Object> body) {
+    public R<Map<String, String>> resetPwd(@RequestBody Map<String, Object> body) {
         requireLogin();
         Long userId = toLong(body.get("userId"));
         String password = str(body.get("password"));
         if (userId == null) throw new ServiceException("userId 必填");
-        users.resetPwd(userId, password);
-        return R.ok();
+        // 空串视为未传，走手机号后 6 位
+        if (password != null && password.isBlank()) password = null;
+        String raw = users.resetPwd(userId, password);
+        return R.ok(Map.of("newPassword", raw));
     }
 
     @PutMapping("/changeStatus")

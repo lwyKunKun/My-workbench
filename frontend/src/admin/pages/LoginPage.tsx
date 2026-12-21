@@ -48,14 +48,15 @@ export default function AdminLoginPage() {
         </div>
         <div className="flex flex-col gap-1.5 pt-[22px] pb-[26px]">
           <h2 className="text-[28px] leading-[38px] font-bold text-[#1F1D1A]">登录</h2>
-          <p className="text-[13px] leading-5 text-[#6D665E]">输入账号和密码登录管理后台</p>
+          <p className="text-[13px] leading-5 text-[#6D665E]">支持用户名或手机号登录</p>
         </div>
         <form className="flex flex-col gap-4" onSubmit={submit}>
           <div className="space-y-2">
-            <Label htmlFor="username" className="text-[#1F1D1A]">用户名</Label>
+            <Label htmlFor="username" className="text-[#1F1D1A]">用户名 / 手机号</Label>
             <Input
               id="username"
               className="h-11 rounded-xl border-[#E8E4DF] bg-white"
+              placeholder="用户名或 11 位手机号"
               value={username}
               autoComplete="username"
               onChange={(e) => setUsername(e.target.value)}
@@ -82,7 +83,7 @@ export default function AdminLoginPage() {
           </Button>
         </form>
         <p className="mt-4 text-center text-[11px] leading-relaxed text-[#6D665E]">
-          当前可用：用户名 <b>leiwanyue</b>，密码 <b>admin123</b>
+          示例：用户名 <b>leiwanyue</b> / 密码 <b>admin123</b>；也可使用已绑定手机号登录
         </p>
         <button
           type="button"

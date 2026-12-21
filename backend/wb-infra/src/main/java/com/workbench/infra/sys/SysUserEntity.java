@@ -14,6 +14,9 @@ public class SysUserEntity {
     public String userName;
     @Column(name = "nick_name", nullable = false, length = 30)
     public String nickName;
+    /** 手机号，11 位；可用于登录 */
+    @Column(name = "phonenumber", length = 11)
+    public String phonenumber = "";
     @Column(length = 100)
     public String password;
     @Column(columnDefinition = "bpchar(1)")

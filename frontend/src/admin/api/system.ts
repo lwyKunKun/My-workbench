@@ -28,6 +28,7 @@ export type UserVo = {
   userId: number;
   userName: string;
   nickName: string;
+  phonenumber?: string;
   status: string;
   remark?: string;
   createTime?: string;
@@ -59,11 +60,24 @@ export function listUser(params: { pageNum?: number; pageSize?: number; userName
   return requestTable<UserVo>('/system/user/list', params);
 }
 
-export function addUser(data: { userName: string; nickName?: string; password: string; status?: string; remark?: string }) {
+export function addUser(data: {
+  userName: string;
+  nickName?: string;
+  phonenumber: string;
+  password?: string;
+  status?: string;
+  remark?: string;
+}) {
   return adminRequest<void>('/system/user', { method: 'POST', body: JSON.stringify(data) });
 }
 
-export function updateUser(data: { userId: number; nickName?: string; status?: string; remark?: string }) {
+export function updateUser(data: {
+  userId: number;
+  nickName?: string;
+  phonenumber?: string;
+  status?: string;
+  remark?: string;
+}) {
   return adminRequest<void>('/system/user', { method: 'PUT', body: JSON.stringify(data) });
 }
 
@@ -71,10 +85,11 @@ export function deleteUser(ids: number[]) {
   return adminRequest<void>(`/system/user/${ids.join(',')}`, { method: 'DELETE' });
 }
 
-export function resetUserPwd(userId: number, password: string) {
-  return adminRequest<void>('/system/user/resetPwd', {
+/** 重置密码：不传 password 则重置为手机号后 6 位，返回 newPassword */
+export function resetUserPwd(userId: number, password?: string) {
+  return adminRequest<{ newPassword: string }>('/system/user/resetPwd', {
     method: 'PUT',
-    body: JSON.stringify({ userId, password }),
+    body: JSON.stringify(password ? { userId, password } : { userId }),
   });
 }
 

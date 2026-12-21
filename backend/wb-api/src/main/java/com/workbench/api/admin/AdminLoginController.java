@@ -40,11 +40,13 @@ public class AdminLoginController {
     @PostMapping("/login")
     public R<Map<String, String>> login(@RequestBody LoginBody body, HttpServletRequest request) {
         if (body == null || body.username() == null || body.username().isBlank()) {
-            throw new ServiceException("用户名不能为空");
+            throw new ServiceException("用户名或手机号不能为空");
         }
-        SysUserEntity user = users.selectByUserName(body.username().trim());
+        String account = body.username().trim();
+        // 支持用户名或 11 位手机号登录
+        SysUserEntity user = users.selectByLoginAccount(account);
         if (user == null || !SecurityUtils.matchesPassword(body.password(), user.password)) {
-            try { operLogs.recordLogin(body.username().trim(), clientIp(request), "1", "用户不存在/密码错误"); } catch (Exception ignored) {}
+            try { operLogs.recordLogin(account, clientIp(request), "1", "用户不存在/密码错误"); } catch (Exception ignored) {}
             throw new ServiceException("用户不存在/密码错误");
         }
         if (Constants.DISABLE.equals(user.status)) {
