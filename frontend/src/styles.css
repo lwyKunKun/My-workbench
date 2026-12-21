@@ -1943,40 +1943,47 @@ select.dlg-input { appearance: auto; }
 .ib-round-row.ai .ib-who { color: #3d8b5f; }
 .ib-pre.advice { background: #f5f3ff; border: 1px solid #e9e2ff; }
 
-/* 沉浸分栏拖动手柄 */
-.chat-split-v {
-  flex: none;
-  width: 5px;
-  margin: 0 -1px;
-  cursor: col-resize;
-  position: relative;
-  z-index: 2;
-  background: transparent;
-  touch-action: none;
-}
-.chat-split-v:hover,
-.chat-split-v:active {
-  background: linear-gradient(90deg, transparent, #c4b5fd 40%, #c4b5fd 60%, transparent);
-}
+/* 右栏上下拖：项目目录高度（向下拖变高） */
 .chat-split-h {
   flex: none;
-  height: 5px;
-  cursor: row-resize;
+  height: 10px;
+  margin: -2px 0;
+  cursor: ns-resize;
   position: relative;
-  z-index: 2;
-  background: transparent;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: center;
   touch-action: none;
+  background: transparent;
 }
-.chat-split-h:hover,
-.chat-split-h:active {
-  background: linear-gradient(180deg, transparent, #c4b5fd 40%, #c4b5fd 60%, transparent);
+.chat-split-grip {
+  width: 36px;
+  height: 4px;
+  border-radius: 999px;
+  background: #d4cfe8;
+  pointer-events: none;
+  transition: background .12s, width .12s;
+}
+.chat-split-h:hover .chat-split-grip,
+.chat-split-h.active .chat-split-grip {
+  width: 48px;
+  background: #a78bfa;
+}
+.chat-workbench.immersive.dragging-v {
+  cursor: ns-resize;
+  user-select: none;
+}
+.chat-workbench.immersive.dragging-v * {
+  user-select: none !important;
+  cursor: ns-resize !important;
+}
+.chat-workbench.immersive .chat-side {
+  flex: 1 1 0;
+  min-width: 260px;
+  max-width: none;
 }
 .chat-workbench.immersive .chat-main {
-  flex: 1 1 0 !important; /* 右栏用 inline flex-basis，中栏吃剩余 */
-  min-width: 240px;
-}
-.chat-workbench.immersive.dragging,
-.chat-workbench.immersive.dragging * {
-  user-select: none !important;
-  cursor: inherit;
+  flex: 1.15 1 0;
+  min-width: 260px;
 }
