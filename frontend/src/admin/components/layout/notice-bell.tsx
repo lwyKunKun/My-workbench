@@ -77,7 +77,7 @@ export function NoticeBell() {
               <div
                 key={n.id}
                 className='cursor-pointer border-b px-3 py-2 transition-colors last:border-b-0 hover:bg-muted/40'
-                onClick={() => navigate('/system/notice')}
+                onClick={() => navigate('/admin/system/notice')}
               >
                 <div className='flex items-center gap-2'>
                   <span
@@ -106,7 +106,7 @@ export function NoticeBell() {
         <Separator />
         <div className='p-1'>
           <Button asChild variant='ghost' size='sm' className='w-full text-xs'>
-            <Link to='/system/notice'>查看全部公告</Link>
+            <Link to='/admin/system/notice'>查看全部公告</Link>
           </Button>
         </div>
       </PopoverContent>

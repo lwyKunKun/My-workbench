@@ -130,7 +130,7 @@ export default function OssPage() {
         </table>
       </div>
       <div className="flex gap-2 text-xs items-center text-muted-foreground">
-        <span>共 {total} · {pageNum}/{pages}</span>
+        <span>共 {total} 条 · 第 {pageNum}/{pages} 页</span>
         <Button size="xs" variant="outline" disabled={pageNum <= 1} onClick={() => setPageNum((p) => p - 1)}>上一页</Button>
         <Button size="xs" variant="outline" disabled={pageNum >= pages} onClick={() => setPageNum((p) => p + 1)}>下一页</Button>
       </div>
