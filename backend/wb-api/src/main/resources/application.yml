@@ -2,6 +2,10 @@ server:
   port: 8080
 
 spring:
+  servlet:
+    multipart:
+      max-file-size: 50MB
+      max-request-size: 55MB
   application:
     name: workbench
   datasource:
@@ -48,6 +52,9 @@ spring.ai:
 
 workbench:
   # 记忆仓库挂接现有目录（阶段 1 起由 NioMemoryReader 使用，不搬迁）
+  # 对象存储 local 根目录
+  oss:
+    local-root: ${WB_OSS_ROOT:${user.home}/Documents/workbench-oss}
   memory-root: ${WB_MEMORY_ROOT:${user.home}/Documents/workbench-memory}
   # 面板导入源（首次启动 panels 表为空时导入一次）
   import:
@@ -64,3 +71,22 @@ workbench:
     patrol-scenes: ${WB_AGENT_PATROL_SCENES:}
     # 无头运行归属用户 id（管理员）
     runner-user-id: ${WB_AGENT_RUNNER_USER_ID:1}
+
+
+# Redis（Sa-Token 会话）
+spring.data.redis:
+  host: ${REDIS_HOST:127.0.0.1}
+  port: ${REDIS_PORT:6379}
+  database: 0
+
+# Sa-Token（后台）
+sa-token:
+  token-name: Authorization
+  token-prefix: Bearer
+  timeout: 604800
+  active-timeout: -1
+  is-concurrent: true
+  is-share: true
+  is-read-header: true
+  is-read-cookie: false
+  is-log: false

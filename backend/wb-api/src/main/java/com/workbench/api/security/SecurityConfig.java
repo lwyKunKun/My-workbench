@@ -29,6 +29,9 @@ public class SecurityConfig {
                                 "/manifest.webmanifest", "/*.js", "/*.css").permitAll()
                         // 认证入口
                         .requestMatchers("/api/auth/**").permitAll()
+                        // 后台 Sa-Token 登录与动态路由（由 SaInterceptor 守护业务接口）
+                        .requestMatchers("/login", "/logout", "/getInfo", "/getRouters", "/captchaImage").permitAll()
+                        .requestMatchers("/system/**", "/monitor/**", "/api/system/**", "/api/monitor/**", "/api/admin/**").permitAll()
                         // 健康检查（启动探测）
                         .requestMatchers("/api/health").permitAll()
                         // 管理员专属

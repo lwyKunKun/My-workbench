@@ -1,0 +1,41 @@
+import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
+import AdminLayout from './layout/AdminLayout';
+import AdminLoginPage from './pages/LoginPage';
+import AdminPlaceholderPage from './pages/PlaceholderPage';
+import UserPage from './pages/system/UserPage';
+import MenuPage from './pages/system/MenuPage';
+import DictPage from './pages/system/DictPage';
+import NoticePage from './pages/system/NoticePage';
+import OperLogPage from './pages/monitor/OperLogPage';
+import LoginLogPage from './pages/monitor/LoginLogPage';
+import StoragePage from './pages/system/StoragePage';
+import OssPage from './pages/system/OssPage';
+
+/**
+ * 管理后台壳：/admin/*
+ * M1：用户管理、菜单管理已接；其余仍占位。
+ */
+export default function AdminApp() {
+  return (
+    <BrowserRouter>
+      <Routes>
+        <Route path="/admin/login" element={<AdminLoginPage />} />
+        <Route path="/admin" element={<AdminLayout />}>
+          <Route index element={<AdminPlaceholderPage title="控制台首页" />} />
+          <Route path="system/user" element={<UserPage />} />
+          <Route path="system/menu" element={<MenuPage />} />
+          <Route path="system/dict" element={<DictPage />} />
+          <Route path="system/notice" element={<NoticePage />} />
+          <Route path="system/storage" element={<StoragePage />} />
+          <Route path="system/oss" element={<OssPage />} />
+          <Route path="monitor/log/operlog" element={<OperLogPage />} />
+          <Route path="monitor/operlog" element={<OperLogPage />} />
+          <Route path="monitor/log/logininfor" element={<LoginLogPage />} />
+          <Route path="monitor/logininfor" element={<LoginLogPage />} />
+          <Route path="*" element={<AdminPlaceholderPage />} />
+        </Route>
+        <Route path="*" element={<Navigate to="/admin" replace />} />
+      </Routes>
+    </BrowserRouter>
+  );
+}

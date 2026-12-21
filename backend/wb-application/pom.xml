@@ -17,6 +17,10 @@
   <dependencies>
     <dependency>
       <groupId>com.workbench</groupId>
+      <artifactId>wb-common</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.workbench</groupId>
       <artifactId>wb-domain</artifactId>
     </dependency>
     <!-- 用例服务用 @Service 注解（比启动类 @Bean 装配直观） -->

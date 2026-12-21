@@ -20,6 +20,7 @@
   <description>个人 AI 工作台后端（阶段 0：地基）</description>
 
   <modules>
+    <module>wb-common</module>
     <module>wb-domain</module>
     <module>wb-application</module>
     <module>wb-infra</module>
@@ -33,6 +34,7 @@
     <!-- Spring AI：阶段 2（AI 闭环）启用，版本先钉死 -->
     <spring-ai.version>2.1.1</spring-ai.version>
     <jjwt.version>0.12.6</jjwt.version>
+    <sa-token.version>1.46.0</sa-token.version>
   </properties>
 
   <dependencyManagement>
@@ -40,8 +42,23 @@
       <!-- 模块间内部依赖版本 -->
       <dependency>
         <groupId>com.workbench</groupId>
+        <artifactId>wb-common</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.workbench</groupId>
         <artifactId>wb-domain</artifactId>
         <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>cn.dev33</groupId>
+        <artifactId>sa-token-spring-boot4-starter</artifactId>
+        <version>${sa-token.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>cn.dev33</groupId>
+        <artifactId>sa-token-redis-jackson</artifactId>
+        <version>${sa-token.version}</version>
       </dependency>
       <dependency>
         <groupId>com.workbench</groupId>

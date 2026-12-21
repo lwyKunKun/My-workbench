@@ -1,0 +1,162 @@
+import { useCallback, useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import {
+  addDictData, addDictType, deleteDictData, deleteDictType, listDictData, listDictType,
+  updateDictData, updateDictType, type DictData, type DictType,
+} from '../../api/system';
+
+export default function DictPage() {
+  const [types, setTypes] = useState<DictType[]>([]);
+  const [active, setActive] = useState<string>('');
+  const [data, setData] = useState<DictData[]>([]);
+  const [err, setErr] = useState('');
+  const [msg, setMsg] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [typeForm, setTypeForm] = useState<DictType | null>(null);
+  const [dataForm, setDataForm] = useState<DictData | null>(null);
+
+  const loadTypes = useCallback(async () => {
+    setBusy(true);
+    try {
+      const list = await listDictType();
+      setTypes(list);
+      if (!active && list[0]) setActive(list[0].dictType);
+    } catch (e) { setErr(String(e instanceof Error ? e.message : e)); }
+    finally { setBusy(false); }
+  }, [active]);
+
+  const loadData = useCallback(async (dt: string) => {
+    if (!dt) { setData([]); return; }
+    try { setData(await listDictData(dt)); }
+    catch (e) { setErr(String(e instanceof Error ? e.message : e)); }
+  }, []);
+
+  useEffect(() => { loadTypes(); }, [loadTypes]);
+  useEffect(() => { loadData(active); }, [active, loadData]);
+
+  async function saveType() {
+    if (!typeForm) return;
+    setBusy(true);
+    try {
+      if (typeForm.id) await updateDictType(typeForm); else await addDictType(typeForm);
+      setTypeForm(null); setMsg('字典类型已保存'); await loadTypes();
+    } catch (e) { setErr(String(e instanceof Error ? e.message : e)); }
+    finally { setBusy(false); }
+  }
+
+  async function saveData() {
+    if (!dataForm) return;
+    setBusy(true);
+    try {
+      const payload = { ...dataForm, dictType: dataForm.dictType || active };
+      if (payload.id) await updateDictData(payload); else await addDictData(payload);
+      setDataForm(null); setMsg('字典数据已保存'); await loadData(active);
+    } catch (e) { setErr(String(e instanceof Error ? e.message : e)); }
+    finally { setBusy(false); }
+  }
+
+  return (
+    <div className="p-6 space-y-4">
+      <div>
+        <h2 className="text-base font-[Georgia,serif]">字典管理</h2>
+        <p className="text-xs text-muted-foreground">类型 + 数据项</p>
+      </div>
+      {err && <p className="text-xs text-destructive">{err}</p>}
+      {msg && <p className="text-xs text-[var(--ok)]">{msg}</p>}
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div className="border border-border rounded-xl bg-card overflow-hidden">
+          <div className="flex items-center justify-between p-3 border-b border-border">
+            <span className="text-sm font-medium">字典类型</span>
+            <Button size="xs" onClick={() => setTypeForm({ dictName: '', dictType: '', sort: 0, status: '0' })}>＋ 新增</Button>
+          </div>
+          <table className="w-full text-sm">
+            <thead className="text-xs text-muted-foreground bg-muted"><tr>
+              <th className="text-left p-2">名称</th><th className="text-left p-2">标识</th><th className="text-left p-2">操作</th>
+            </tr></thead>
+            <tbody>
+              {types.map((t) => (
+                <tr key={t.id} className={'border-t border-border cursor-pointer ' + (active === t.dictType ? 'bg-accent/40' : '')}
+                    onClick={() => setActive(t.dictType)}>
+                  <td className="p-2">{t.dictName}</td>
+                  <td className="p-2 font-mono text-xs">{t.dictType}</td>
+                  <td className="p-2 space-x-1" onClick={(e) => e.stopPropagation()}>
+                    <Button size="xs" variant="outline" onClick={() => setTypeForm({ ...t })}>编辑</Button>
+                    <Button size="xs" variant="ghost" className="text-destructive" onClick={async () => {
+                      if (!t.id || !confirm('删除类型及全部数据？')) return;
+                      await deleteDictType([t.id]); loadTypes(); setData([]);
+                    }}>删</Button>
+                  </td>
+                </tr>
+              ))}
+              {types.length === 0 && <tr><td colSpan={3} className="p-4 text-center text-muted-foreground">{busy ? '…' : '空'}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+
+        <div className="border border-border rounded-xl bg-card overflow-hidden">
+          <div className="flex items-center justify-between p-3 border-b border-border">
+            <span className="text-sm font-medium">数据 · {active || '—'}</span>
+            <Button size="xs" disabled={!active} onClick={() => setDataForm({ dictType: active, dictLabel: '', dictValue: '', sort: 0, status: '0' })}>＋ 新增</Button>
+          </div>
+          <table className="w-full text-sm">
+            <thead className="text-xs text-muted-foreground bg-muted"><tr>
+              <th className="text-left p-2">标签</th><th className="text-left p-2">值</th><th className="text-left p-2">排序</th><th className="text-left p-2">操作</th>
+            </tr></thead>
+            <tbody>
+              {data.map((d) => (
+                <tr key={d.id} className="border-t border-border">
+                  <td className="p-2">{d.dictLabel}</td>
+                  <td className="p-2 font-mono text-xs">{d.dictValue}</td>
+                  <td className="p-2">{d.sort}</td>
+                  <td className="p-2 space-x-1">
+                    <Button size="xs" variant="outline" onClick={() => setDataForm({ ...d })}>编辑</Button>
+                    <Button size="xs" variant="ghost" className="text-destructive" onClick={async () => {
+                      if (!d.id || !confirm('删除？')) return;
+                      await deleteDictData([d.id]); loadData(active);
+                    }}>删</Button>
+                  </td>
+                </tr>
+              ))}
+              {data.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">空</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+
+      {typeForm && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setTypeForm(null)}>
+          <div className="w-full max-w-md rounded-2xl border bg-card p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-[Georgia,serif]">{typeForm.id ? '编辑类型' : '新增类型'}</h3>
+            <Input placeholder="名称" value={typeForm.dictName} onChange={(e) => setTypeForm({ ...typeForm, dictName: e.target.value })} />
+            <Input placeholder="标识 dict_type" value={typeForm.dictType} disabled={!!typeForm.id}
+                   onChange={(e) => setTypeForm({ ...typeForm, dictType: e.target.value })} />
+            <Input type="number" placeholder="排序" value={typeForm.sort ?? 0}
+                   onChange={(e) => setTypeForm({ ...typeForm, sort: Number(e.target.value) })} />
+            <select className="h-9 w-full rounded-xl border bg-muted px-3 text-sm" value={typeForm.status || '0'}
+                    onChange={(e) => setTypeForm({ ...typeForm, status: e.target.value })}>
+              <option value="0">正常</option><option value="1">停用</option>
+            </select>
+            <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setTypeForm(null)}>取消</Button>
+              <Button onClick={saveType} disabled={busy}>保存</Button></div>
+          </div>
+        </div>
+      )}
+
+      {dataForm && (
+        <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setDataForm(null)}>
+          <div className="w-full max-w-md rounded-2xl border bg-card p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
+            <h3 className="font-[Georgia,serif]">{dataForm.id ? '编辑数据' : '新增数据'}</h3>
+            <Input placeholder="标签" value={dataForm.dictLabel} onChange={(e) => setDataForm({ ...dataForm, dictLabel: e.target.value })} />
+            <Input placeholder="值" value={dataForm.dictValue} onChange={(e) => setDataForm({ ...dataForm, dictValue: e.target.value })} />
+            <Input type="number" placeholder="排序" value={dataForm.sort ?? 0}
+                   onChange={(e) => setDataForm({ ...dataForm, sort: Number(e.target.value) })} />
+            <div className="flex justify-end gap-2"><Button variant="outline" onClick={() => setDataForm(null)}>取消</Button>
+              <Button onClick={saveData} disabled={busy}>保存</Button></div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

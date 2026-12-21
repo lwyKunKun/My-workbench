@@ -358,6 +358,9 @@ export default function App() {
             退出
           </Button>
         </div>
+        <a className="rail-trash" href="/admin" style={{ textDecoration: 'none', marginTop: 4 }}>
+          ⚙ 管理后台
+        </a>
         <div className="rail-footer">
           {health ? `● ${health.db === 'connected' ? '已连接' : 'DB 异常'}` : '● 未连接'}
         </div>

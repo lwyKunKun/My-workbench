@@ -17,5 +17,21 @@ services:
       timeout: 3s
       retries: 20
 
+  # Sa-Token 会话 / 缓存监控 / 限流（M0+ 后台）
+  redis:
+    image: redis:7-alpine
+    container_name: wb-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - wb-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+
 volumes:
   wb-pgdata:
+  wb-redis:

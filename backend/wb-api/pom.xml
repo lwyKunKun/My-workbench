@@ -17,12 +17,16 @@
   <dependencies>
     <dependency>
       <groupId>com.workbench</groupId>
+      <artifactId>wb-common</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>com.workbench</groupId>
       <artifactId>wb-application</artifactId>
     </dependency>
     <dependency>
       <groupId>com.workbench</groupId>
       <artifactId>wb-infra</artifactId>
-      <scope>runtime</scope>
+      <!-- M0：后台 Sys* JPA 在 api 层直接注入，需 compile -->
     </dependency>
     <dependency>
       <groupId>com.workbench</groupId>
@@ -62,6 +66,26 @@
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-validation</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-aspectj</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.springframework.boot</groupId>
+      <artifactId>spring-boot-starter-data-redis</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>cn.dev33</groupId>
+      <artifactId>sa-token-spring-boot4-starter</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>cn.dev33</groupId>
+      <artifactId>sa-token-redis-jackson</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>org.apache.commons</groupId>
+      <artifactId>commons-pool2</artifactId>
     </dependency>
     <!-- 测试：Testcontainers PostgreSQL（集成测阶段 1 起用） -->
     <dependency>
