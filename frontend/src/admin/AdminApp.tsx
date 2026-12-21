@@ -16,6 +16,7 @@ import ServerPage from './pages/monitor/ServerPage'
 import CachePage from './pages/monitor/CachePage'
 import DbPage from './pages/monitor/DbPage'
 import JobPage from './pages/monitor/JobPage'
+import FlashNotePage from './pages/m4/FlashNotePage'
 import GitHubRepoPage from './pages/m4/GitHubRepoPage'
 import TaskPage from './pages/m4/TaskPage'
 import KbSpacePage from './pages/kb/KbSpacePage'
@@ -74,6 +75,10 @@ export default function AdminApp() {
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminPlaceholderPage title="控制台" />} />
+            <Route path="flash/flash" element={<FlashNotePage />} />
+            <Route path="flash/note" element={<FlashNotePage />} />
+            <Route path="notes/flash" element={<FlashNotePage />} />
+            <Route path="notes/note" element={<FlashNotePage />} />
             <Route path="github/repo" element={<GitHubRepoPage />} />
             <Route path="task/list" element={<TaskPage />} />
             <Route path="task" element={<TaskPage />} />

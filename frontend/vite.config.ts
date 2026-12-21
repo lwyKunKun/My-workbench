@@ -48,6 +48,7 @@ export default defineConfig({
       '/ai': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/kb': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/github': { target: 'http://127.0.0.1:8080', changeOrigin: true },
+      '/flash': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/task': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/websocket': { target: 'http://127.0.0.1:8080', changeOrigin: true, ws: true },
     },
