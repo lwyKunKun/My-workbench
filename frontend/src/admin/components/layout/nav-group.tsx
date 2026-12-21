@@ -1,6 +1,5 @@
 import { Link, useLocation } from 'react-router-dom'
 import { ChevronRight } from 'lucide-react'
-import { cn } from '@/lib/utils'
 import {
   Collapsible,
   CollapsibleContent,
@@ -20,7 +19,6 @@ import {
   isNavCollapsible,
   type NavCollapsible,
   type NavGroup as NavGroupProps,
-  type NavItem,
   type NavLink,
 } from './types'
 
@@ -66,8 +64,8 @@ function NavGroupCollapsible({
     (i) => pathname === i.url || pathname.startsWith(i.url + '/')
   )
   return (
-    <Collapsible asChild defaultOpen={open} className="group/collapsible">
-      <SidebarMenuItem>
+    <SidebarMenuItem>
+      <Collapsible defaultOpen={open} className="group/collapsible w-full">
         <CollapsibleTrigger asChild>
           <SidebarMenuButton tooltip={item.title}>
             {item.icon && <item.icon />}
@@ -75,7 +73,7 @@ function NavGroupCollapsible({
             <ChevronRight className="ms-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
           </SidebarMenuButton>
         </CollapsibleTrigger>
-        <CollapsibleContent>
+        <CollapsibleContent className="CollapsibleContent">
           <SidebarMenuSub>
             {item.items.map((sub) => {
               const active = pathname === sub.url || pathname.startsWith(sub.url + '/')
@@ -92,18 +90,7 @@ function NavGroupCollapsible({
             })}
           </SidebarMenuSub>
         </CollapsibleContent>
-      </SidebarMenuItem>
-    </Collapsible>
+      </Collapsible>
+    </SidebarMenuItem>
   )
-}
-
-export function checkIsActive(pathname: string, item: NavItem) {
-  if (isNavCollapsible(item)) {
-    return item.items.some((i) => pathname === i.url || pathname.startsWith(i.url + '/'))
-  }
-  return pathname === item.url || pathname.startsWith(item.url + '/')
-}
-
-export function navLinkClass(active: boolean) {
-  return cn(active && 'bg-sidebar-accent text-sidebar-accent-foreground')
 }

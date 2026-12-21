@@ -160,13 +160,15 @@ export default function AdminLayout() {
         style={{ '--sidebar-width': '16rem' } as React.CSSProperties}
       >
         <AppSidebar data={sidebarData} />
-        <SidebarInset className="@container/content has-data-[layout=fixed]:h-svh peer-data-[variant=inset]:has-data-[layout=fixed]:h-[calc(100svh-(var(--spacing)*4))]">
+        <SidebarInset className="min-h-svh min-w-0 flex-1 @container/content">
           {err && (
             <div className="m-4 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
               {err}
             </div>
           )}
-          <Outlet />
+          <div className="flex min-h-0 flex-1 flex-col text-foreground">
+            <Outlet />
+          </div>
         </SidebarInset>
       </SidebarProvider>
       <Toaster richColors position="top-center" />

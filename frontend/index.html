@@ -9,6 +9,10 @@
     <meta name="theme-color" content="#F5F0E1" />
     <meta name="mobile-web-app-capable" content="yes" />
     <title>工作台</title>
+    <!-- 须早于 Vite client：部分调试环境会调用该符号 -->
+    <script>
+      window.__SERVER_FORWARD_CONSOLE__ = window.__SERVER_FORWARD_CONSOLE__ || function () {};
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -1,7 +1,7 @@
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
-import react from '@vitejs/plugin-react';
+import react from '@vitejs/plugin-react-swc';
 import tailwindcss from '@tailwindcss/vite';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
@@ -13,9 +13,22 @@ export default defineConfig({
     alias: {
       '@': path.resolve(rootDir, './src'),
     },
+    // 避免多份 React 导致 Fast Refresh / hooks 失效
+    dedupe: ['react', 'react-dom'],
+  },
+  optimizeDeps: {
+    include: [
+      'react',
+      'react-dom',
+      'react-router-dom',
+      '@radix-ui/react-slot',
+      'class-variance-authority',
+      'clsx',
+      'tailwind-merge',
+      'lucide-react',
+    ],
   },
   server: {
-    // 钉死 IPv4 回环：Node 17+ 对 localhost 的解析顺序不定，可能只绑 ::1
     host: '127.0.0.1',
     port: 5173,
     proxy: {
@@ -23,7 +36,6 @@ export default defineConfig({
         target: 'http://127.0.0.1:8080',
         changeOrigin: true,
       },
-      // 后台 Sa-Token 约定路径（与 personal-work 对齐）
       '/login': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/logout': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/getInfo': { target: 'http://127.0.0.1:8080', changeOrigin: true },

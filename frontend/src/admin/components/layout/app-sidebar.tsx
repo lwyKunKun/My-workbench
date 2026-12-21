@@ -11,15 +11,20 @@ import { NavUser } from './nav-user'
 import type { SidebarData } from './types'
 
 export function AppSidebar({ data }: { data: SidebarData }) {
+  const groups = data.navGroups.filter((g) => g.items.length > 0)
   return (
     <Sidebar collapsible="icon" variant="inset">
       <SidebarHeader>
         <AppTitle />
       </SidebarHeader>
       <SidebarContent>
-        {data.navGroups.map((g) => (
-          <NavGroup key={g.title} title={g.title} items={g.items} />
-        ))}
+        {groups.length === 0 ? (
+          <div className="px-3 py-2 text-xs text-sidebar-foreground/70">
+            暂无菜单（检查 getRouters / 权限）
+          </div>
+        ) : (
+          groups.map((g) => <NavGroup key={g.title} title={g.title} items={g.items} />)
+        )}
       </SidebarContent>
       <SidebarFooter>
         <NavUser user={data.user} />

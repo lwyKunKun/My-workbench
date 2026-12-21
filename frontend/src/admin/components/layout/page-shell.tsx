@@ -14,9 +14,12 @@ type PageShellProps = {
 }
 
 function ThemeToggle() {
-  const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'))
+  const [dark, setDark] = useState(() =>
+    typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : false
+  )
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark)
+    document.querySelector('.admin-root')?.classList.toggle('dark', dark)
   }, [dark])
   return (
     <Button
@@ -25,6 +28,7 @@ function ThemeToggle() {
       className="size-8"
       onClick={() => setDark((v) => !v)}
       aria-label="切换主题"
+      type="button"
     >
       {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
     </Button>
@@ -42,15 +46,17 @@ export function PageShell({ title, description, actions, fluid = false, children
           <ThemeToggle />
         </div>
       </Header>
-      <Main fluid={fluid} className="flex flex-1 flex-col gap-4 sm:gap-6">
+      <Main fluid={fluid} className="flex flex-1 flex-col gap-4 text-foreground sm:gap-6">
         <div className={cn('flex flex-wrap items-end justify-between gap-2')}>
-          <div>
-            <h2 className="text-2xl font-bold tracking-tight">{title}</h2>
-            {description && <p className="text-muted-foreground text-sm">{description}</p>}
+          <div className="space-y-1">
+            <h2 className="text-2xl font-bold tracking-tight text-foreground">{title}</h2>
+            {description ? (
+              <p className="text-sm text-muted-foreground">{description}</p>
+            ) : null}
           </div>
           {actions}
         </div>
-        {children}
+        <div className="min-h-0 flex-1 text-foreground">{children}</div>
       </Main>
     </>
   )
