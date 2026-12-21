@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { Button } from '@/components/ui/button';
 import { api } from '../../services/api';
 import type { Book } from '../../types/api';
 
@@ -78,7 +79,7 @@ export default function BookshelfPanel() {
     return (
       <div className="bs-reader">
         <div className="bs-reader-head">
-          <button className="bs-btn" onClick={() => setReader(null)}>← 书架</button>
+          <Button type="button" size="xs" variant="outline" onClick={() => setReader(null)}>← 书架</Button>
           <span className="bs-reader-title">{b.title}</span>
         </div>
         <div className="bs-reader-meta">
@@ -96,14 +97,17 @@ export default function BookshelfPanel() {
               onChange={(e) => setPage(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && updateProgress(b)}
             />
-            <button className="bs-btn solid" onClick={() => updateProgress(b)}>更新</button>
+            <Button type="button" size="xs" onClick={() => updateProgress(b)}>更新</Button>
           </div>
         ) : (
           <div className="bs-reader-foot">
-            <button
-              className="bs-btn solid"
+            <Button
+              type="button"
+              size="xs"
               onClick={() => { setEditing(b.path); setPage(String(b.currentPage || 0)); }}
-            >更新进度</button>
+            >
+              更新进度
+            </Button>
           </div>
         )}
       </div>
@@ -129,7 +133,9 @@ export default function BookshelfPanel() {
         <button className={'bs-tab' + (filter === 'done' ? ' active' : '')} onClick={() => setFilter('done')}>
           ✅ 已读完 {c.done}
         </button>
-        <button className="bs-btn add" onClick={() => setAdding(!adding)}>＋ 加一本</button>
+        <Button type="button" size="xs" variant="outline" className="ml-auto" onClick={() => setAdding(!adding)}>
+          ＋ 加一本
+        </Button>
       </div>
       {error && <div className="login-error">{error}</div>}
       {c.total === 0 && !adding && <div className="panel-empty">书架空空——点「＋ 加一本」添第一本</div>}
@@ -146,8 +152,8 @@ export default function BookshelfPanel() {
                   onChange={(e) => setNf({ ...nf, status: e.target.value })}>
             <option>想读</option><option>在读</option><option>已读完</option>
           </select>
-          <button className="bs-btn solid" onClick={createBook}>入架</button>
-          <button className="bs-btn" onClick={() => setAdding(false)}>取消</button>
+          <Button type="button" size="xs" onClick={createBook}>入架</Button>
+          <Button type="button" size="xs" variant="outline" onClick={() => setAdding(false)}>取消</Button>
         </div>
       )}
 
@@ -211,16 +217,21 @@ function Group({ title, books, cls, editing, page, setPage, updateProgress, setE
                 onChange={(e) => setPage(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && updateProgress(b)}
               />
-              <button className="bs-btn solid" onClick={() => updateProgress(b)}>存</button>
+              <Button type="button" size="xs" onClick={() => updateProgress(b)}>存</Button>
             </div>
           ) : (
             <div className="bs-side" onClick={(e) => e.stopPropagation()}>
-              <button className="bs-btn" onClick={() => openBook(b)}>
+              <Button type="button" size="xs" variant="outline" onClick={() => openBook(b)}>
                 {b.currentPage > 0 ? '继续' : '开始'}
-              </button>
-              <button className="bs-btn" onClick={() => { setEditing(b.path); setPage(String(b.currentPage || 0)); }}>
+              </Button>
+              <Button
+                type="button"
+                size="xs"
+                variant="outline"
+                onClick={() => { setEditing(b.path); setPage(String(b.currentPage || 0)); }}
+              >
                 更新进度
-              </button>
+              </Button>
             </div>
           )}
         </div>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { api } from '../../services/api';
 
 interface TodoItem {
@@ -57,7 +58,7 @@ export default function TodoPanel() {
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && add()}
         />
-        <button className="bs-btn solid" onClick={add} disabled={busy}>加</button>
+        <Button type="button" size="sm" className="shrink-0" onClick={add} disabled={busy}>加</Button>
       </div>
       {error && <div className="login-error">{error}</div>}
       <div className="td-list">
@@ -75,8 +76,10 @@ export default function TodoPanel() {
             />
             <span className="td-text">{it.text}</span>
             <button
+              type="button"
               className="td-del"
               title="删除"
+              aria-label="删除待办"
               disabled={busy}
               onClick={() => save(items.filter((_, j) => j !== i))}
             >×</button>

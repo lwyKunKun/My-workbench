@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { api } from '../services/api';
 import type { OverviewData, SceneSummary, TodoItem } from '../types/api';
 
@@ -135,9 +136,9 @@ function TodoRow({ t, onOpenScene }: { t: TodoItem; onOpenScene: (id: string) =>
       <div className="ck-todo-what">{t.what}</div>
       <div className="ck-todo-how">{t.how}</div>
       {t.gotoScene && (
-        <button className="ck-todo-btn" onClick={() => onOpenScene(t.gotoScene!)}>
+        <Button type="button" size="sm" className="shrink-0" onClick={() => onOpenScene(t.gotoScene!)}>
           去处理
-        </button>
+        </Button>
       )}
     </div>
   );
@@ -168,7 +169,9 @@ function SceneCard({ r, onOpenScene }: { r: SceneSummary; onOpenScene: (id: stri
           {r.actsToday > 0 && <span className="ck-chip wait">今天动了 {r.actsToday} 下</span>}
         </div>
       )}
-      <button className="ck-open" onClick={() => onOpenScene(r.id)}>打开</button>
+      <Button type="button" size="sm" variant="outline" className="self-start" onClick={() => onOpenScene(r.id)}>
+        打开
+      </Button>
     </div>
   );
 }

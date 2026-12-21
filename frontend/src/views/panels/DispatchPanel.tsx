@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { api } from '../../services/api';
 import type { DispatchOrder } from '../../types/api';
 
@@ -49,7 +50,7 @@ export default function DispatchPanel({ sceneId }: { sceneId: string }) {
           onChange={(e) => setTopic(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && create()}
         />
-        <button className="dp-add" onClick={create}>派单</button>
+        <Button type="button" size="sm" className="shrink-0" onClick={create}>派单</Button>
       </div>
       {error && <div className="panel-empty">{error}</div>}
       <div className="dp-list">
@@ -73,7 +74,15 @@ export default function DispatchPanel({ sceneId }: { sceneId: string }) {
                   value={ackText[o.hash] ?? ''}
                   onChange={(e) => setAckText((m) => ({ ...m, [o.hash]: e.target.value }))}
                 />
-                <button className="dp-ackbtn" onClick={() => ack(o.hash)}>回执</button>
+                <Button
+                  type="button"
+                  size="xs"
+                  variant="secondary"
+                  className="shrink-0 bg-[var(--ok-bg)] text-[var(--ok)] hover:bg-[var(--ok-bg)]"
+                  onClick={() => ack(o.hash)}
+                >
+                  回执
+                </Button>
               </div>
             )}
           </div>

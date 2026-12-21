@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { api } from '../../services/api';
 import type { AgentRun, Settings, TrashItem } from '../../types/api';
 
@@ -124,8 +125,8 @@ export default function SettingsPanel() {
                onChange={(e) => setForm({ ...form, apiKey: e.target.value })} />
       </div>
       <div className="st-actions">
-        <button className="bs-btn solid" disabled={saving} onClick={save}>保存（立即生效）</button>
-        <button className="bs-btn" disabled={saving} onClick={resetDefaults}>恢复默认</button>
+        <Button type="button" size="sm" disabled={saving} onClick={save}>保存（立即生效）</Button>
+        <Button type="button" size="sm" variant="outline" disabled={saving} onClick={resetDefaults}>恢复默认</Button>
         {msg && <span className="st-tip st-msg">{msg}</span>}
       </div>
       <div className="st-row"><span className="st-k">记忆仓库</span><span className="st-path">{s.memoryRoot}</span></div>
@@ -153,9 +154,9 @@ export default function SettingsPanel() {
                  onChange={(e) => setRunTask(e.target.value)} />
         </div>
         <div className="st-actions">
-          <button className="bs-btn solid" disabled={agentBusy} onClick={triggerRun}>跑一次</button>
-          <button className="bs-btn" disabled={agentBusy} onClick={triggerPatrol}>全场景巡检</button>
-          <button className="bs-btn" disabled={agentBusy} onClick={loadRuns}>刷新记录</button>
+          <Button type="button" size="sm" disabled={agentBusy} onClick={triggerRun}>跑一次</Button>
+          <Button type="button" size="sm" variant="outline" disabled={agentBusy} onClick={triggerPatrol}>全场景巡检</Button>
+          <Button type="button" size="sm" variant="outline" disabled={agentBusy} onClick={loadRuns}>刷新记录</Button>
         </div>
         {agentMsg && <div className="st-tip st-msg">{agentMsg}</div>}
         <div className="ag-runs">
@@ -184,7 +185,7 @@ export default function SettingsPanel() {
             <span className="st-trash-time">
               删除于 {new Date(t.deletedAt).toLocaleString('zh-CN')}
             </span>
-            <button className="bs-btn solid" onClick={() => restore(t.trashName)}>还原</button>
+            <Button type="button" size="xs" onClick={() => restore(t.trashName)}>还原</Button>
           </div>
         ))}
         {trash.length === 0 && <div className="st-tip">回收站是空的</div>}

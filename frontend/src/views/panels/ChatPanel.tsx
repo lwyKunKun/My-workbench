@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import Markdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
+import { Button } from '@/components/ui/button';
 import { emitMemoryChanged } from '../../lib/wbEvents';
 import { api, streamChat } from '../../services/api';
 import type { ChatMessage, ChatSession, ToolInvocation } from '../../types/api';
@@ -292,9 +293,9 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
       <aside className="chat-rail">
         <div className="chat-rail-head">
           <span className="chat-rail-title">会话</span>
-          <button className="chat-rail-btn" onClick={newSession} title="新建会话">＋</button>
+          <button className="chat-rail-btn" onClick={newSession} title="新建会话" aria-label="新建会话">＋</button>
           {!immersive && (
-            <button className="chat-rail-btn" onClick={() => setRailOpen(false)} title="收起">‹</button>
+            <button className="chat-rail-btn" onClick={() => setRailOpen(false)} title="收起会话轨" aria-label="收起会话轨">‹</button>
           )}
         </div>
         <div className="chat-rail-list">
@@ -321,6 +322,7 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
                   type="button"
                   className={'chat-rail-pin' + (s.pinned ? ' on' : '')}
                   title={s.pinned ? '取消常驻钉' : '钉为场景常驻'}
+                  aria-label={s.pinned ? '取消常驻钉' : '钉为场景常驻'}
                   onClick={(e) => { e.stopPropagation(); togglePin(s.id); }}
                 >{s.pinned ? '📌' : '📍'}</button>
               </button>
@@ -333,7 +335,7 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
       </aside>
 
       {!showRail && !immersive && (
-        <button className="chat-rail-expand" onClick={() => setRailOpen(true)} title="展开会话轨">
+        <button className="chat-rail-expand" onClick={() => setRailOpen(true)} title="展开会话轨" aria-label="展开会话轨">
           ›
         </button>
       )}
@@ -455,8 +457,26 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
               }}
             />
             {streaming
-              ? <button className="chat-send stop" onClick={stop}>停止</button>
-              : <button className="chat-send" onClick={() => send()} disabled={!draft.trim()}>发送</button>}
+              ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="shrink-0 self-end border-[var(--danger)] bg-[var(--danger-bg)] text-[var(--danger)] hover:bg-[var(--danger-bg)] hover:text-[var(--danger)] hover:translate-y-0"
+                  onClick={stop}
+                >
+                  停止
+                </Button>
+              )
+              : (
+                <Button
+                  type="button"
+                  className="shrink-0 self-end min-w-[4.5rem]"
+                  onClick={() => send()}
+                  disabled={!draft.trim()}
+                >
+                  发送
+                </Button>
+              )}
           </div>
         </div>
       </div>
@@ -475,6 +495,9 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
           {!projMin && (
             <div
               className={'chat-split-h' + (dragging ? ' active' : '')}
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="上下拖：调整项目目录高度"
               title="上下拖：向下 = 目录变矮，向上 = 目录变高"
               onPointerDown={onProjDragDown}
             >
@@ -493,6 +516,7 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
                 type="button"
                 className="chat-side-min"
                 title={projMin ? '展开项目目录' : '最小化项目目录'}
+                aria-label={projMin ? '展开项目目录' : '最小化项目目录'}
                 onClick={() => setProjMin((v) => !v)}
               >{projMin ? '▲' : '▼'}</button>
             </div>

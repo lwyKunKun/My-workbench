@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { api } from '../../services/api';
 import type { ProjectEntry } from '../../types/api';
 
@@ -117,16 +118,21 @@ export default function ProjectPanel({ sceneId }: { sceneId: string }) {
       </div>
 
       <div className="pj-tools">
-        {curRel && <button className="bs-btn" onClick={goUp}>⬆ 上一级</button>}
-        <button className="bs-btn" disabled={busy} onClick={() => mk('dir')}>＋ 文件夹</button>
-        <button className="bs-btn" disabled={busy} onClick={() => mk('file')}>＋ 文件</button>
-        <label className="bs-btn pj-upload" style={busy ? { opacity: 0.5 } : undefined}>
-          ⬆ 上传
-          <input
-            type="file" multiple hidden
-            onChange={(e) => { upload(e.target.files); e.target.value = ''; }}
-          />
-        </label>
+        {curRel && (
+          <Button type="button" size="xs" variant="outline" onClick={goUp}>⬆ 上一级</Button>
+        )}
+        <Button type="button" size="xs" variant="outline" disabled={busy} onClick={() => mk('dir')}>＋ 文件夹</Button>
+        <Button type="button" size="xs" variant="outline" disabled={busy} onClick={() => mk('file')}>＋ 文件</Button>
+        <Button asChild size="xs" variant="outline" disabled={busy}>
+          <label className="pj-upload cursor-pointer">
+            ⬆ 上传
+            <input
+              type="file" multiple hidden
+              disabled={busy}
+              onChange={(e) => { upload(e.target.files); e.target.value = ''; }}
+            />
+          </label>
+        </Button>
         {busy && <span className="pj-busy">处理中…</span>}
       </div>
 
@@ -135,10 +141,12 @@ export default function ProjectPanel({ sceneId }: { sceneId: string }) {
       {preview ? (
         <div className="pj-preview">
           <div className="pj-preview-head">
-            <button className="bs-btn" onClick={() => setPreview(null)}>← 返回</button>
+            <Button type="button" size="xs" variant="outline" onClick={() => setPreview(null)}>← 返回</Button>
             <span className="pj-preview-name">{preview.name}</span>
             {preview.url && (
-              <a className="bs-btn" href={preview.url} download={preview.name}>下载</a>
+              <Button asChild size="xs" variant="outline">
+                <a href={preview.url} download={preview.name}>下载</a>
+              </Button>
             )}
           </div>
           {preview.kind === 'img' && preview.url && (
@@ -174,9 +182,9 @@ export default function ProjectPanel({ sceneId }: { sceneId: string }) {
               <span className="pj-name">{e.name}</span>
               {!e.dir && <span className="pj-size">{fmtSize(e.size)}</span>}
               <span className="pj-ops" onClick={(ev) => ev.stopPropagation()}>
-                <button className="pj-op" title="重命名" disabled={busy}
+                <button type="button" className="pj-op" title="重命名" aria-label={`重命名 ${e.name}`} disabled={busy}
                         onClick={() => ren(e)}>✎</button>
-                <button className="pj-op" title="删除（移入 .trash 可找回）" disabled={busy}
+                <button type="button" className="pj-op" title="删除（移入 .trash 可找回）" aria-label={`删除 ${e.name}`} disabled={busy}
                         onClick={() => del(e)}>🗑</button>
               </span>
             </div>

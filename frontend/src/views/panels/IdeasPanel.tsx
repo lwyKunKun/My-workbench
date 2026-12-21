@@ -1,4 +1,16 @@
 import { useCallback, useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { cn } from '@/lib/utils';
 import { api } from '../../services/api';
 import type { Idea } from '../../types/api';
 
@@ -30,9 +42,25 @@ function timeOf(ms?: number | null): string {
   } catch { return String(ms); }
 }
 
+/** 弹层内多行输入：与 shadcn Input 同 token，高度自适应 */
+function TextArea({
+  className,
+  ...props
+}: React.ComponentProps<'textarea'>) {
+  return (
+    <textarea
+      className={cn(
+        'flex min-h-[64px] w-full rounded-xl border border-input bg-muted px-3 py-2 text-sm text-foreground shadow-sm transition-[border-color,box-shadow] duration-300 ease-out placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-50 resize-y',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 /**
  * 想法库面板：对齐旧系统表格——序号/ID/日期/想法/标签/状态/AI建议/操作，
- * 搜索筛选分页 + 修改/删除/详情。
+ * 搜索筛选分页 + 修改/删除/详情（弹层走 shadcn Dialog）。
  */
 export default function IdeasPanel() {
   const [rows, setRows] = useState<Idea[]>([]);
@@ -124,9 +152,9 @@ export default function IdeasPanel() {
           <option value="">全部状态</option>
           {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
-        <button className="bs-btn" onClick={() => { setQ(qDraft.trim()); setPage(1); }}>搜索</button>
-        <button className="bs-btn" onClick={resetFilters}>重置</button>
-        <button className="bs-btn" disabled={busy} onClick={reload}>刷新</button>
+        <Button type="button" size="xs" variant="outline" onClick={() => { setQ(qDraft.trim()); setPage(1); }}>搜索</Button>
+        <Button type="button" size="xs" variant="outline" onClick={resetFilters}>重置</Button>
+        <Button type="button" size="xs" variant="outline" disabled={busy} onClick={reload}>刷新</Button>
       </div>
 
       {msg && <div className="ib-msg">{msg}</div>}
@@ -162,9 +190,9 @@ export default function IdeasPanel() {
                 </td>
                 <td className="c-adv" title={r.advice || ''}>{clip(r.advice || '—', 36)}</td>
                 <td className="c-ops">
-                  <button className="ib-op" onClick={() => setEdit({ ...r })}>修改</button>
-                  <button className="ib-op danger" onClick={() => remove(r.id)}>删除</button>
-                  <button className="ib-op" onClick={() => setDetail(r)}>详情</button>
+                  <Button type="button" variant="link" size="xs" className="h-auto px-1" onClick={() => setEdit({ ...r })}>修改</Button>
+                  <Button type="button" variant="link" size="xs" className="h-auto px-1 text-destructive" onClick={() => remove(r.id)}>删除</Button>
+                  <Button type="button" variant="link" size="xs" className="h-auto px-1" onClick={() => setDetail(r)}>详情</Button>
                 </td>
               </tr>
             ))}
@@ -176,7 +204,7 @@ export default function IdeasPanel() {
       </div>
 
       <div className="ib-pager">
-        <button className="bs-btn" disabled={page <= 1 || busy} onClick={() => setPage((p) => p - 1)}>‹ 上一页</button>
+        <Button type="button" size="xs" variant="outline" disabled={page <= 1 || busy} onClick={() => setPage((p) => p - 1)}>‹ 上一页</Button>
         <span className="ib-page-n">第 {page}/{pages} 页 · 共 {total} 条</span>
         <select
           className="ib-select"
@@ -186,93 +214,145 @@ export default function IdeasPanel() {
         >
           {SIZES.map((n) => <option key={n} value={n}>{n} 条/页</option>)}
         </select>
-        <button className="bs-btn" disabled={page >= pages || busy} onClick={() => setPage((p) => p + 1)}>下一页 ›</button>
+        <Button type="button" size="xs" variant="outline" disabled={page >= pages || busy} onClick={() => setPage((p) => p + 1)}>下一页 ›</Button>
       </div>
 
-      {edit && (
-        <div className="ib-mask" onClick={() => setEdit(null)}>
-          <div className="ib-dialog" onClick={(e) => e.stopPropagation()}>
-            <div className="ib-dlg-h">修改想法 #{edit.id}</div>
-            <label className="ib-lab">正文</label>
-            <textarea className="ib-ta" rows={5} value={edit.text}
-                      onChange={(e) => setEdit({ ...edit, text: e.target.value })} />
-            <label className="ib-lab">标签</label>
-            <input className="ib-input" value={edit.tags}
-                   onChange={(e) => setEdit({ ...edit, tags: e.target.value })} />
-            <label className="ib-lab">状态</label>
-            <select className="ib-select" value={edit.status}
-                    onChange={(e) => setEdit({ ...edit, status: e.target.value })}>
-              {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
-            </select>
-            <label className="ib-lab">AI 建议</label>
-            <textarea className="ib-ta" rows={4} value={edit.advice || ''}
-                      onChange={(e) => setEdit({ ...edit, advice: e.target.value })} />
-            <div className="ib-dlg-acts">
-              <button className="bs-btn" onClick={() => setEdit(null)}>取消</button>
-              <button className="bs-btn solid" disabled={busy} onClick={saveEdit}>保存</button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {detail && (
-        <div className="ib-mask" onClick={() => setDetail(null)}>
-          <div className="ib-dialog wide" onClick={(e) => e.stopPropagation()}>
-            <div className="ib-dlg-h">想法详情 · #{detail.id}</div>
-            <div className="ib-detail-line">
-              日期 {dayOf(detail.createdAt)}
-              {detail.adviceAt ? ` · 建议于 ${dayOf(detail.adviceAt)}` : ''}
-              {(detail.rounds?.length ?? 0) > 0 ? ` · 接着聊 ${detail.rounds.length} 轮` : ''}
-            </div>
-            <div className="ib-detail-sec">
-              <div className="ib-lab">想法</div>
-              <pre className="ib-pre">{detail.text}</pre>
-            </div>
-            <div className="ib-detail-meta">
-              <span className="ib-lab inline">标签</span>
-              {(detail.tags || '').split(/[、,，]/).filter(Boolean).map((t) => (
-                <span key={t} className="ib-tag">{t}</span>
-              ))}
-              {!(detail.tags || '').trim() && <span className="ib-muted">（无）</span>}
-            </div>
-            <div className="ib-detail-meta">
-              <span className="ib-lab inline">状态</span>
-              <span className={'ib-st-pill ' + stClass(detail.status)}>{detail.status}</span>
-            </div>
-
-            {(detail.rounds?.length ?? 0) > 0 && (
-              <div className="ib-detail-sec">
-                <div className="ib-lab">接着聊（{detail.rounds.length} 轮）</div>
-                <div className="ib-rounds">
-                  {detail.rounds.map((rd, i) => (
-                    <div key={i} className="ib-round">
-                      <div className="ib-round-h">第 {i + 1} 轮 · {timeOf(rd.at)}</div>
-                      {rd.user && (
-                        <div className="ib-round-row me"><span className="ib-who">我：</span>{rd.user}</div>
-                      )}
-                      {rd.ai && (
-                        <div className="ib-round-row ai"><span className="ib-who">AI：</span>{rd.ai}</div>
-                      )}
-                    </div>
-                  ))}
-                </div>
+      {/* ── 修改想法 ── */}
+      <Dialog open={!!edit} onOpenChange={(o) => { if (!o) setEdit(null); }}>
+        <DialogContent className="max-w-lg max-h-[min(80dvh,720px)] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>修改想法 #{edit?.id}</DialogTitle>
+            <DialogDescription>改完点保存；标签用顿号或逗号分隔。</DialogDescription>
+          </DialogHeader>
+          {edit && (
+            <div className="grid gap-3">
+              <div className="grid gap-1.5">
+                <Label htmlFor="idea-text">正文</Label>
+                <TextArea
+                  id="idea-text"
+                  rows={5}
+                  value={edit.text}
+                  onChange={(e) => setEdit({ ...edit, text: e.target.value })}
+                />
               </div>
-            )}
+              <div className="grid gap-1.5">
+                <Label htmlFor="idea-tags">标签</Label>
+                <Input
+                  id="idea-tags"
+                  value={edit.tags}
+                  onChange={(e) => setEdit({ ...edit, tags: e.target.value })}
+                />
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="idea-status">状态</Label>
+                <select
+                  id="idea-status"
+                  className={cn(
+                    'flex h-9 w-full rounded-xl border border-input bg-muted px-3 py-2 text-sm text-foreground shadow-sm',
+                    'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                  )}
+                  value={edit.status}
+                  onChange={(e) => setEdit({ ...edit, status: e.target.value })}
+                >
+                  {STATUSES.map((s) => <option key={s} value={s}>{s}</option>)}
+                </select>
+              </div>
+              <div className="grid gap-1.5">
+                <Label htmlFor="idea-advice">AI 建议</Label>
+                <TextArea
+                  id="idea-advice"
+                  rows={4}
+                  value={edit.advice || ''}
+                  onChange={(e) => setEdit({ ...edit, advice: e.target.value })}
+                />
+              </div>
+            </div>
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setEdit(null)}>取消</Button>
+            <Button type="button" disabled={busy} onClick={saveEdit}>保存</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
-            <div className="ib-detail-sec">
-              <div className="ib-lab">AI 建议</div>
-              <pre className="ib-pre advice">{detail.advice || '（暂无）'}</pre>
-              {detail.adviceAt && (
-                <div className="ib-muted">AI 于 {dayOf(detail.adviceAt)} 交卷</div>
+      {/* ── 想法详情 ── */}
+      <Dialog open={!!detail} onOpenChange={(o) => { if (!o) setDetail(null); }}>
+        <DialogContent className="max-w-xl max-h-[min(80dvh,720px)] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>想法详情 · #{detail?.id}</DialogTitle>
+            <DialogDescription>
+              {detail && (
+                <>
+                  日期 {dayOf(detail.createdAt)}
+                  {detail.adviceAt ? ` · 建议于 ${dayOf(detail.adviceAt)}` : ''}
+                  {(detail.rounds?.length ?? 0) > 0 ? ` · 接着聊 ${detail.rounds!.length} 轮` : ''}
+                </>
               )}
+            </DialogDescription>
+          </DialogHeader>
+          {detail && (
+            <div className="grid gap-3 text-sm">
+              <div className="grid gap-1.5">
+                <div className="text-xs font-medium text-muted-foreground">想法</div>
+                <pre className="ib-pre m-0">{detail.text}</pre>
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-medium text-muted-foreground">标签</span>
+                {(detail.tags || '').split(/[、,，]/).filter(Boolean).map((t) => (
+                  <span key={t} className="ib-tag">{t}</span>
+                ))}
+                {!(detail.tags || '').trim() && <span className="text-[11px] text-muted-foreground">（无）</span>}
+              </div>
+              <div className="flex flex-wrap items-center gap-1.5">
+                <span className="text-xs font-medium text-muted-foreground">状态</span>
+                <span className={'ib-st-pill ' + stClass(detail.status)}>{detail.status}</span>
+              </div>
+
+              {(detail.rounds?.length ?? 0) > 0 && (
+                <div className="grid gap-1.5">
+                  <div className="text-xs font-medium text-muted-foreground">
+                    接着聊（{detail.rounds!.length} 轮）
+                  </div>
+                  <div className="ib-rounds">
+                    {detail.rounds!.map((rd, i) => (
+                      <div key={i} className="ib-round">
+                        <div className="ib-round-h">第 {i + 1} 轮 · {timeOf(rd.at)}</div>
+                        {rd.user && (
+                          <div className="ib-round-row me"><span className="ib-who">我：</span>{rd.user}</div>
+                        )}
+                        {rd.ai && (
+                          <div className="ib-round-row ai"><span className="ib-who">AI：</span>{rd.ai}</div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              <div className="grid gap-1.5">
+                <div className="text-xs font-medium text-muted-foreground">AI 建议</div>
+                <pre className="ib-pre advice m-0">{detail.advice || '（暂无）'}</pre>
+                {detail.adviceAt && (
+                  <div className="text-[11px] text-muted-foreground">AI 于 {dayOf(detail.adviceAt)} 交卷</div>
+                )}
+              </div>
             </div>
-            <div className="ib-dlg-acts">
-              <button className="bs-btn" onClick={() => setDetail(null)}>关闭</button>
-              <button className="bs-btn solid" onClick={() => { setEdit({ ...detail }); setDetail(null); }}>修改</button>
-            </div>
-          </div>
-        </div>
-      )}
+          )}
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setDetail(null)}>关闭</Button>
+            <Button
+              type="button"
+              onClick={() => {
+                if (!detail) return;
+                setEdit({ ...detail });
+                setDetail(null);
+              }}
+            >
+              修改
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

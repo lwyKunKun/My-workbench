@@ -78,8 +78,10 @@ export default function SceneWorkspace({ scene }: { scene: Scene }) {
                     <span className="panel-title">{p.title}</span>
                     {p.sub && <span className="panel-sub">{p.sub}</span>}
                     <button
+                      type="button"
                       className="panel-detail-btn"
                       title={isExp ? '还原' : '全屏（占满右侧）'}
+                      aria-label={isExp ? '还原面板' : '全屏展开面板'}
                       onClick={() => setExpandedKey(isExp ? null : key)}
                     >{isExp ? '▼' : '▲'}</button>
                   </header>

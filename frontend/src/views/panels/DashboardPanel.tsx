@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { api } from '../../services/api';
 import type { DashboardStats } from '../../types/api';
 
@@ -45,7 +46,14 @@ export default function DashboardPanel() {
           </div>
         ))}
       </div>
-      <button className="db-weekly" onClick={buildWeekly}>生成周报素材（review/_周报素材.md）</button>
+      <Button
+        type="button"
+        variant="outline"
+        className="w-full justify-start rounded-xl h-auto py-2 px-2.5 text-xs"
+        onClick={buildWeekly}
+      >
+        生成周报素材（review/_周报素材.md）
+      </Button>
       {weeklyMsg && <div className="db-weekly-msg">{weeklyMsg}</div>}
     </div>
   );

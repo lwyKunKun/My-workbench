@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { Button } from '@/components/ui/button';
 import { api, streamChat } from '../services/api';
 import type { PermissionRequest } from '../types/api';
 
@@ -58,16 +59,23 @@ export default function PermissionCard() {
       <div className="perm-path">📄 {req.relPath}</div>
       {content && <pre className="perm-content">{content.slice(0, 400)}{content.length > 400 ? '…' : ''}</pre>}
       <div className="perm-actions">
-        <button
-          className="perm-btn ok"
+        <Button
+          type="button"
+          className="flex-1 bg-[var(--ok)] hover:bg-[var(--ok)]/90"
           disabled={busyId === req.id}
           onClick={() => decide(req, true)}
-        >批准写入</button>
-        <button
-          className="perm-btn no"
+        >
+          批准写入
+        </Button>
+        <Button
+          type="button"
+          variant="destructive"
+          className="flex-1"
           disabled={busyId === req.id}
           onClick={() => decide(req, false)}
-        >拒绝</button>
+        >
+          拒绝
+        </Button>
         {pending.length > 1 && <span className="perm-more">还有 {pending.length - 1} 个待批</span>}
       </div>
     </div>
