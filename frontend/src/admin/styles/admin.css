@@ -46,10 +46,6 @@ body:has(.admin-root)[data-scroll-locked] {
   overflow: unset !important;
 }
 
-/* 折叠动画见下方紧凑版 */
-  to { height: 0; }
-}
-
 /* 侧栏目录折叠：收起时不占位、展开动画更短 */
 .admin-root [data-slot='collapsible'] > [data-slot='collapsible-content'],
 .admin-root .CollapsibleContent {
@@ -61,4 +57,8 @@ body:has(.admin-root)[data-scroll-locked] {
 }
 .admin-root .CollapsibleContent[data-state='open'] {
   animation: admin-slide-down 150ms ease-out;
+}
+@keyframes admin-slide-down {
+  from { height: 0; }
+  to { height: var(--radix-collapsible-content-height); }
 }
