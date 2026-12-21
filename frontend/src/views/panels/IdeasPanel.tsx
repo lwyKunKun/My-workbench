@@ -139,7 +139,6 @@ export default function IdeasPanel() {
               <th className="c-id">ID</th>
               <th className="c-date">日期</th>
               <th className="c-text">想法</th>
-              <th className="c-tags">标签</th>
               <th className="c-st">状态</th>
               <th className="c-adv">AI 建议</th>
               <th className="c-ops">操作</th>
@@ -152,11 +151,6 @@ export default function IdeasPanel() {
                 <td className="c-id">#{r.id}</td>
                 <td className="c-date">{dayOf(r.createdAt)}</td>
                 <td className="c-text" title={r.text}>{clip(r.text, 48)}</td>
-                <td className="c-tags">
-                  {(r.tags || '').split(/[、,，]/).filter(Boolean).map((t) => (
-                    <span key={t} className="ib-tag">{t}</span>
-                  ))}
-                </td>
                 <td className="c-st">
                   <select
                     className={'ib-st ' + stClass(r.status)}
@@ -175,7 +169,7 @@ export default function IdeasPanel() {
               </tr>
             ))}
             {rows.length === 0 && (
-              <tr><td colSpan={8} className="ib-empty">{busy ? '加载中…' : '空——有念头就记下来'}</td></tr>
+              <tr><td colSpan={7} className="ib-empty">{busy ? '加载中…' : '空——有念头就记下来'}</td></tr>
             )}
           </tbody>
         </table>
