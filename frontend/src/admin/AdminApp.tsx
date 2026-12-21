@@ -16,6 +16,8 @@ import ServerPage from './pages/monitor/ServerPage'
 import CachePage from './pages/monitor/CachePage'
 import DbPage from './pages/monitor/DbPage'
 import JobPage from './pages/monitor/JobPage'
+import DevTemplatePage from './pages/dev/DevTemplatePage'
+import DevResourcePage from './pages/dev/DevResourcePage'
 import PromptCategoryPage from './pages/prompt/PromptCategoryPage'
 import PromptInfoPage from './pages/prompt/PromptInfoPage'
 import './styles/admin.css'
@@ -64,6 +66,8 @@ export default function AdminApp() {
           <Route path="/admin/login" element={<AdminLoginPage />} />
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<AdminPlaceholderPage title="控制台" />} />
+            <Route path="dev/template" element={<DevTemplatePage />} />
+            <Route path="dev/resource" element={<DevResourcePage />} />
             <Route path="prompt/category" element={<PromptCategoryPage />} />
             <Route path="prompt/info" element={<PromptInfoPage />} />
             <Route path="system/user" element={<UserPage />} />
