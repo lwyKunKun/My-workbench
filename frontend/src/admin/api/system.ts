@@ -142,6 +142,12 @@ export type DictData = {
   id?: number; dictType: string; dictLabel: string; dictValue: string; sort?: number; status?: string; remark?: string;
 };
 
+export function listDictTypePage(params?: {
+  dictName?: string; status?: string; pageNum?: number; pageSize?: number;
+}) {
+  return requestTable<DictType>('/system/dict/type/page', params);
+}
+
 export function listDictType(params?: { dictName?: string; status?: string }) {
   const q = new URLSearchParams();
   if (params?.dictName) q.set('dictName', params.dictName);

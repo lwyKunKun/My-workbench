@@ -4,15 +4,22 @@ import { Button } from '@/admin/components/ui/button'
 import { PageShell } from '@/admin/components/layout/page-shell';
 import { Input } from '@/admin/components/ui/input';
 import {
-  addDictData, addDictType, deleteDictData, deleteDictType, listDictData, listDictType,
+  addDictData, addDictType, deleteDictData, deleteDictType, listDictData, listDictTypePage,
   updateDictData, updateDictType, type DictData, type DictType,
 } from '../../api/system';
+
+const PAGE_SIZE = 10;
 
 export default function DictPage() {
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [types, setTypes] = useState<DictType[]>([]);
+  const [typeTotal, setTypeTotal] = useState(0);
+  const [typePageNum, setTypePageNum] = useState(1);
+  const [typeKeyword, setTypeKeyword] = useState('');
+
   const [active, setActive] = useState<string>('');
   const [data, setData] = useState<DictData[]>([]);
+
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [busy, setBusy] = useState(false);
@@ -22,12 +29,18 @@ export default function DictPage() {
   const loadTypes = useCallback(async () => {
     setBusy(true);
     try {
-      const list = await listDictType();
-      setTypes(list);
-      if (!active && list[0]) setActive(list[0].dictType);
+      const res = await listDictTypePage({
+        dictName: typeKeyword || undefined,
+        pageNum: typePageNum,
+        pageSize: PAGE_SIZE,
+      });
+      setTypes(res.rows);
+      setTypeTotal(res.total);
+      // 当前页被删空时回退一页
+      if (res.rows.length === 0 && typePageNum > 1) setTypePageNum((p) => p - 1);
     } catch (e) { setErr(String(e instanceof Error ? e.message : e)); }
     finally { setBusy(false); }
-  }, [active]);
+  }, [typeKeyword, typePageNum]);
 
   const loadData = useCallback(async (dt: string) => {
     if (!dt) { setData([]); return; }
@@ -37,6 +50,10 @@ export default function DictPage() {
 
   useEffect(() => { loadTypes(); }, [loadTypes]);
   useEffect(() => { loadData(active); }, [active, loadData]);
+
+  function onSelectType(dictType: string) {
+    setActive(dictType);
+  }
 
   async function saveType() {
     if (!typeForm) return;
@@ -59,15 +76,13 @@ export default function DictPage() {
     finally { setBusy(false); }
   }
 
+  const typePages = Math.max(1, Math.ceil(typeTotal / PAGE_SIZE));
+
   return (
-    <PageShell title="字典管理" description="字典类型与字典数据">
+    <PageShell title="字典管理" description="字典类型分页管理；字典数据全量展示（供下拉等场景使用）">
       <div className="space-y-4">
-      <div>
-        <h2 className="text-base font-[Georgia,serif]">字典管理</h2>
-        <p className="text-xs text-muted-foreground">类型 + 数据项</p>
-      </div>
       {err && <p className="text-xs text-destructive">{err}</p>}
-      {msg && <p className="text-xs text-[var(--ok)]">{msg}</p>}
+      {msg && <p className="text-xs text-emerald-700 dark:text-emerald-400">{msg}</p>}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="border border-border rounded-xl bg-card overflow-hidden">
@@ -75,14 +90,19 @@ export default function DictPage() {
             <span className="text-sm font-medium">字典类型</span>
             <Button size="xs" onClick={() => setTypeForm({ dictName: '', dictType: '', sort: 0, status: '0' })}>＋ 新增</Button>
           </div>
-          <table className="w-full text-sm">
+          <div className="flex gap-2 p-3 pb-0">
+            <Input className="max-w-[180px]" placeholder="字典名称" value={typeKeyword}
+                   onChange={(e) => { setTypeKeyword(e.target.value); setTypePageNum(1); }} />
+            <Button size="xs" variant="outline" onClick={loadTypes} disabled={busy}>搜索</Button>
+          </div>
+          <table className="w-full text-sm mt-3">
             <thead className="text-xs text-muted-foreground bg-muted"><tr>
               <th className="text-left p-2">名称</th><th className="text-left p-2">标识</th><th className="text-left p-2">操作</th>
             </tr></thead>
             <tbody>
               {types.map((t) => (
                 <tr key={t.id} className={'border-t border-border cursor-pointer ' + (active === t.dictType ? 'bg-accent/40' : '')}
-                    onClick={() => setActive(t.dictType)}>
+                    onClick={() => onSelectType(t.dictType)}>
                   <td className="p-2">{t.dictName}</td>
                   <td className="p-2 font-mono text-xs">{t.dictType}</td>
                   <td className="p-2 space-x-1" onClick={(e) => e.stopPropagation()}>
@@ -96,7 +116,8 @@ export default function DictPage() {
                         destructive: true,
                       })
                       if (!ok) return
-                      await deleteDictType([t.id]); loadTypes(); setData([]);
+                      await deleteDictType([t.id]); loadTypes();
+                      if (active === t.dictType) { setActive(''); setData([]); }
                     }}>删</Button>
                   </td>
                 </tr>
@@ -104,6 +125,13 @@ export default function DictPage() {
               {types.length === 0 && <tr><td colSpan={3} className="p-4 text-center text-muted-foreground">{busy ? '…' : '空'}</td></tr>}
             </tbody>
           </table>
+          <div className="flex items-center gap-2 p-3 text-xs text-muted-foreground">
+            <span>共 {typeTotal} 条 · {typePageNum}/{typePages} 页</span>
+            <Button size="xs" variant="outline" disabled={typePageNum <= 1}
+                    onClick={() => setTypePageNum((p) => p - 1)}>上一页</Button>
+            <Button size="xs" variant="outline" disabled={typePageNum >= typePages}
+                    onClick={() => setTypePageNum((p) => p + 1)}>下一页</Button>
+          </div>
         </div>
 
         <div className="border border-border rounded-xl bg-card overflow-hidden">
@@ -137,7 +165,7 @@ export default function DictPage() {
                   </td>
                 </tr>
               ))}
-              {data.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">空</td></tr>}
+              {data.length === 0 && <tr><td colSpan={4} className="p-4 text-center text-muted-foreground">{active ? (busy ? '…' : '空') : '先选择左侧字典类型'}</td></tr>}
             </tbody>
           </table>
         </div>
@@ -146,7 +174,7 @@ export default function DictPage() {
       {typeForm && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setTypeForm(null)}>
           <div className="w-full max-w-md rounded-2xl border bg-card p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-[Georgia,serif]">{typeForm.id ? '编辑类型' : '新增类型'}</h3>
+            <h3 className="text-base font-semibold">{typeForm.id ? '编辑类型' : '新增类型'}</h3>
             <Input placeholder="名称" value={typeForm.dictName} onChange={(e) => setTypeForm({ ...typeForm, dictName: e.target.value })} />
             <Input placeholder="标识 dict_type" value={typeForm.dictType} disabled={!!typeForm.id}
                    onChange={(e) => setTypeForm({ ...typeForm, dictType: e.target.value })} />
@@ -165,7 +193,7 @@ export default function DictPage() {
       {dataForm && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setDataForm(null)}>
           <div className="w-full max-w-md rounded-2xl border bg-card p-5 space-y-3" onClick={(e) => e.stopPropagation()}>
-            <h3 className="font-[Georgia,serif]">{dataForm.id ? '编辑数据' : '新增数据'}</h3>
+            <h3 className="text-base font-semibold">{dataForm.id ? '编辑数据' : '新增数据'}</h3>
             <Input placeholder="标签" value={dataForm.dictLabel} onChange={(e) => setDataForm({ ...dataForm, dictLabel: e.target.value })} />
             <Input placeholder="值" value={dataForm.dictValue} onChange={(e) => setDataForm({ ...dataForm, dictValue: e.target.value })} />
             <Input type="number" placeholder="排序" value={dataForm.sort ?? 0}

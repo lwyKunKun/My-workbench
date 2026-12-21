@@ -17,7 +17,7 @@ import {
   verticalListSortingStrategy,
 } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { GripVertical } from 'lucide-react'
+import { ChevronsDownUp, ChevronsUpDown, GripVertical } from 'lucide-react'
 import { Button } from '@/admin/components/ui/button'
 import { PageShell } from '@/admin/components/layout/page-shell'
 import { Input } from '@/admin/components/ui/input'
@@ -256,6 +256,21 @@ export default function MenuPage() {
     setOpen(new Set())
   }
 
+  /** 是否全部展开（所有带子级的节点都已展开） */
+  const allExpanded = useMemo(() => {
+    let all = true
+    const walk = (nodes: SysMenu[]) => {
+      for (const n of nodes) {
+        if (n.menuId && n.children && n.children.length > 0) {
+          if (!open.has(n.menuId)) all = false
+          walk(n.children)
+        }
+      }
+    }
+    walk(tree)
+    return all
+  }, [tree, open])
+
   function openAdd(parentId = 0) {
     const siblings = flat.filter((m) => parentKey(m) === parentId)
     const maxOrder = siblings.reduce((n, m) => Math.max(n, m.orderNum ?? 0), 0)
@@ -391,11 +406,23 @@ export default function MenuPage() {
             拖动，仅限同一父级内调整顺序；点击名称前箭头可收起/展开目录。
           </p>
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="outline" onClick={expandAll}>
-              全部展开
-            </Button>
-            <Button size="sm" variant="outline" onClick={collapseAll}>
-              全部收起
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={allExpanded ? collapseAll : expandAll}
+              title={allExpanded ? '全部收起' : '全部展开'}
+            >
+              {allExpanded ? (
+                <>
+                  <ChevronsDownUp className="size-4" />
+                  收起
+                </>
+              ) : (
+                <>
+                  <ChevronsUpDown className="size-4" />
+                  展开
+                </>
+              )}
             </Button>
             <Button size="sm" onClick={() => openAdd(0)}>
               ＋ 顶级目录

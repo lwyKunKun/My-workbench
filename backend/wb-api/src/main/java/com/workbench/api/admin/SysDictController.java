@@ -2,6 +2,7 @@ package com.workbench.api.admin;
 
 import com.workbench.common.annotation.Log;
 import com.workbench.common.core.R;
+import com.workbench.common.core.TableDataInfo;
 import com.workbench.infra.sys.SysDictDataEntity;
 import com.workbench.infra.sys.SysDictTypeEntity;
 import org.springframework.web.bind.annotation.*;
@@ -24,7 +25,17 @@ public class SysDictController {
         return R.ok(dicts.listTypes(dictName, status));
     }
 
-    @GetMapping("/type/{id}")
+    @GetMapping("/type/page")
+    public TableDataInfo<SysDictTypeEntity> typePage(
+            @RequestParam(required = false) String dictName,
+            @RequestParam(required = false) String status,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        SecurityUtils.getLoginUser();
+        return dicts.pageTypes(dictName, status, pageNum, pageSize);
+    }
+
+    @GetMapping("/type/{id:\\d+}")
     public R<SysDictTypeEntity> typeGet(@PathVariable Long id) {
         SecurityUtils.getLoginUser();
         return R.ok(dicts.getType(id));
@@ -60,7 +71,7 @@ public class SysDictController {
         return R.ok(dicts.listData(dictType));
     }
 
-    @GetMapping("/data/{id}")
+    @GetMapping("/data/{id:\\d+}")
     public R<SysDictDataEntity> dataGet(@PathVariable Long id) {
         SecurityUtils.getLoginUser();
         return R.ok(dicts.getData(id));

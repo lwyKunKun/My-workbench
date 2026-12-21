@@ -1,8 +1,11 @@
 package com.workbench.api.admin;
 
 import com.workbench.common.constant.Constants;
+import com.workbench.common.core.TableDataInfo;
 import com.workbench.common.exception.ServiceException;
 import com.workbench.infra.sys.*;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -25,6 +28,14 @@ public class DictService {
                 .filter(t -> !StringUtils.hasText(dictName) || (t.dictName != null && t.dictName.contains(dictName)))
                 .filter(t -> !StringUtils.hasText(status) || status.equals(t.status))
                 .toList();
+    }
+
+    /** 分页：字典类型（dictName 模糊 + status） */
+    public TableDataInfo<SysDictTypeEntity> pageTypes(String dictName, String status, int pageNum, int pageSize) {
+        int pn = Math.max(pageNum, 1);
+        int ps = Math.min(Math.max(pageSize, 1), 100);
+        Page<SysDictTypeEntity> page = types.search(n(dictName), n(status), PageRequest.of(pn - 1, ps));
+        return TableDataInfo.of(page.getContent(), page.getTotalElements());
     }
 
     public SysDictTypeEntity getType(Long id) {
@@ -81,6 +92,10 @@ public class DictService {
     public List<SysDictDataEntity> listData(String dictType) {
         if (!StringUtils.hasText(dictType)) return List.of();
         return data.findByDictTypeOrderBySortAscIdAsc(dictType);
+    }
+
+    private static String n(String s) {
+        return s == null ? "" : s.trim();
     }
 
     public SysDictDataEntity getData(Long id) {
