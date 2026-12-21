@@ -49,6 +49,12 @@ spring.ai:
       options:
         model: ${WB_LLM_MODEL:deepseek-chat}
         temperature: 0.7
+    # embedding：DeepSeek 无 embedding 端点，需指向提供 embedding 的厂商（如百炼 compatible-mode/v1）
+    embedding:
+      base-url: ${WB_EMBEDDING_BASE_URL:https://dashscope.aliyuncs.com/compatible-mode/v1}
+      api-key: ${WB_EMBEDDING_API_KEY:}
+      options:
+        model: ${WB_EMBEDDING_MODEL:text-embedding-v4}
 
 workbench:
   # 记忆仓库挂接现有目录（阶段 1 起由 NioMemoryReader 使用，不搬迁）
@@ -72,6 +78,19 @@ workbench:
     # 无头运行归属用户 id（管理员）
     runner-user-id: ${WB_AGENT_RUNNER_USER_ID:1}
 
+
+# KB/RAG：pgvector 向量库（维度与 V42 kb_space.dimension 快照一致）
+spring.ai.vectorstore.pgvector:
+  dimensions: 1024
+  initialize-schema: true
+  index-type: HNSW
+  distance-type: COSINE_DISTANCE
+
+# 知识库（一期默认值；空间级参数存 kb_space）
+workbench.kb:
+  chunk-size: 800
+  chunk-overlap: 100
+  top-k: 5
 
 # Redis（Sa-Token 会话）
 spring.data.redis:

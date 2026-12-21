@@ -1,6 +1,7 @@
 services:
   postgres:
-    image: postgres:17
+    # pgvector：KB/RAG 向量检索（postgres 17 + vector 扩展 0.8.x；数据卷沿用 wb-pgdata）
+    image: pgvector/pgvector:0.8.2-pg17
     container_name: wb-postgres
     restart: unless-stopped   # Docker Desktop 起来后自动拉起 PG
     environment:
