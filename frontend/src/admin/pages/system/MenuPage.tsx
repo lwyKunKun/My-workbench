@@ -480,75 +480,131 @@ export default function MenuPage() {
               <h3 className="text-base font-semibold">
                 {edit.mode === 'add' ? '新增菜单' : '编辑菜单'}
               </h3>
-              <Input
-                placeholder="菜单名称"
-                value={form.menuName}
-                onChange={(e) => setForm({ ...form, menuName: e.target.value })}
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  className="h-9 rounded-xl border border-input bg-muted px-3 text-sm"
-                  value={form.menuType}
-                  onChange={(e) => setForm({ ...form, menuType: e.target.value })}
-                >
-                  <option value="M">目录 M</option>
-                  <option value="C">菜单 C</option>
-                  <option value="F">按钮 F</option>
-                </select>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">菜单名称</label>
+                <Input
+                  placeholder="如：用户管理"
+                  value={form.menuName}
+                  onChange={(e) => setForm({ ...form, menuName: e.target.value })}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-muted-foreground">菜单类型</label>
+                  <select
+                    className="h-9 w-full rounded-xl border border-input bg-muted px-3 text-sm"
+                    value={form.menuType}
+                    onChange={(e) => setForm({ ...form, menuType: e.target.value })}
+                  >
+                    <option value="M">目录 M</option>
+                    <option value="C">菜单 C</option>
+                    <option value="F">按钮 F</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-muted-foreground">
+                    排序号
+                    <span className="ms-1 font-normal text-muted-foreground/80">（越小越靠前）</span>
+                  </label>
+                  <Input
+                    type="number"
+                    placeholder="0"
+                    value={form.orderNum ?? 0}
+                    onChange={(e) =>
+                      setForm({ ...form, orderNum: Number(e.target.value) })
+                    }
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  父菜单 ID
+                  <span className="ms-1 font-normal text-muted-foreground/80">（0 = 顶级目录）</span>
+                </label>
                 <Input
                   type="number"
-                  placeholder="排序"
-                  value={form.orderNum ?? 0}
+                  placeholder="0"
+                  value={form.parentId ?? 0}
                   onChange={(e) =>
-                    setForm({ ...form, orderNum: Number(e.target.value) })
+                    setForm({ ...form, parentId: Number(e.target.value) })
                   }
                 />
               </div>
-              <Input
-                type="number"
-                placeholder="父菜单 ID（0=顶级）"
-                value={form.parentId ?? 0}
-                onChange={(e) =>
-                  setForm({ ...form, parentId: Number(e.target.value) })
-                }
-              />
-              <Input
-                placeholder="路由 path"
-                value={form.path || ''}
-                onChange={(e) => setForm({ ...form, path: e.target.value })}
-              />
-              <Input
-                placeholder="组件 component（如 system/user/index）"
-                value={form.component || ''}
-                onChange={(e) => setForm({ ...form, component: e.target.value })}
-              />
-              <Input
-                placeholder="权限 perms"
-                value={form.perms || ''}
-                onChange={(e) => setForm({ ...form, perms: e.target.value })}
-              />
-              <Input
-                placeholder="图标 icon"
-                value={form.icon || ''}
-                onChange={(e) => setForm({ ...form, icon: e.target.value })}
-              />
-              <div className="grid grid-cols-2 gap-2">
-                <select
-                  className="h-9 rounded-xl border border-input bg-muted px-3 text-sm"
-                  value={form.visible || '0'}
-                  onChange={(e) => setForm({ ...form, visible: e.target.value })}
-                >
-                  <option value="0">显示</option>
-                  <option value="1">隐藏</option>
-                </select>
-                <select
-                  className="h-9 rounded-xl border border-input bg-muted px-3 text-sm"
-                  value={form.status || '0'}
-                  onChange={(e) => setForm({ ...form, status: e.target.value })}
-                >
-                  <option value="0">正常</option>
-                  <option value="1">停用</option>
-                </select>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  路由路径 path
+                  <span className="ms-1 font-normal text-muted-foreground/80">（如 system、user）</span>
+                </label>
+                <Input
+                  placeholder="system"
+                  value={form.path || ''}
+                  onChange={(e) => setForm({ ...form, path: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  前端组件
+                  <span className="ms-1 font-normal text-muted-foreground/80">（如 system/user/index）</span>
+                </label>
+                <Input
+                  placeholder="system/user/index"
+                  value={form.component || ''}
+                  onChange={(e) => setForm({ ...form, component: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  权限标识 perms
+                  <span className="ms-1 font-normal text-muted-foreground/80">（按钮鉴权，如 system:user:list）</span>
+                </label>
+                <Input
+                  placeholder="system:user:list"
+                  value={form.perms || ''}
+                  onChange={(e) => setForm({ ...form, perms: e.target.value })}
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-medium text-muted-foreground">
+                  图标 icon
+                  <span className="ms-1 font-normal text-muted-foreground/80">（图标名或 #）</span>
+                </label>
+                <Input
+                  placeholder="settings"
+                  value={form.icon || ''}
+                  onChange={(e) => setForm({ ...form, icon: e.target.value })}
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-muted-foreground">显示状态</label>
+                  <select
+                    className="h-9 w-full rounded-xl border border-input bg-muted px-3 text-sm"
+                    value={form.visible || '0'}
+                    onChange={(e) => setForm({ ...form, visible: e.target.value })}
+                  >
+                    <option value="0">显示</option>
+                    <option value="1">隐藏</option>
+                  </select>
+                </div>
+                <div className="space-y-1.5">
+                  <label className="text-xs font-medium text-muted-foreground">菜单状态</label>
+                  <select
+                    className="h-9 w-full rounded-xl border border-input bg-muted px-3 text-sm"
+                    value={form.status || '0'}
+                    onChange={(e) => setForm({ ...form, status: e.target.value })}
+                  >
+                    <option value="0">正常</option>
+                    <option value="1">停用</option>
+                  </select>
+                </div>
               </div>
               <div className="flex justify-end gap-2 pt-2">
                 <Button variant="outline" onClick={() => setEdit(null)}>
