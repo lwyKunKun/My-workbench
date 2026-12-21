@@ -18,6 +18,7 @@ import { SidebarInset, SidebarProvider } from '@/admin/components/ui/sidebar'
 import { TooltipProvider } from '@/admin/components/ui/tooltip'
 import { Toaster } from '@/admin/components/ui/sonner'
 import { AppSidebar } from '@/admin/components/layout/app-sidebar'
+import { useWebSocket } from '@/admin/hooks/use-websocket'
 import {
   adminGetInfo,
   adminGetRouters,
@@ -114,6 +115,8 @@ function routersToNavGroups(routers: RouterVo[]): NavGroup[] {
  */
 export default function AdminLayout() {
   const nav = useNavigate()
+  // 站内信 WebSocket：登录后连接，公告推送弹 toast + 铃铛未读
+  useWebSocket()
   const [userName, setUserName] = useState('管理员')
   const [routers, setRouters] = useState<RouterVo[]>([])
   const [err, setErr] = useState('')
@@ -171,7 +174,7 @@ export default function AdminLayout() {
           </div>
         </SidebarInset>
       </SidebarProvider>
-      <Toaster richColors position="top-center" />
+      <Toaster richColors position="bottom-right" duration={5000} />
       </TooltipProvider>
     </div>
   )

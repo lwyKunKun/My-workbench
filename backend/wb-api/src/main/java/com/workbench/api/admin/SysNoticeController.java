@@ -3,6 +3,7 @@ package com.workbench.api.admin;
 import com.workbench.common.annotation.Log;
 import com.workbench.common.core.R;
 import com.workbench.common.core.TableDataInfo;
+import com.workbench.api.websocket.NoticePushService;
 import com.workbench.infra.sys.SysNoticeEntity;
 import org.springframework.web.bind.annotation.*;
 
@@ -13,8 +14,12 @@ import java.util.Map;
 @RequestMapping("/system/notice")
 public class SysNoticeController {
     private final NoticeService notices;
+    private final NoticePushService noticePush;
 
-    public SysNoticeController(NoticeService notices) { this.notices = notices; }
+    public SysNoticeController(NoticeService notices, NoticePushService noticePush) {
+        this.notices = notices;
+        this.noticePush = noticePush;
+    }
 
     @GetMapping("/list")
     public TableDataInfo<Map<String, Object>> list(
@@ -38,6 +43,8 @@ public class SysNoticeController {
     public R<Void> add(@RequestBody SysNoticeEntity body) {
         SecurityUtils.getLoginUser();
         notices.add(body);
+        // 新增公告即广播给在线用户（对齐 personal-work NoticeController）
+        noticePush.broadcastNotice(body.noticeTitle, body.noticeType, body.noticeContent);
         return R.ok();
     }
 
@@ -46,6 +53,7 @@ public class SysNoticeController {
     public R<Void> edit(@RequestBody SysNoticeEntity body) {
         SecurityUtils.getLoginUser();
         notices.update(body);
+        noticePush.broadcastNotice(body.noticeTitle, body.noticeType, body.noticeContent);
         return R.ok();
     }
 

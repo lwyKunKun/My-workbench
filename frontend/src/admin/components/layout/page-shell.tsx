@@ -1,6 +1,7 @@
 import { cn } from '@/lib/utils'
 import { Header } from '@/admin/components/layout/header'
 import { Main } from '@/admin/components/layout/main'
+import { NoticeBell } from '@/admin/components/layout/notice-bell'
 import { Button } from '@/admin/components/ui/button'
 import { Moon, Sun } from 'lucide-react'
 import { useEffect, useState } from 'react'
@@ -43,6 +44,7 @@ export function PageShell({ title, description, actions, fluid = false, children
     <>
       <Header fixed>
         <div className="ms-auto flex items-center gap-1">
+          <NoticeBell />
           <ThemeToggle />
         </div>
       </Header>

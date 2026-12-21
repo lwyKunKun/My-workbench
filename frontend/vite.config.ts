@@ -42,6 +42,8 @@ export default defineConfig({
       '/getRouters': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/system': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/monitor': { target: 'http://127.0.0.1:8080', changeOrigin: true },
+      // WebSocket 握手与连接（ws 协议透传）
+      '/websocket': { target: 'http://127.0.0.1:8080', changeOrigin: true, ws: true },
     },
   },
 });
