@@ -64,8 +64,8 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
       const side = sideRef.current;
       if (!d || !side) return;
       const maxH = Math.max(140, Math.floor(side.clientHeight * 0.72));
-      // 向下拖 clientY↑ → 目录增高；向上拖 → 变矮
-      const next = Math.min(maxH, Math.max(96, d.h0 + (e.clientY - d.y0)));
+      // 向下拖 clientY↑ → 目录变矮；向上拖 → 变高（跟分隔条手感一致）
+      const next = Math.min(maxH, Math.max(96, d.h0 - (e.clientY - d.y0)));
       cancelAnimationFrame(rafRef.current);
       rafRef.current = requestAnimationFrame(() => setProjH(next));
     };
@@ -475,7 +475,7 @@ export default function ChatPanel({ sceneId, immersive = false }: { sceneId: str
           {!projMin && (
             <div
               className={'chat-split-h' + (dragging ? ' active' : '')}
-              title="上下拖：向下 = 项目目录变高"
+              title="上下拖：向下 = 目录变矮，向上 = 目录变高"
               onPointerDown={onProjDragDown}
             >
               <span className="chat-split-grip" aria-hidden />
