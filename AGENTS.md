@@ -99,6 +99,7 @@ wb-api（启动）依赖以上全部
 **后台分层（对齐 personal-work，逐步靠拢）**：
 
 - Controller：`wb-api/.../api/admin`（`system` / `monitor`；M3+ 可增 `kb` / `ai` / `dev`…）
+- WebSocket：`wb-api/.../api/websocket`（站内信端点 `/websocket/message`，见前端「站内信」小节）
 - 实体与迁移：`wb-infra`（`sys_*`、后续 `pw_*` / `kb_*`）
 - 跨模块注解、`R` / `TableDataInfo`：`wb-common`
 - 框架切面、Sa-Token、全局异常：`wb-api`（或日后 `wb-framework`）
@@ -200,9 +201,21 @@ personal-work 用裸 nacos-client + `Data ID = personal-work.yml`。workbench **
 
 `src/main.tsx`：`location.pathname.startsWith('/admin')` → 动态 `import('./admin/AdminApp')`，否则场景 `App`。全页切换会重载，两套 CSS 互不长期污染。
 
+### 站内信（WebSocket，已上线）
+
+公告/任务类实时推送走 **WebSocket**（对齐 personal-work，不用 SSE、不用轮询）：
+
+- **端点**：`/websocket/message?Authorization={裸token}`（握手带不了自定义头，token 走 query 参数；后端 `AuthHandshakeInterceptor` 用 `StpUtil.getLoginIdByToken` 校验，失败拒绝握手）。Spring Security 侧 `/websocket/**` 落在 `anyRequest().permitAll()`，SaInterceptor 未拦截该路径
+- **后端四件套**（`wb-api/.../api/websocket/`）：`WsSessionManager`（loginId → 多连接会话表，广播/定向；loginId 统一转字符串）、`MessageHandler`（`ping`→`pong` 心跳；连接成功推 `welcome` 带在线数）、`NoticePushService`（`broadcastNotice` / `sendNoticeTo`）、`WebSocketConfig`
+- **消息信封**：`{type, ...}`——`welcome`（在线数）/ `notice`（`{title, noticeType, content, time, sourceId?}`；`noticeType` 1=通知 2=公告，`sourceId` 供前端去重）。新推送类型沿用该信封，勿自造格式
+- **发布钩子**：`SysNoticeController` 新增/编辑公告后调 `broadcastNotice`；定向推送用 `sendNoticeTo(loginId, ...)`（登录 id 为 Sa-Token loginId）
+- **前端**：`hooks/use-websocket.ts`（AdminLayout 挂载）——30s 心跳、断线重连（5s × 次数，最多 5 次）、token 取 `wb_admin_token`；收到 `notice` → `notice-store`（zustand，列表 50 条封顶 + 未读数）+ sonner toast（**右下角**，`AdminLayout` 的 Toaster `position="bottom-right"`）
+- **铃铛**：`components/layout/notice-bell.tsx`——未读角标（99+ 封顶）、Popover 列表、「全部已读」清本地计数、点击跳 `/admin/system/notice`。会话级存储不持久化，历史消息以通知公告页为准
+- **约定**：站内信只做**会话内**未读，不做服务端已读模型（朋友仓库任务提醒的服务端已读是例外）；新增推送场景复用现有通道与 store，不要另起 SSE/轮询
+
 ### 开发约定与坑
 
-- **代理**：`vite.config.ts` 将 `/api`、`/login`、`/getInfo`、`/getRouters`、`/system`、`/monitor` 转到 `127.0.0.1:8080`。后端地址可用环境变量扩展（对齐 `VITE_API_TARGET` 习惯）。
+- **代理**：`vite.config.ts` 将 `/api`、`/login`、`/getInfo`、`/getRouters`、`/system`、`/monitor` 转到 `127.0.0.1:8080`；`/websocket` 额外带 `ws: true`（站内信 WS 透传）。后端地址可用环境变量扩展（对齐 `VITE_API_TARGET` 习惯）。
 - **响应解包**：业务 HTTP 200，按 `body.code === 200` 判定；401 清登录态并跳 `/admin/login`（或场景登录页）。用封装 `request` / `requestTable`，不要裸 axios 分叉错误处理。
 - **登录流程**：登录成功后**先持久化 token，再调 getInfo**（顺序不能反）；再拉 `getRouters` 生成侧栏。
 - **Markdown**：react-markdown v10+ 组件 props 不再支持 `className`，用 `components` 映射 + 包装元素 className。
