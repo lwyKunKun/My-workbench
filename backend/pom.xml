@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<!-- 工作台后端父 POM —— 多模块，版本统一钉在这里 -->
+<!-- 工作台后端父 POM —— 版本对标 personal-work，并保留较新 patch -->
 <project xmlns="http://maven.apache.org/POM/4.0.0"
          xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
@@ -17,7 +17,7 @@
   <version>0.1.0-SNAPSHOT</version>
   <packaging>pom</packaging>
   <name>workbench-server</name>
-  <description>个人 AI 工作台后端（阶段 0：地基）</description>
+  <description>个人 AI 工作台后端（场景壳 + 管理后台）</description>
 
   <modules>
     <module>wb-common</module>
@@ -29,18 +29,30 @@
   </modules>
 
   <properties>
+    <!-- 本机目前 JDK 21；personal-work 用 25。装上 JDK 25 后可改 java.version=25 -->
     <java.version>21</java.version>
     <maven.compiler.release>21</maven.compiler.release>
-    <!-- Spring AI：阶段 2（AI 闭环）启用，版本先钉死 -->
+
+    <!-- Spring AI：workbench 2.1.x 新于 personal-work 2.0.3 -->
     <spring-ai.version>2.1.1</spring-ai.version>
     <jjwt.version>0.12.6</jjwt.version>
+
+    <!-- 对齐 personal-work -->
     <sa-token.version>1.46.0</sa-token.version>
-    <oshi.version>6.8.1</oshi.version>
+    <mybatis-plus.version>3.5.19</mybatis-plus.version>
+    <tianai-captcha.version>1.5.2</tianai-captcha.version>
+    <redisson.version>4.7.0</redisson.version>
+    <resilience4j.version>2.4.0</resilience4j.version>
+    <mapstruct.version>1.6.3</mapstruct.version>
+    <lombok-mapstruct-binding.version>0.2.0</lombok-mapstruct-binding.version>
+    <aws.sdk.version>2.60.0</aws.sdk.version>
+    <oshi.version>7.8.2</oshi.version>
+    <user-agent.version>1.21</user-agent.version>
+    <jieba-analysis.version>1.0.2</jieba-analysis.version>
   </properties>
 
   <dependencyManagement>
     <dependencies>
-      <!-- 模块间内部依赖版本 -->
       <dependency>
         <groupId>com.workbench</groupId>
         <artifactId>wb-common</artifactId>
@@ -50,21 +62,6 @@
         <groupId>com.workbench</groupId>
         <artifactId>wb-domain</artifactId>
         <version>${project.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>cn.dev33</groupId>
-        <artifactId>sa-token-spring-boot4-starter</artifactId>
-        <version>${sa-token.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>cn.dev33</groupId>
-        <artifactId>sa-token-redis-jackson</artifactId>
-        <version>${sa-token.version}</version>
-      </dependency>
-      <dependency>
-        <groupId>com.github.oshi</groupId>
-        <artifactId>oshi-core</artifactId>
-        <version>${oshi.version}</version>
       </dependency>
       <dependency>
         <groupId>com.workbench</groupId>
@@ -81,7 +78,7 @@
         <artifactId>wb-ai</artifactId>
         <version>${project.version}</version>
       </dependency>
-      <!-- Spring AI BOM：阶段 2 启用 -->
+
       <dependency>
         <groupId>org.springframework.ai</groupId>
         <artifactId>spring-ai-bom</artifactId>
@@ -89,6 +86,142 @@
         <type>pom</type>
         <scope>import</scope>
       </dependency>
+
+      <!-- Sa-Token：redis-template + jackson3（对齐 personal-work） -->
+      <dependency>
+        <groupId>cn.dev33</groupId>
+        <artifactId>sa-token-spring-boot4-starter</artifactId>
+        <version>${sa-token.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>cn.dev33</groupId>
+        <artifactId>sa-token-jackson3</artifactId>
+        <version>${sa-token.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>cn.dev33</groupId>
+        <artifactId>sa-token-redis-template</artifactId>
+        <version>${sa-token.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>com.baomidou</groupId>
+        <artifactId>mybatis-plus-spring-boot4-starter</artifactId>
+        <version>${mybatis-plus.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.baomidou</groupId>
+        <artifactId>mybatis-plus-annotation</artifactId>
+        <version>${mybatis-plus.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.baomidou</groupId>
+        <artifactId>mybatis-plus-jsqlparser</artifactId>
+        <version>${mybatis-plus.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>cloud.tianai.captcha</groupId>
+        <artifactId>tianai-captcha-springboot-starter</artifactId>
+        <version>${tianai-captcha.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.redisson</groupId>
+        <artifactId>redisson</artifactId>
+        <version>${redisson.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>io.github.resilience4j</groupId>
+        <artifactId>resilience4j-spring-boot4</artifactId>
+        <version>${resilience4j.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>org.mapstruct</groupId>
+        <artifactId>mapstruct</artifactId>
+        <version>${mapstruct.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.mapstruct</groupId>
+        <artifactId>mapstruct-processor</artifactId>
+        <version>${mapstruct.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>org.projectlombok</groupId>
+        <artifactId>lombok-mapstruct-binding</artifactId>
+        <version>${lombok-mapstruct-binding.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>software.amazon.awssdk</groupId>
+        <artifactId>bom</artifactId>
+        <version>${aws.sdk.version}</version>
+        <type>pom</type>
+        <scope>import</scope>
+      </dependency>
+
+      <dependency>
+        <groupId>com.github.oshi</groupId>
+        <artifactId>oshi-core</artifactId>
+        <version>${oshi.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>eu.bitwalker</groupId>
+        <artifactId>UserAgentUtils</artifactId>
+        <version>${user-agent.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>com.huaban</groupId>
+        <artifactId>jieba-analysis</artifactId>
+        <version>${jieba-analysis.version}</version>
+      </dependency>
+
+      <dependency>
+        <groupId>io.jsonwebtoken</groupId>
+        <artifactId>jjwt-api</artifactId>
+        <version>${jjwt.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.jsonwebtoken</groupId>
+        <artifactId>jjwt-impl</artifactId>
+        <version>${jjwt.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>io.jsonwebtoken</groupId>
+        <artifactId>jjwt-jackson</artifactId>
+        <version>${jjwt.version}</version>
+      </dependency>
     </dependencies>
   </dependencyManagement>
+
+  <build>
+    <pluginManagement>
+      <plugins>
+        <plugin>
+          <groupId>org.apache.maven.plugins</groupId>
+          <artifactId>maven-compiler-plugin</artifactId>
+          <configuration>
+            <annotationProcessorPaths>
+              <path>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok</artifactId>
+              </path>
+              <path>
+                <groupId>org.mapstruct</groupId>
+                <artifactId>mapstruct-processor</artifactId>
+                <version>${mapstruct.version}</version>
+              </path>
+              <path>
+                <groupId>org.projectlombok</groupId>
+                <artifactId>lombok-mapstruct-binding</artifactId>
+                <version>${lombok-mapstruct-binding.version}</version>
+              </path>
+            </annotationProcessorPaths>
+          </configuration>
+        </plugin>
+      </plugins>
+    </pluginManagement>
+  </build>
 </project>

@@ -1,0 +1,260 @@
+# AGENTS.md — workbench 项目指引
+
+前后端分离的个人 AI 工作台 + 管理后台（仿若依多模块 / personal-work 能力移植）。
+
+- **场景壳** `/`：角色场景网格、文件记忆、Chat、权限门（原 workbench 主路径）
+- **后台壳** `/admin`：系统管理 / 运维监控 /（规划中）AI·知识 / 内容创作（对齐 personal-work 菜单）
+- **后端**：Spring Boot 4.2 + Java 21 多模块 Maven；场景侧 JPA + Flyway，后台能力 Sa-Token + Redis
+- **前端**：Vite + React 19 + TS；场景 UI（Nature Distilled）与 admin UI（shadcn-admin / zinc 主题）双壳共存
+- **数据库**：PostgreSQL（本地 compose）；知识库/RAG / pgvector 为 M3 规划项（尚未落地）
+
+> 本文件由 personal-work `AGENTS.md` **整份移植并按 workbench 现状改写**。约定优先于习惯；改架构先改本文。
+
+---
+
+## 目录总览
+
+```
+workbench/
+├── frontend/                      # 前端（Vite + React 19）
+│   └── src/
+│       ├── App.tsx / views/       # 场景壳 /
+│       ├── services/              # 场景 API 调用层
+│       ├── components/ui/         # 场景 shadcn 原子组件
+│       ├── styles.css             # Nature Distilled + Tailwind
+│       └── admin/                 # 后台壳 /admin/*
+│           ├── AdminApp.tsx
+│           ├── api/               # 后台 client + system API
+│           ├── components/ui/     # shadcn-admin 风格原子组件（勿手改风格）
+│           ├── components/layout/ # Sidebar / Header / PageShell / Nav*
+│           ├── layout/            # AdminLayout、路由挂载
+│           ├── pages/             # system/* + monitor/*
+│           └── styles/            # theme.css（zinc）+ admin.css
+├── backend/                       # Maven 父工程 workbench-server
+│   ├── wb-common/                 # 通用：R / TableDataInfo / 注解 / 工具
+│   ├── wb-domain/                 # 场景领域模型与端口（DDD）
+│   ├── wb-application/            # 场景用例编排
+│   ├── wb-infra/                  # JPA / Flyway / 文件记忆等实现
+│   │   └── src/main/resources/db/migration/   # V1… 续号，当前至 V37+
+│   ├── wb-ai/                     # Spring AI（场景 Chat；M3 扩 KB/RAG）
+│   └── wb-api/                    # 启动模块 + HTTP
+│       ├── api/                   # 场景 API
+│       └── api/admin/             # 后台 Controller / Sa-Token / 服务
+├── deploy/docker-compose.yml      # PostgreSQL + Redis
+├── deploy.sh
+├── docs/
+├── README.md
+└── AGENTS.md                      # 本文件（Agent 真源）
+```
+
+对照 personal-work 模块映射（移植时按此找代码）：
+
+| personal-work | workbench |
+| --- | --- |
+| personal-work-common | `wb-common`（+ 部分约定在 `api/admin`） |
+| personal-work-system | 后台 domain/service 现多在 `wb-api/api/admin` + `wb-infra` 实体；后续可拆 `wb-system` |
+| personal-work-framework | `wb-api` 内 SaTokenConfig / LogAspect / GlobalAdminExceptionHandler |
+| personal-work-quartz | M2 轻量 `JobSchedulerService`（非完整 Quartz 集群）；完整 Quartz 可后补 |
+| personal-work-ai | `wb-ai`（场景）+ M3 规划 KB/RAG/模型中心 |
+| personal-work-admin | `wb-api` |
+| shadcn-admin | `frontend/src/admin` |
+| infra/docker-compose | `deploy/docker-compose.yml` |
+
+---
+
+## 后端
+
+### 技术栈（版本以 `backend/pom.xml` 为准）
+
+| 组件 | 版本/说明 | 要点 |
+| --- | --- | --- |
+| Spring Boot | 4.2.1 | 本机 **Java 21**（personal-work 用 25；有 JDK 25 可改 `java.version`）；虚拟线程已开 |
+| JPA + Flyway | Boot 管理 | **场景表与已有 sys_* 走 JPA 实体**；结构只增 Flyway，`ddl-auto: validate` |
+| Sa-Token | 1.46.0 | `sa-token-spring-boot4-starter` + **`sa-token-jackson3` + `sa-token-redis-template`**（对齐 personal-work）；后台 Bearer |
+| Redis | 本地 6379 | Sa-Token 会话、缓存监控；compose 已带 |
+| Redisson | 4.7.0 | **只引核心包**手动装配 `RedissonClient`（`api/config/RedissonConfig`），勿用 redisson-spring-boot-starter 抢 Lettuce |
+| Resilience4j | 2.4.0 | `resilience4j-spring-boot4` |
+| Oshi | 7.8.2 | 服务监控（对齐 personal-work） |
+| AWS SDK v2 | 2.60.0 | S3 兼容 OSS（BOM 管理） |
+| UserAgentUtils | 1.21 | 登录日志 UA 解析 |
+| MapStruct | 1.6.3 | 与 Lombok 共存已配 `lombok-mapstruct-binding` |
+| Spring AI | 2.1.1 | 场景 Chat（新于 personal-work 2.0.3）；OpenAI 兼容；key 只走环境变量 |
+| JWT | jjwt 0.12.6 | **场景壳**登录；后台走 Sa-Token。双轨过渡，勿混用 token 语义 |
+| MyBatis-Plus | 3.5.19（BOM 已钉，M3+ 启用） | 后台一期仍 JPA；整包移植 system/ai 时用 `mybatis-plus-spring-boot4-starter`，**禁止与 JPA 混同一实体** |
+| tianai-captcha / jieba | 1.5.2 / 1.0.2 | BOM 已钉，验证码与分词按需引入 |
+| Quartz | （可选后补） | 现 M2 为 `TaskScheduler` + `sys_job` 白名单；要 JDBC 集群再引入 QRTZ_ |
+| pgvector | （M3） | 知识库落地时：镜像与 `CREATE EXTENSION vector` |
+| Nacos | **不引入（一期）** | 配置真源：`application.yml` + env / `.env` |
+
+### 模块依赖方向
+
+```
+wb-common ← wb-domain ← wb-application ← wb-infra
+                                    ↖ wb-ai
+wb-api（启动）依赖以上全部
+```
+
+**场景 DDD**：routes/controller → application → domain ports ← infra 实现。禁止 api 直访 JPA Repository 绕过用例（后台一期可在 `api/admin` 内聚 service，但不要反向依赖 application 破坏场景边界）。
+
+**后台分层（对齐 personal-work，逐步靠拢）**：
+
+- Controller：`wb-api/.../api/admin`（`system` / `monitor`；M3+ 可增 `kb` / `ai` / `dev`…）
+- 实体与迁移：`wb-infra`（`sys_*`、后续 `pw_*` / `kb_*`）
+- 跨模块注解、`R` / `TableDataInfo`：`wb-common`
+- 框架切面、Sa-Token、全局异常：`wb-api`（或日后 `wb-framework`）
+
+### 统一约定
+
+- **响应格式**：后台 `R<T> = {code, msg, data}`，分页 `TableDataInfo<T> = {total, rows, code, msg}`。**业务错误一律 HTTP 200 + 业务码**（401 未登录 / 403 无权限 / 400 校验 / 500 失败），`GlobalAdminExceptionHandler` 兜底。场景旧 API 可暂保持原 JSON，前端两套 client；渐进统一时再包一层。
+- **鉴权**：
+  - 后台：Sa-Token，header `Authorization: Bearer {token}`，会话存 Redis；`SecurityUtils` / `@SaCheckLogin` / `@SaCheckPermission("system:user:list")` 等。
+  - 场景：现有 JWT / 拦截器；管理员能力与文件写权限五档**不**被后台 perms 替代。
+  - 登录接口：`/login`、`/getInfo`、`/getRouters`、`/logout`（与 personal-work 路径对齐）；前端 vite 已 proxy。
+- **逻辑删除**：personal-work 习惯 `delFlag`（0 正常 / 2 删除）。新移植表保持该约定；老场景表各循其旧，不要一次改语义。
+- **Flyway**：只追加 `V{n}__xxx.sql`，**禁止改已执行历史**。当前后台相关：`V34` sys 底座 → `V35` 字典通知日志 → `V36` OSS → `V37` 监控任务。菜单 ID 尽量与朋友表一致，减少前端写死 ID。
+- **常用注解（已有/应对齐）**：`@Log` 操作日志；后续可移植 `@RateLimiter` / `@DistributedLock` / `@RepeatSubmit`（common.annotation）。
+- **文件存储**：`OssService` 语义——存储配置 `sys_storage_config`，后台「系统管理 → 对象存储」切换；本机默认 **local** 根目录 `workbench.oss.local-root`（默认 `~/Documents/workbench-oss`）。S3 兼容（阿里云 OSS / MinIO）配置可测；密钥只走环境变量，**禁止写进 git 的 yml**。`sys_oss` 记上传结果。
+- **记忆仓库**：Markdown 文件树，`workbench.memory-root`（默认 `~/Documents/workbench-memory`）。与 M3 知识库/RAG **并存**，不废除文件 wiki。
+
+### 本地环境
+
+- **后端端口** `8080`（`wb-api`）；前端 `127.0.0.1:5173`。
+- **PostgreSQL**：`deploy/docker-compose.yml`；库 `workbench` / 用户密码默认 `workbench`（以 compose 与 yml 为准）。
+- **Redis**：`REDIS_HOST` / `REDIS_PORT`（默认 127.0.0.1:6379），Sa-Token 与缓存监控依赖它。
+- **AI key**：`WB_LLM_API_KEY` 或 `DEEPSEEK_API_KEY`；`WB_LLM_BASE_URL`（DeepSeek 默认 `https://api.deepseek.com`）、`WB_LLM_MODEL`。  
+  **不要**在 chat 配置里留 `sk-placeholder` 一类占位——模型级 key 会覆盖公共 key 导致 401（报错末尾 `****lder` 即此）。
+- **启动**：
+  - 一键：`./deploy.sh`（若脚本覆盖前后端）
+  - 后端：先 `mvn -pl backend -am install -DskipTests`，再在 `backend/wb-api` 下 `mvn spring-boot:run`（不要在父工程直接 `spring-boot:run` 错模块）
+  - 前端：`cd frontend && npm run dev`
+- **后台默认账号**：以库中 `sys_user` 为准（常见 `leiwanyue` / 重置后 `admin123`）。密码 BCrypt，无法回读明文，只能重置哈希。
+
+### 配置约定（替代 personal-work Nacos）
+
+personal-work 用裸 nacos-client + `Data ID = personal-work.yml`。workbench **一期不引入 Nacos**：
+
+| personal-work | workbench |
+| --- | --- |
+| Nacos 真源 | `application.yml` + 环境变量 / 本地 `.env`（gitignore） |
+| `pw.oss.*` / secrets | `workbench.oss.*` + env |
+| `spring.ai.*` | 同名；key 仅 env |
+| `pw.ai.*`（RAG 参数） | M3 引入时用 `workbench.ai.*` 或 `pw.ai.*` 并写进本文 |
+| 热刷新 | 暂无；改 datasource/redis 需重启 |
+
+敏感值（DB 密码、OSS AK/SK、AI key）**禁止写回任何进 git 的 yml**。
+
+若日后接入 Nacos：照 personal-work——`EnvironmentPostProcessor` 晚于 ConfigData；`fail-fast` 时校验 `getServerStatus()`；`nacos.logging.default.config.enabled=false`；Boot 4 接口在 `org.springframework.boot` 顶层包。
+
+---
+
+## 后台能力里程碑（移植范围）
+
+| 里程碑 | 状态 | 菜单/能力 |
+| --- | --- | --- |
+| **M0** 地基 | 已做 | Sa-Token、sys_user/sys_menu、`/login` `/getInfo` `/getRouters`、admin 壳 |
+| **M1** 系统 | 已做 | 用户、菜单、字典、通知、登录/操作日志、文件、对象存储 |
+| **M2** 运维 | 已做 | 服务/缓存/数据库监控、轻量定时任务 |
+| **M3** AI/知识 | 规划 | 提示词、知识空间/文档/SSE 问答、模型中心、模板/工具收藏、AI Skills |
+| **M4** 内容 | 规划 | 闪念/笔记、密码箱、思维导图、图谱、GitHub、绘画/画廊、任务 |
+
+交付顺序必须 **M0 → M1 → M2 → M3 → M4**。场景壳每次里程碑后回归：`/` 登录、Chat、面板、记忆权限门。
+
+### M3 知识库 / RAG（移植 personal-work-ai 时遵守）
+
+- `vector_store` 由 Spring AI PgVectorStore 管理，MyBatis-Plus **不映射 vector 列**；写入只经 `VectorStore.add/delete`。
+- 混合检索原生 SQL；`metadata` 中 `kb_space_id` / `kb_document_id` / `chunk_no` 一律 **String**（防 jsonb 过滤静默失效）。
+- SSE：`POST /kb/chat`，事件 `citations/delta/done/error`；前端 `fetch` + `Authorization: Bearer` 读流，**不用**原生 EventSource，不放宽 Sa-Token 白名单。
+- 内部空间 marker：闪念 `internal='1'`、思维导图 `internal='2'`，主对话按 marker 合并检索。
+- embedding/chat：`base-url` **必须含**厂商要求的路径前缀（如百炼 `.../compatible-mode/v1`，DeepSeek `.../v1`——以 SDK 是否只追加 `chat/completions` 为准，接错会 404）。
+- 模型中心：供应商 / 模型 / 功能绑定；密钥引用路径，真 key 仍只存 env/Nacos；`disable_thinking` 等通过兼容 `extraBody` 传递。
+
+### M3/M4 与场景壳去重
+
+- 场景 Chat vs 知识问答：短期两套入口并存；中期场景 Chat 可挂可选 RAG 工具。
+- IdeasPanel ↔ 闪念/笔记：保留场景 Ideas，admin 闪念为另一入口或日后统一数据源。
+- TodoPanel ↔ 任务：优先统一到同一任务表，避免两套待办。
+
+---
+
+## 前端
+
+### 技术栈（对标 personal-work / shadcn-admin，取较新 patch）
+
+- React 19.3 + TypeScript 5.9 + **Vite 8** + Tailwind CSS 4 + shadcn/ui（Radix）
+- 场景：Nature Distilled token（`src/styles.css`）
+- 后台：zinc 主题（`src/admin/styles/theme.css`），作用域 `.admin-root`
+- 路由：场景自管；后台 `react-router-dom`（`/admin/*`）。personal-work 原 TanStack Router 文件路由——移植 features 时改为 RR 路由表，不要半套混用
+- 数据：TanStack Query 5.99 + TanStack Table；表单 react-hook-form + zod 4；状态 zustand；HTTP axios
+- toast：sonner；表格：对齐 shadcn DataTable 风格（服务端分页）
+- 说明：personal-work 前端钉 TS ~6；本仓暂用 TS 5.9 以保证 `tsc -b` 稳定，可随后再升
+
+### 目录与分层
+
+- `src/services/*` — **场景** API，只经此层访问后端
+- `src/admin/api/*` — **后台** API，`client` 统一解包
+- `src/admin/pages/**` — 后台页面（system / monitor；M3+ features）
+- `src/admin/components/ui/*` — shadcn 原子组件，**不手改风格**；差异用 wrapper / className
+- `src/admin/components/layout/*` — Sidebar、Header、PageShell、NavGroup、NavUser
+
+### 入口分流
+
+`src/main.tsx`：`location.pathname.startsWith('/admin')` → 动态 `import('./admin/AdminApp')`，否则场景 `App`。全页切换会重载，两套 CSS 互不长期污染。
+
+### 开发约定与坑
+
+- **代理**：`vite.config.ts` 将 `/api`、`/login`、`/getInfo`、`/getRouters`、`/system`、`/monitor` 转到 `127.0.0.1:8080`。后端地址可用环境变量扩展（对齐 `VITE_API_TARGET` 习惯）。
+- **响应解包**：业务 HTTP 200，按 `body.code === 200` 判定；401 清登录态并跳 `/admin/login`（或场景登录页）。用封装 `request` / `requestTable`，不要裸 axios 分叉错误处理。
+- **登录流程**：登录成功后**先持久化 token，再调 getInfo**（顺序不能反）；再拉 `getRouters` 生成侧栏。
+- **Markdown**：react-markdown v10+ 组件 props 不再支持 `className`，用 `components` 映射 + 包装元素 className。
+- **主题**：改 admin 颜色只动 `admin/styles/theme.css` 的 CSS 变量；改场景只动 Nature Distilled token。两边变量名可能同名（`--background` 等），靠 `.admin-root` 作用域隔离。
+- 命令：`npm run dev` / `npm run build`；改 UI 后 `npx tsc -b` 兜住。
+
+---
+
+## 菜单约定
+
+- 侧栏由后端 **`/getRouters`** 动态下发；`order_num` 越小越靠上。
+- 系统管理 / 监控等框架级菜单固定 **`order_num >= 90`** 靠底部；业务菜单用小值靠顶。
+- 新增顶级菜单必须是 **目录 + 子菜单**；菜单 ID 在现有最大值上递增，**避开已占用 ID**（与 personal-work 对齐的 100+ 段已用；朋友侧曾用至 2106，移植 M3/M4 种子时直接复用其 ID 更省事）。
+- 按钮权限 `perms`（如 `system:user:add`）控制按钮显隐与接口鉴权，前后端同名。
+
+---
+
+## Git 约定
+
+- **每完成一个功能立即 commit**；message 用中文或 `feat:/fix:` 前缀（与仓库已有中文 commit 风格一致即可）。
+- staging **只 add 本次功能文件**，禁止无脑 `git add -A` / `git add .`（工作区常有未提交的并行改动）。
+- 不提交：`.env`、密钥、`logs/`、`data/`、`node_modules/`、本地记忆/OSS 目录。
+- 未用户明确要求时，不 `git push`；push 后若项目有部署脚本再按 README/用户规则执行。
+
+---
+
+## Agent 工作准则（本仓库）
+
+1. **先读本文与 `README.md`**，再改代码；大范围移植 personal-work 时对照 Desktop `personal-work-master` 源码，**改包名** `top.lspan.personalwork` → `com.workbench`，不要引入 Nacos 除非用户要求。
+2. **双壳**：不要用 admin CRUD 替换场景主路径；不要删 Markdown 记忆根。
+3. **Flyway 只追加**；菜单种子用 `WHERE NOT EXISTS` 幂等插入。
+4. **密码**：BCrypt；重置用已知哈希，不编造「可逆解密」。
+5. **回复语言**：与用户沟通用**简体中文**；代码标识符英文；注释仅必要时中文。
+6. **范围**：用户要「整套移植」时按 M0→M4 推进并在本文更新状态；不要静默缩 scope。
+7. 启动/联调默认：`http://127.0.0.1:5173/` 场景，`http://127.0.0.1:5173/admin/login` 后台。
+
+---
+
+## 验证清单（每个里程碑）
+
+1. `docker compose -f deploy/docker-compose.yml up -d`：PG + Redis
+2. `wb-api` 启动无报错，Flyway 到最新
+3. `/` 场景登录、Chat、面板、记忆读写权限仍可用
+4. `/admin` 动态菜单与分组一致；无 perms 返回 403
+5. M3+：上传文档 → 向量 → SSE 问答带 citations；模型切换生效
+6. 回归：AI 写记忆权限卡、派单、文件 project_root 浏览
+
+---
+
+## 风险（需接受）
+
+- 产品变重：Redis /（可选）MP / 向量 使一键启动更复杂，`deploy.sh` 需同步。
+- JPA +（未来）MP 双持久化有心智成本，实体边界必须清。
+- 两套 AI 入口（场景 Chat vs KB Chat）需在 UI 标清。
+- personal-work 是快照移植，不与朋友仓库自动同步。

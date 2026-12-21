@@ -26,17 +26,16 @@
     <dependency>
       <groupId>com.workbench</groupId>
       <artifactId>wb-infra</artifactId>
-      <!-- M0：后台 Sys* JPA 在 api 层直接注入，需 compile -->
     </dependency>
     <dependency>
       <groupId>com.workbench</groupId>
       <artifactId>wb-ai</artifactId>
     </dependency>
+
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-web</artifactId>
     </dependency>
-    <!-- 认证体系：Security + JWT（无状态，Authorization: Bearer） -->
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-security</artifactId>
@@ -44,21 +43,17 @@
     <dependency>
       <groupId>io.jsonwebtoken</groupId>
       <artifactId>jjwt-api</artifactId>
-      <version>${jjwt.version}</version>
     </dependency>
     <dependency>
       <groupId>io.jsonwebtoken</groupId>
       <artifactId>jjwt-impl</artifactId>
-      <version>${jjwt.version}</version>
       <scope>runtime</scope>
     </dependency>
     <dependency>
       <groupId>io.jsonwebtoken</groupId>
       <artifactId>jjwt-jackson</artifactId>
-      <version>${jjwt.version}</version>
       <scope>runtime</scope>
     </dependency>
-    <!-- 健康检查直查 PG 用；infra 对本模块是 runtime scope，编译期需要显式声明 -->
     <dependency>
       <groupId>org.springframework</groupId>
       <artifactId>spring-jdbc</artifactId>
@@ -75,23 +70,51 @@
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-data-redis</artifactId>
     </dependency>
+
+    <!-- Sa-Token（对齐 personal-work：jackson3 + redis-template） -->
     <dependency>
       <groupId>cn.dev33</groupId>
       <artifactId>sa-token-spring-boot4-starter</artifactId>
     </dependency>
     <dependency>
       <groupId>cn.dev33</groupId>
-      <artifactId>sa-token-redis-jackson</artifactId>
+      <artifactId>sa-token-jackson3</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>cn.dev33</groupId>
+      <artifactId>sa-token-redis-template</artifactId>
     </dependency>
     <dependency>
       <groupId>org.apache.commons</groupId>
       <artifactId>commons-pool2</artifactId>
     </dependency>
+
+    <!-- Redisson 核心（锁/限流；不引 spring-data 适配层） -->
+    <dependency>
+      <groupId>org.redisson</groupId>
+      <artifactId>redisson</artifactId>
+    </dependency>
+
+    <!-- 熔断/重试 -->
+    <dependency>
+      <groupId>io.github.resilience4j</groupId>
+      <artifactId>resilience4j-spring-boot4</artifactId>
+    </dependency>
+
+    <!-- 监控 / UA / S3 -->
     <dependency>
       <groupId>com.github.oshi</groupId>
       <artifactId>oshi-core</artifactId>
     </dependency>
-    <!-- 测试：Testcontainers PostgreSQL（集成测阶段 1 起用） -->
+    <dependency>
+      <groupId>eu.bitwalker</groupId>
+      <artifactId>UserAgentUtils</artifactId>
+    </dependency>
+    <dependency>
+      <groupId>software.amazon.awssdk</groupId>
+      <artifactId>s3</artifactId>
+    </dependency>
+
     <dependency>
       <groupId>org.springframework.boot</groupId>
       <artifactId>spring-boot-starter-test</artifactId>
