@@ -61,6 +61,7 @@ for line in open('.env', encoding='utf-8'):
     if not line or line.startswith('#') or '=' not in line:
         continue
     k, v = line.split('=', 1)
+    v = v.strip().strip('"').strip("'")
     if k == 'DEEPSEEK_API_KEY' or k.startswith('WB_'):
         v = v.replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
         env_lines.append(f'        <key>{k}</key>\n        <string>{v}</string>')
@@ -117,8 +118,12 @@ if curl -s -m 2 http://127.0.0.1:8080/api/health >/dev/null 2>&1; then
   say "✓ 后端已在 8080"
 else
   say "启动后端…（首次要编译一会儿）"
-  (cd backend && set -a && [ -f ../.env ] && source ../.env && set +a \
-    && nohup mvn -B -q -pl wb-api spring-boot:run > /tmp/wb-api.log 2>&1 & echo $! > "$BACKEND_PID_FILE")
+  (cd backend && while IFS= read -r l || [ -n "$l" ]; do \
+      case "$l" in ''|\#*) continue ;; esac; \
+      k="${l%%=*}"; v="${l#*=}"; v="${v%\"}"; v="${v#\"}"; \
+      export "$k=$v" 2>/dev/null || true; \
+    done < ../.env; \
+    nohup mvn -B -q -pl wb-api spring-boot:run > /tmp/wb-api.log 2>&1 & echo $! > "$BACKEND_PID_FILE")
   for i in $(seq 1 40); do
     sleep 3
     curl -s -m 2 http://127.0.0.1:8080/api/health >/dev/null 2>&1 && break
