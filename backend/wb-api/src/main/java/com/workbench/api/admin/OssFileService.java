@@ -99,6 +99,48 @@ public class OssFileService {
         return toVo(oss);
     }
 
+    /** 程序内生成文件转存（AI 绘画等）：写 local 存储并记录 sys_oss */
+    @Transactional
+    public Map<String, Object> storeBytes(String fileName, byte[] bytes) {
+        if (bytes == null || bytes.length == 0) throw new ServiceException("文件内容为空");
+        SysStorageConfigEntity cfg = storage.requireActive();
+        if (!"local".equalsIgnoreCase(cfg.provider)) {
+            throw new ServiceException("当前启用存储为 " + cfg.provider + "，本阶段仅实现 local 存储。");
+        }
+        String suffix = "";
+        int dot = fileName.lastIndexOf('.');
+        if (dot >= 0) suffix = fileName.substring(dot + 1).toLowerCase();
+        String objectKey = LocalDate.now() + "/"
+                + UUID.randomUUID().toString().replace("-", "")
+                + (suffix.isEmpty() ? "" : "." + suffix);
+        Path root = storage.localPath(cfg);
+        Path dest = root.resolve(objectKey).normalize();
+        if (!dest.startsWith(root)) throw new ServiceException("非法路径");
+        try {
+            Files.createDirectories(dest.getParent());
+            Files.write(dest, bytes);
+        } catch (Exception e) {
+            throw new ServiceException("写入本地文件失败: " + e.getMessage());
+        }
+        SysOssEntity oss = new SysOssEntity();
+        oss.originalName = fileName;
+        oss.fileSuffix = suffix;
+        oss.fileName = objectKey;
+        oss.bucket = cfg.bucketName;
+        oss.storageName = cfg.storageName;
+        oss.size = (long) bytes.length;
+        oss.contentType = suffix.equals("png") ? "image/png" : "image/jpeg";
+        oss.createTime = Instant.now();
+        try {
+            oss.createBy = SecurityUtils.getLoginUser().getUsername();
+        } catch (Exception ignored) {
+        }
+        ossRepo.save(oss);
+        oss.url = "/system/oss/raw/" + oss.ossId;
+        ossRepo.save(oss);
+        return toVo(oss);
+    }
+
     public ResponseEntity<Resource> raw(Long ossId) {
         SysOssEntity o = require(ossId);
         Path file = resolveFile(o);

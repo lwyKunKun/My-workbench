@@ -21,6 +21,8 @@ import GraphListPage from './pages/m4/GraphListPage'
 import GraphCanvasPage from './pages/m4/GraphCanvasPage'
 import MindMapPage from './pages/m4/MindMapPage'
 import MindMapEditor from './pages/m4/MindMapEditor'
+import ImageWorkbenchPage from './pages/m4/ImageWorkbenchPage'
+import ImageGalleryPage from './pages/m4/ImageGalleryPage'
 import VaultPage from './pages/m4/VaultPage'
 import GitHubRepoPage from './pages/m4/GitHubRepoPage'
 import TaskPage from './pages/m4/TaskPage'
@@ -89,6 +91,8 @@ export default function AdminApp() {
             <Route path="mind/plan" element={<GraphListPage />} />
             <Route path="mind/mindmap" element={<MindMapPage />} />
             <Route path="mind/mindmap/editor" element={<MindMapEditor />} />
+            <Route path="imagegen" element={<ImageWorkbenchPage />} />
+            <Route path="imagegen/gallery" element={<ImageGalleryPage />} />
             <Route path="security/vault" element={<VaultPage />} />
             <Route path="vault" element={<VaultPage />} />
             <Route path="github/repo" element={<GitHubRepoPage />} />
