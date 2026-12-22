@@ -42,7 +42,7 @@ export default function AdminLoginPage() {
   }
 
   return (
-    <div className="admin-root relative flex min-h-svh items-center justify-center overflow-hidden p-6">
+    <div className="admin-root relative flex h-svh max-h-svh items-center justify-center overflow-hidden p-4">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0"
@@ -51,46 +51,47 @@ export default function AdminLoginPage() {
             'radial-gradient(1200px 600px at 20% -10%, #f3ebe3 0%, transparent 55%), radial-gradient(900px 500px at 90% 110%, #e8eef6 0%, transparent 50%), #f4f4f5',
         }}
       />
-      <div className="relative w-full max-w-[444px] rounded-[28px] bg-[#FFFEFC] p-10 shadow-[0_26px_64px_-16px_rgba(107,84,61,0.16)]">
+      {/* 紧凑卡片：外层 h-svh + overflow-hidden 锁死页面滚动 */}
+      <div className="relative w-full max-w-[380px] rounded-[24px] bg-[#FFFEFC] px-6 py-5 shadow-[0_26px_64px_-16px_rgba(107,84,61,0.16)]">
         <div className="flex items-center gap-2">
-          <span className="flex size-7 items-center justify-center rounded-md bg-zinc-900 text-xs font-bold text-white">
+          <span className="flex size-6 items-center justify-center rounded-md bg-zinc-900 text-[11px] font-bold text-white">
             W
           </span>
           <span className="text-sm font-bold text-[#1F1D1A]">工作台</span>
         </div>
-        <div className="flex flex-col gap-1.5 pt-[22px] pb-[26px]">
-          <h2 className="text-[28px] leading-[38px] font-bold text-[#1F1D1A]">登录</h2>
-          <p className="text-[13px] leading-5 text-[#6D665E]">支持用户名或手机号登录</p>
+        <div className="flex flex-col gap-0.5 pt-2.5 pb-2.5">
+          <h2 className="text-[20px] leading-7 font-bold text-[#1F1D1A]">登录</h2>
+          <p className="text-xs leading-4 text-[#6D665E]">支持用户名或手机号登录</p>
         </div>
-        <form className="flex flex-col gap-4" onSubmit={submit}>
-          <div className="space-y-2">
-            <Label htmlFor="username" className="text-[#1F1D1A]">
+        <form className="flex flex-col gap-2" onSubmit={submit}>
+          <div className="space-y-1">
+            <Label htmlFor="username" className="text-xs text-[#1F1D1A]">
               用户名 / 手机号
             </Label>
             <Input
               id="username"
-              className="h-11 rounded-xl border-[#E8E4DF] bg-white"
+              className="h-9 rounded-xl border-[#E8E4DF] bg-white"
               placeholder="用户名或 11 位手机号"
               value={username}
               autoComplete="username"
               onChange={(e) => setUsername(e.target.value)}
             />
           </div>
-          <div className="space-y-2">
-            <Label htmlFor="password" className="text-[#1F1D1A]">
+          <div className="space-y-1">
+            <Label htmlFor="password" className="text-xs text-[#1F1D1A]">
               密码
             </Label>
             <Input
               id="password"
               type="password"
-              className="h-11 rounded-xl border-[#E8E4DF] bg-white"
+              className="h-9 rounded-xl border-[#E8E4DF] bg-white"
               value={password}
               autoComplete="current-password"
               onChange={(e) => setPassword(e.target.value)}
             />
           </div>
-          <div className="space-y-2">
-            <Label className="text-[#1F1D1A]">验证码</Label>
+          <div className="space-y-1">
+            <Label className="text-xs text-[#1F1D1A]">验证码</Label>
             <ClickCaptcha
               refreshSignal={refreshSignal}
               onChange={(result) => {
@@ -99,21 +100,18 @@ export default function AdminLoginPage() {
               }}
             />
           </div>
-          {err && <p className="text-sm text-destructive">{err}</p>}
+          {err && <p className="text-xs text-destructive">{err}</p>}
           <Button
             type="submit"
-            className="mt-2 h-11 w-full rounded-xl bg-[#1F1D1A] text-white hover:bg-[#1F1D1A]/90"
+            className="mt-0.5 h-9 w-full rounded-xl bg-[#1F1D1A] text-white hover:bg-[#1F1D1A]/90"
             disabled={busy || !captchaCode}
           >
             {busy ? '登录中…' : '登录'}
           </Button>
         </form>
-        <p className="mt-4 text-center text-[11px] leading-relaxed text-[#6D665E]">
-          示例：用户名 <b>leiwanyue</b> / 密码 <b>871298</b>；也可使用已绑定手机号登录
-        </p>
         <button
           type="button"
-          className="mt-3 w-full text-center text-xs text-[#6D665E] underline"
+          className="mt-2 w-full text-center text-[11px] text-[#6D665E] underline"
           onClick={() => {
             location.href = '/'
           }}

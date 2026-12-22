@@ -124,16 +124,16 @@ export function ClickCaptcha({
   }
 
   return (
-    <div className={cn('flex flex-col gap-2', className)}>
-      <div className="flex flex-col gap-2 rounded-[14px] border border-[#E8E2D9] bg-[#FBF9F5] p-3">
+    <div className={cn('flex flex-col gap-1.5', className)}>
+      <div className="flex flex-col gap-1.5 rounded-[12px] border border-[#E8E2D9] bg-[#FBF9F5] p-2">
         {tipSrc && (
-          <div className="flex h-[30px] items-center gap-1.5">
-            <span className="shrink-0 text-xs leading-none text-[#8C8378]">请依次点击：</span>
+          <div className="flex h-6 items-center gap-1.5">
+            <span className="shrink-0 text-[11px] leading-none text-[#8C8378]">请依次点击：</span>
             <img
               src={tipSrc}
               alt="待点击文字提示"
               draggable={false}
-              className="h-[30px] w-auto max-w-[220px] object-contain mix-blend-multiply select-none"
+              className="h-6 w-auto max-w-[200px] object-contain mix-blend-multiply select-none"
             />
           </div>
         )}
@@ -142,11 +142,11 @@ export function ClickCaptcha({
           onClick={handleImgClick}
           data-testid="captcha-canvas"
           data-captcha-id={data?.captchaId}
-          className="relative w-full cursor-crosshair overflow-hidden rounded-[10px] bg-[#F1EDE7] select-none"
+          className="relative w-full cursor-crosshair overflow-hidden rounded-[8px] bg-[#F1EDE7] select-none"
           style={
             bgWidth > 0 && bgHeight > 0
               ? { aspectRatio: `${bgWidth} / ${bgHeight}` }
-              : { height: 150 }
+              : { height: 120 }
           }
         >
           {imageSrc && (
@@ -154,18 +154,18 @@ export function ClickCaptcha({
               src={imageSrc}
               alt="验证码"
               draggable={false}
-              className="pointer-events-none h-full w-full object-contain"
+              className="pointer-events-none h-full w-full object-fill"
             />
           )}
           {isFetching && !imageSrc && (
-            <div className="flex h-full items-center justify-center text-sm text-[#8C8378]">
+            <div className="flex h-full items-center justify-center text-xs text-[#8C8378]">
               验证码加载中...
             </div>
           )}
           {points.map((p, i) => (
             <span
               key={`${p.x}-${p.y}-${i}`}
-              className="absolute flex size-5 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#2A2724] text-xs font-semibold text-white"
+              className="absolute flex size-4 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-full bg-[#2A2724] text-[10px] font-semibold text-white"
               style={{
                 left: `${bgWidth > 0 ? (p.x / bgWidth) * 100 : 0}%`,
                 top: `${bgHeight > 0 ? (p.y / bgHeight) * 100 : 0}%`,
