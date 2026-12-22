@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import MindElixir, { type MindElixirData } from 'mind-elixir'
-import 'mind-elixir/dist/MindElixir.css'
+import 'mind-elixir/style.css'
 import { Button } from '@/admin/components/ui/button'
 import { Input } from '@/admin/components/ui/input'
 import { addMindMap, getMindMap, mapDataToOutline, updateMindMap, type MindMap } from '../../api/mindmap'
