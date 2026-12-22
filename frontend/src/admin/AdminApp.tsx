@@ -17,6 +17,8 @@ import CachePage from './pages/monitor/CachePage'
 import DbPage from './pages/monitor/DbPage'
 import JobPage from './pages/monitor/JobPage'
 import FlashNotePage from './pages/m4/FlashNotePage'
+import GraphListPage from './pages/m4/GraphListPage'
+import GraphCanvasPage from './pages/m4/GraphCanvasPage'
 import MindMapPage from './pages/m4/MindMapPage'
 import MindMapEditor from './pages/m4/MindMapEditor'
 import VaultPage from './pages/m4/VaultPage'
@@ -82,6 +84,9 @@ export default function AdminApp() {
             <Route path="flash/note" element={<FlashNotePage />} />
             <Route path="notes/flash" element={<FlashNotePage />} />
             <Route path="notes/note" element={<FlashNotePage />} />
+            <Route path="mind/graph" element={<GraphListPage />} />
+            <Route path="mind/graph/:graphId" element={<GraphCanvasPage />} />
+            <Route path="mind/plan" element={<GraphListPage />} />
             <Route path="mind/mindmap" element={<MindMapPage />} />
             <Route path="mind/mindmap/editor" element={<MindMapEditor />} />
             <Route path="security/vault" element={<VaultPage />} />

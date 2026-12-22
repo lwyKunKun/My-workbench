@@ -51,6 +51,7 @@ export default defineConfig({
       '/flash': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/vault': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/mindmap': { target: 'http://127.0.0.1:8080', changeOrigin: true },
+      '/graphs': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/task': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/websocket': { target: 'http://127.0.0.1:8080', changeOrigin: true, ws: true },
     },
