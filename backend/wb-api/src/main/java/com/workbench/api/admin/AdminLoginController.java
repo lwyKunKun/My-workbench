@@ -2,6 +2,11 @@ package com.workbench.api.admin;
 
 import cn.dev33.satoken.annotation.SaIgnore;
 import cn.dev33.satoken.stp.StpUtil;
+import cloud.tianai.captcha.application.ImageCaptchaApplication;
+import cloud.tianai.captcha.common.response.ApiResponse;
+import cloud.tianai.captcha.validator.common.model.dto.ImageCaptchaTrack;
+import cloud.tianai.captcha.validator.common.model.dto.MatchParam;
+import tools.jackson.databind.ObjectMapper;
 import com.workbench.common.constant.Constants;
 import com.workbench.common.core.R;
 import com.workbench.common.exception.ServiceException;
@@ -27,14 +32,19 @@ public class AdminLoginController {
     private final SysUserService users;
     private final SysMenuService menus;
     private final OperLogService operLogs;
+    private final ImageCaptchaApplication imageCaptcha;
+    private final ObjectMapper objectMapper;
 
-    public AdminLoginController(SysUserService users, SysMenuService menus, OperLogService operLogs) {
+    public AdminLoginController(SysUserService users, SysMenuService menus, OperLogService operLogs,
+                                ImageCaptchaApplication imageCaptcha, ObjectMapper objectMapper) {
         this.users = users;
         this.menus = menus;
         this.operLogs = operLogs;
+        this.imageCaptcha = imageCaptcha;
+        this.objectMapper = objectMapper;
     }
 
-    public record LoginBody(String username, String password) {}
+    public record LoginBody(String username, String password, String captchaId, String captchaCode) {}
 
     @SaIgnore
     @PostMapping("/login")
@@ -42,8 +52,11 @@ public class AdminLoginController {
         if (body == null || body.username() == null || body.username().isBlank()) {
             throw new ServiceException("用户名或手机号不能为空");
         }
+        // 1. 校验验证码（文字点选轨迹二次校验；通过后缓存即销毁，无法重放）
+        validateCaptcha(body.captchaId(), body.captchaCode());
+
         String account = body.username().trim();
-        // 支持用户名或 11 位手机号登录
+        // 2. 支持用户名或 11 位手机号登录
         SysUserEntity user = users.selectByLoginAccount(account);
         if (user == null || !SecurityUtils.matchesPassword(body.password(), user.password)) {
             try { operLogs.recordLogin(account, clientIp(request), "1", "用户不存在/密码错误"); } catch (Exception ignored) {}
@@ -94,6 +107,31 @@ public class AdminLoginController {
     public R<List<RouterVo>> getRouters() {
         List<SysMenuEntity> tree = menus.selectMenuTreeAll();
         return R.ok(menus.buildMenus(tree));
+    }
+
+    /** tianai 文字点选二次服务端校验（对齐 personal-work validateCaptcha） */
+    private void validateCaptcha(String captchaId, String captchaCode) {
+        if (!org.springframework.util.StringUtils.hasText(captchaId)
+                || !org.springframework.util.StringUtils.hasText(captchaCode)) {
+            throw new ServiceException("请完成验证码");
+        }
+        ImageCaptchaTrack track;
+        try {
+            track = objectMapper.readValue(captchaCode, ImageCaptchaTrack.class);
+        } catch (Exception e) {
+            throw new ServiceException("验证码数据格式错误");
+        }
+        ApiResponse<?> response;
+        try {
+            response = imageCaptcha.matching(captchaId, new MatchParam(track));
+        } catch (IllegalArgumentException e) {
+            throw new ServiceException("验证码校验失败，请重新获取验证码");
+        }
+        if (response == null || !response.isSuccess()) {
+            String msg = response == null || !org.springframework.util.StringUtils.hasText(response.getMsg())
+                    ? "验证码错误" : response.getMsg();
+            throw new ServiceException(msg);
+        }
     }
 
     private static String clientIp(HttpServletRequest request) {

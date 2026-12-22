@@ -93,6 +93,12 @@
       <artifactId>commons-pool2</artifactId>
     </dependency>
 
+    <!-- tianai-captcha 文字点选验证码（登录；StringRedisTemplate 存在时自动用 Redis 缓存） -->
+    <dependency>
+      <groupId>cloud.tianai.captcha</groupId>
+      <artifactId>tianai-captcha-springboot-starter</artifactId>
+    </dependency>
+
     <!-- Redisson 核心（锁/限流；不引 spring-data 适配层） -->
     <dependency>
       <groupId>org.redisson</groupId>

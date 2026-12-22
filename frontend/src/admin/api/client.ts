@@ -31,10 +31,32 @@ export async function adminRequest<T>(url: string, init: RequestInit = {}): Prom
   return body.data;
 }
 
-export function adminLogin(username: string, password: string) {
+/** tianai 文字点选验证码（背景图 + 提示图） */
+export type CaptchaImage = {
+  captchaId: string;
+  type?: string;
+  backgroundImage?: string;
+  backgroundImageWidth?: number;
+  backgroundImageHeight?: number;
+  templateImage?: string;
+  templateImageWidth?: number;
+  templateImageHeight?: number;
+};
+
+export function getCaptchaImage() {
+  return adminRequest<CaptchaImage>('/captchaImage');
+}
+
+/** 登录：用户名/密码 + 验证码（captchaId + 点选轨迹 JSON） */
+export function adminLogin(
+  username: string,
+  password: string,
+  captchaId: string,
+  captchaCode: string
+) {
   return adminRequest<{ token: string }>('/login', {
     method: 'POST',
-    body: JSON.stringify({ username, password }),
+    body: JSON.stringify({ username, password, captchaId, captchaCode }),
   });
 }
 

@@ -79,6 +79,13 @@ workbench:
     runner-user-id: ${WB_AGENT_RUNNER_USER_ID:1}
 
 
+# tianai-captcha 文字点选验证码（登录）
+captcha:
+  prefix: captcha:tianai
+  expire:
+    WORD_IMAGE_CLICK: 120000
+  init-default-resource: true
+
 # KB/RAG：pgvector 向量库（维度与 V42 kb_space.dimension 快照一致）
 spring.ai.vectorstore.pgvector:
   dimensions: 1024

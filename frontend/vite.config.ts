@@ -37,6 +37,7 @@ export default defineConfig({
         changeOrigin: true,
       },
       '/login': { target: 'http://127.0.0.1:8080', changeOrigin: true },
+      '/captchaImage': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/logout': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/getInfo': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/getRouters': { target: 'http://127.0.0.1:8080', changeOrigin: true },
