@@ -6,7 +6,7 @@
 - **后台壳** `/admin`：系统管理 / 运维监控 /（规划中）AI·知识 / 内容创作（对齐 personal-work 菜单）
 - **后端**：Spring Boot 4.2 + Java 21 多模块 Maven；场景侧 JPA + Flyway，后台能力 Sa-Token + Redis
 - **前端**：Vite + React 19 + TS；场景 UI（Nature Distilled）与 admin UI（shadcn-admin / zinc 主题）双壳共存
-- **数据库**：PostgreSQL 17 + pgvector（本地 compose，镜像 `pgvector/pgvector:0.8.2-pg17`）；知识库/RAG 已落地（V42+，检索待接混合检索）
+- **数据库**：PostgreSQL 17 + pgvector（本地 compose，镜像 `pgvector/pgvector:0.8.2-pg17`）；知识库/RAG 已落地（V42+，混合检索语义+关键词 RRF 已接）
 
 > 本文件由 personal-work `AGENTS.md` **整份移植并按 workbench 现状改写**。约定优先于习惯；改架构先改本文。
 
@@ -35,7 +35,7 @@ workbench/
 │   ├── wb-domain/                 # 场景领域模型与端口（DDD）
 │   ├── wb-application/            # 场景用例编排
 │   ├── wb-infra/                  # JPA / Flyway / 文件记忆等实现
-│   │   └── src/main/resources/db/migration/   # V1… 续号，当前至 V48+
+│   │   └── src/main/resources/db/migration/   # V1… 续号，当前至 V51+
 │   ├── wb-ai/                     # Spring AI（场景 Chat；M3 扩 KB/RAG）
 │   └── wb-api/                    # 启动模块 + HTTP
 │       ├── api/                   # 场景 API
@@ -112,7 +112,7 @@ wb-api（启动）依赖以上全部
   - 场景：现有 JWT / 拦截器；管理员能力与文件写权限五档**不**被后台 perms 替代。
   - 登录接口：`/login`、`/getInfo`、`/getRouters`、`/logout`（与 personal-work 路径对齐）；前端 vite 已 proxy。
 - **逻辑删除**：personal-work 习惯 `delFlag`（0 正常 / 2 删除）。新移植表保持该约定；老场景表各循其旧，不要一次改语义。
-- **Flyway**：只追加 `V{n}__xxx.sql`，**禁止改已执行历史**。后台相关：`V34` sys 底座 → `V35` 字典通知日志 → `V36` OSS → `V37` 监控任务 → `V38` 用户手机号 → `V39` 提示词 → `V40` 开发资源 → `V41` 模型中心 → `V42` 知识库（vector 扩展）→ `V43` GitHub/任务 → `V44` 闪念笔记 → `V45` 密码箱 → `V46` 思维导图 → `V47` 知识图谱 → `V48` 绘画任务 → `V49` 清理 M1 测试菜单 → `V50` 图谱规划会话。菜单 ID 尽量与朋友表一致，减少前端写死 ID。
+- **Flyway**：只追加 `V{n}__xxx.sql`，**禁止改已执行历史**。后台相关：`V34` sys 底座 → `V35` 字典通知日志 → `V36` OSS → `V37` 监控任务 → `V38` 用户手机号 → `V39` 提示词 → `V40` 开发资源 → `V41` 模型中心 → `V42` 知识库（vector 扩展）→ `V43` GitHub/任务 → `V44` 闪念笔记 → `V45` 密码箱 → `V46` 思维导图 → `V47` 知识图谱 → `V48` 绘画任务 → `V49` 清理 M1 测试菜单 → `V50` 图谱规划会话 → `V51` 提示词类型/来源字典。菜单 ID 尽量与朋友表一致，减少前端写死 ID。
 - **常用注解（已有/应对齐）**：`@Log` 操作日志；后续可移植 `@RateLimiter` / `@DistributedLock` / `@RepeatSubmit`（common.annotation）。
 - **文件存储**：`OssService` 语义——存储配置 `sys_storage_config`，后台「系统管理 → 对象存储」切换；本机默认 **local** 根目录 `workbench.oss.local-root`（默认 `~/Documents/workbench-oss`）。S3 兼容（阿里云 OSS / MinIO）配置可测；密钥只走环境变量，**禁止写进 git 的 yml**。`sys_oss` 记上传结果。
 - **记忆仓库**：Markdown 文件树，`workbench.memory-root`（默认 `~/Documents/workbench-memory`）。与 M3 知识库/RAG **并存**，不废除文件 wiki。
@@ -155,14 +155,14 @@ personal-work 用裸 nacos-client + `Data ID = personal-work.yml`。workbench **
 | **M0** 地基 | 已做 | Sa-Token、sys_user/sys_menu、`/login` `/getInfo` `/getRouters`、admin 壳 |
 | **M1** 系统 | 已做 | 用户、菜单、字典、通知、登录/操作日志、文件、对象存储 |
 | **M2** 运维 | 已做 | 服务/缓存/数据库监控、轻量定时任务 |
-| **M3** AI/知识 | 已做 | 提示词(4/120/121)、开发资源(6/123/124)、模型中心(138/139/142)、知识库 RAG(125–127)；`V39–V42`；KB 问答待配 `WB_EMBEDDING_*` |
-| **M4** 内容 | 已做 | GitHub(132)、任务(140)、闪念/笔记(128/129)、密码箱(130)、思维导图(131)、图谱(137)、图谱规划多轮澄清(141)、绘画/画廊(134/136)；`V43–V48`；绘画待配供应商 key |
+| **M3** AI/知识 | 已做 | 提示词(4/120/121)、开发资源(6/123/124)、模型中心(138/139/142)、知识库 RAG(125–127)；`V39–V42`/`V51`；混合检索已接，语义支路仍待配 `WB_EMBEDDING_*` |
+| **M4** 内容 | 已做 | GitHub(132)、任务(140)、闪念/笔记(128/129)、密码箱(130)、思维导图(131)、图谱(137)、图谱规划多轮澄清(141)、绘画/画廊(134/136)；`V43–V50`；绘画待配供应商 key |
 
 交付顺序 **M0 → M1 → M2 → M3 → M4** 已完成（2026-12-22）。场景壳回归：`/` 登录、Chat、面板、记忆权限门；后续每次大改后回归。
 
 ### M3 已落地差异（相对 personal-work，移植时有意简化）
 
-- **知识库检索**：一期只有向量检索（PgVectorStore 相似搜索 + 空间过滤），朋友的混合检索（tsquery 全文 + RRF 权重）/rerank 二阶段/摄取队列观测**未移植**，接手时从 `KbVectorService.search` 处扩展。
+- **知识库检索**：已接混合检索（`KbVectorService.hybridSearch`）：语义 CTE（pgvector cosine）+ 关键词 CTE（`metadata.tokens` + PG FTS）→ FULL JOIN + RRF 融合；中文用 `CjkTokenizer` 二元滑窗（无 jieba 依赖），查询侧 OR 拼接；`WB_EMBEDDING_*` 未配时自动降级纯关键词；摄取写入 `tokens`，存量可用 `POST /kb/reindex-tokens` 补齐。朋友的 **rerank 二阶段 / 摄取队列观测仍未移植**。
 - **分块**：简单段落+滑窗（`KbChunker`），非朋友方案；metadata 三键 String 约定已遵守。
 - **graph_plan / KB 问答的模型解析**：朋友手动构建 openai-java client 运行时解析供应商；本仓因运行时构建不可靠（见 ChatClientManager 注释）改为**复用场景 ChatClientManager + per-request 模型名覆盖**，供应商 credential_key 仅展示。多供应商运行时切换待后续。
 - **graph_plan**：已完成多轮澄清会话（`V50` `pw_graph_plan_session` + `/graph-plan` 接口）：NEED_INFO（1-3 题/轮，最多 3 轮，超限强制 READY 并把默认假设写入 plan.assumptions）→ READY → GENERATED 落库知识图谱；每轮无状态调用由 DB 历史重建提示词，解析失败修复重试一次；前端问答流页面（选项多选 + 自定义补充 + 草案卡）。
@@ -173,12 +173,12 @@ personal-work 用裸 nacos-client + `Data ID = personal-work.yml`。workbench **
 - **GitHub KB 同步**：`sync_rag`/`kb_*` 列已建但索引动作未接 KB 管线；闪念/导图同。接入点：保存后调 `KbIngestService.ingestText`。
 - **绘画**：一期 `openai-image` 协议（智谱 CogView/火山方舟同形），同步生成（5~30s）；模型沿用 `pw_ai_model` image 类型（spec.defaultSize/sizes）；密钥 env 前置校验。参考图/图生图未做。
 - **闪念/笔记**：AI 合并（flash_merge）/整理（flash_organize）已接模型中心；专栏三表已建、管理页为简版（未做章节编排）；双链已解析入库、前端轻渲染。
-- **思维导图**：mind-elixir 6 编辑器 + 防抖自动保存 + JSON/MD 导出；PNG 导出与 RAG 同步未做。
+- **思维导图**：mind-elixir 6 编辑器 + 防抖自动保存 + JSON/MD/PNG 导出（`@mind-elixir/export-mindmap` 3x 白底）；RAG 同步未做。
 
 ### M3 知识库 / RAG（移植 personal-work-ai 时遵守）
 
 - `vector_store` 由 Spring AI PgVectorStore 管理，MyBatis-Plus **不映射 vector 列**；写入只经 `VectorStore.add/delete`。
-- 混合检索原生 SQL；`metadata` 中 `kb_space_id` / `kb_document_id` / `chunk_no` 一律 **String**（防 jsonb 过滤静默失效）。
+- 混合检索已落地为原生 SQL（`hybridSearch`）；`metadata` 中 `kb_space_id` / `kb_document_id` / `chunk_no` 一律 **String**（防 jsonb 过滤静默失效），另有 `tokens`（检索关键词支路）。
 - SSE：`POST /kb/chat`，事件 `citations/delta/done/error`；前端 `fetch` + `Authorization: Bearer` 读流，**不用**原生 EventSource，不放宽 Sa-Token 白名单。
 - 内部空间 marker：闪念 `internal='1'`、思维导图 `internal='2'`，主对话按 marker 合并检索。
 - embedding/chat：`base-url` **必须含**厂商要求的路径前缀（如百炼 `.../compatible-mode/v1`，DeepSeek `.../v1`——以 SDK 是否只追加 `chat/completions` 为准，接错会 404）。
