@@ -1,61 +1,13 @@
-import { adminRequest } from './client';
-import { requestTable } from './system';
+import type { PromptCategory, PromptInfo } from './types';
+import { adminRequest } from '../client';
+import { requestTable } from '../system';
 
 /** 提示词分类（扁平结构，不分页） */
-export type PromptCategory = {
-  id?: number;
-  name: string;
-  icon?: string;
-  description?: string;
-  sort?: number;
-  status?: string;
-  remark?: string;
-  createBy?: string;
-  createTime?: string;
-};
 
 /** 提示词图片（ossId 对应 sys_oss） */
-export type PromptImage = {
-  id?: number;
-  promptId?: number;
-  ossId?: number;
-  imageUrl: string;
-  imageName?: string;
-  sort?: number;
-};
 
 /** 提示词关联链接 */
-export type PromptLink = {
-  id?: number;
-  promptId?: number;
-  title: string;
-  url: string;
-  description?: string;
-  sort?: number;
-};
 
-export type PromptInfo = {
-  id?: number;
-  title: string;
-  description?: string;
-  content: string;
-  negativeContent?: string;
-  categoryId?: number;
-  /** 列表回填的分类名（非表字段） */
-  categoryName?: string;
-  promptType?: string; // text image video code
-  source?: string; // original collected
-  isPublic?: string; // 0私有 1公开
-  status?: string;
-  sort?: number;
-  usageCount?: number;
-  remark?: string;
-  createBy?: string;
-  createTime?: string;
-  /** 编辑回显/提交的关联数据（非表字段） */
-  images?: PromptImage[];
-  links?: PromptLink[];
-};
 
 // ---------- 提示词分类 ----------
 
@@ -121,3 +73,5 @@ export const promptSourceText: Record<string, string> = {
   original: '原创',
   collected: '收集',
 };
+
+export * from './types';

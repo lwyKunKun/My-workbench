@@ -1,31 +1,8 @@
-import { adminRequest } from './client';
-import { requestTable } from './system';
+import type { ImageTask, ImageModelOption } from './types';
+import { adminRequest } from '../client';
+import { requestTable } from '../system';
 
-export type ImageTask = {
-  id?: number;
-  batchNo?: string;
-  modelId?: number;
-  providerCode?: string;
-  modelKey?: string;
-  prompt: string;
-  size?: string;
-  status?: string; // pending processing completed failed
-  ossId?: number;
-  ossUrl?: string;
-  remoteUrl?: string;
-  errorMsg?: string;
-  elapsedMs?: number;
-  createTime?: string;
-};
 
-export type ImageModelOption = {
-  id: number;
-  displayName: string;
-  providerCode: string;
-  modelKey: string;
-  /** spec JSON 文本（defaultSize 等） */
-  spec?: string;
-};
 
 export function imageOptions() {
   return adminRequest<ImageModelOption[]>('/image/options');
@@ -54,3 +31,5 @@ export function listImageTask(params?: {
 export function deleteImageTask(ids: number[]) {
   return adminRequest<void>(`/image/task/${ids.join(',')}`, { method: 'DELETE' });
 }
+
+export * from './types';

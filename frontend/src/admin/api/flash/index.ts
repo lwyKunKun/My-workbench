@@ -1,27 +1,10 @@
-import { adminRequest } from './client';
-import { requestTable } from './system';
+import type { FlashNote, TagStat, NoteRefs } from './types';
+import { adminRequest } from '../client';
+import { requestTable } from '../system';
 
 /** 闪念/笔记（Blinko 风格共表） */
-export type FlashNote = {
-  id?: number;
-  content: string;
-  title?: string;
-  noteType: string; // FLASH / NOTE
-  tags?: string;
-  pinned?: string;
-  ragStatus?: string;
-  source?: string;
-  createBy?: string;
-  createTime?: string;
-  updateTime?: string;
-};
 
-export type TagStat = { tag: string; count: number };
 
-export type NoteRefs = {
-  outgoing: { noteId: number; title: string }[];
-  incoming: { noteId: number; title: string }[];
-};
 
 export function listFlashNote(params?: {
   noteType?: string;
@@ -70,3 +53,5 @@ export function flashTags() {
 export function flashRefs(id: number) {
   return adminRequest<NoteRefs>(`/flash/note/refs?id=${id}`);
 }
+
+export * from './types';

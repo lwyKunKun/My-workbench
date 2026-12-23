@@ -1,43 +1,10 @@
-import { adminRequest, getAdminToken } from './client';
-import { requestTable } from './system';
+import type { KbSpace, KbDocument, KbCitation, KbChatHandlers } from './types';
+import { adminRequest, getAdminToken } from '../client';
+import { requestTable } from '../system';
 
-export type KbSpace = {
-  id?: number;
-  name: string;
-  description?: string;
-  embeddingModel?: string;
-  dimension?: number;
-  chunkSize?: number;
-  chunkOverlap?: number;
-  topK?: number;
-  status?: string;
-  remark?: string;
-  createTime?: string;
-};
 
-export type KbDocument = {
-  id?: number;
-  spaceId: number;
-  ossId?: number;
-  fileName: string;
-  fileType?: string;
-  fileSize?: number;
-  fileHash?: string;
-  chunkCount?: number;
-  status?: string;
-  ingestStatus?: string; // pending processing completed failed
-  errorMsg?: string;
-  createTime?: string;
-};
 
 /** 引用条目（SSE citations 事件） */
-export type KbCitation = {
-  index: number;
-  fileName: string;
-  chunkNo: string;
-  spaceId: string;
-  snippet: string;
-};
 
 // ---------- 空间 ----------
 
@@ -98,12 +65,6 @@ export function deleteKbDocument(ids: number[]) {
 
 // ---------- 知识问答（SSE） ----------
 
-export type KbChatHandlers = {
-  onCitations?: (list: KbCitation[]) => void;
-  onDelta?: (text: string) => void;
-  onDone?: () => void;
-  onError?: (message: string) => void;
-};
 
 /** fetch 流式读 SSE（原生 EventSource 带不了 Bearer 头） */
 export async function kbChatStream(
@@ -171,3 +132,5 @@ export async function kbChatStream(
   }
   handlers.onDone?.();
 }
+
+export * from './types';

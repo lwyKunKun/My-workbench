@@ -1,8 +1,8 @@
-import { adminRequest } from './client';
-import { getAdminToken } from './client';
+import type { TableData, UserVo, SysMenu, TreeSelect, MenuSortItem, DictType, DictData, NoticeVo, OperLogVo, LoginLogVo, StorageConfig, OssVo, JobVo, JobLogVo } from './types';
+import { adminRequest } from '../client';
+import { getAdminToken } from '../client';
 
 /** 分页表响应 */
-export type TableData<T> = { total: number; rows: T[]; code: number; msg: string };
 
 export async function requestTable<T>(url: string, params?: Record<string, string | number | undefined>): Promise<TableData<T>> {
   const q = new URLSearchParams();
@@ -24,37 +24,8 @@ export async function requestTable<T>(url: string, params?: Record<string, strin
   return body;
 }
 
-export type UserVo = {
-  userId: number;
-  userName: string;
-  nickName: string;
-  phonenumber?: string;
-  status: string;
-  remark?: string;
-  createTime?: string;
-  admin?: boolean;
-};
 
-export type SysMenu = {
-  menuId?: number;
-  menuName: string;
-  parentId?: number;
-  orderNum?: number;
-  path?: string;
-  component?: string;
-  query?: string;
-  routeName?: string;
-  isFrame?: number;
-  isCache?: number;
-  menuType: string; // M C F
-  visible?: string;
-  status?: string;
-  perms?: string;
-  icon?: string;
-  children?: SysMenu[];
-};
 
-export type TreeSelect = { id: number; label: string; children?: TreeSelect[] };
 
 export function listUser(params: { pageNum?: number; pageSize?: number; userName?: string; status?: string }) {
   return requestTable<UserVo>('/system/user/list', params);
@@ -125,7 +96,6 @@ export function deleteMenu(menuId: number) {
 }
 
 /** 拖拽排序：同级菜单批量写 orderNum（可选 parentId） */
-export type MenuSortItem = { menuId: number; orderNum: number; parentId?: number };
 
 export function sortMenus(items: MenuSortItem[]) {
   return adminRequest<void>('/system/menu/sort', {
@@ -135,12 +105,6 @@ export function sortMenus(items: MenuSortItem[]) {
 }
 
 /* ---- 字典 ---- */
-export type DictType = {
-  id?: number; dictName: string; dictType: string; sort?: number; status?: string; remark?: string;
-};
-export type DictData = {
-  id?: number; dictType: string; dictLabel: string; dictValue: string; sort?: number; status?: string; remark?: string;
-};
 
 export function listDictTypePage(params?: {
   dictName?: string; status?: string; pageNum?: number; pageSize?: number;
@@ -178,10 +142,6 @@ export function deleteDictData(ids: number[]) {
 }
 
 /* ---- 通知 ---- */
-export type NoticeVo = {
-  noticeId?: number; noticeTitle: string; noticeType?: string; noticeContent?: string;
-  status?: string; createBy?: string; createTime?: string; remark?: string;
-};
 export function listNotice(params: { pageNum?: number; pageSize?: number; noticeTitle?: string; noticeType?: string; status?: string }) {
   return requestTable<NoticeVo>('/system/notice/list', params as Record<string, string | number | undefined>);
 }
@@ -196,15 +156,6 @@ export function deleteNotice(ids: number[]) {
 }
 
 /* ---- 日志 ---- */
-export type OperLogVo = {
-  operId: number; title?: string; businessType?: string; method?: string; requestMethod?: string;
-  operName?: string; operUrl?: string; operIp?: string; operParam?: string; status?: string;
-  errorMsg?: string; costTime?: number; operTime?: string;
-};
-export type LoginLogVo = {
-  infoId: number; userName?: string; ipaddr?: string; browser?: string; os?: string;
-  status?: string; msg?: string; loginTime?: string;
-};
 export function listOperLog(params: { pageNum?: number; pageSize?: number; title?: string; operName?: string; status?: string }) {
   return requestTable<OperLogVo>('/monitor/operlog/list', params as Record<string, string | number | undefined>);
 }
@@ -225,37 +176,6 @@ export function cleanLoginLog() {
 }
 
 /* ---- 对象存储 / 文件 ---- */
-export type StorageConfig = {
-  storageId?: number;
-  storageName: string;
-  provider?: string;
-  endpoint?: string;
-  region?: string;
-  bucketName?: string;
-  publicRead?: boolean;
-  pathStyle?: boolean;
-  publicBaseUrl?: string;
-  objectPrefix?: string;
-  accessKey?: string;
-  secretKey?: string;
-  isActive?: boolean;
-  hasSecret?: boolean;
-  localPath?: string;
-  remark?: string;
-};
-export type OssVo = {
-  ossId: number;
-  fileName?: string;
-  originalName?: string;
-  fileSuffix?: string;
-  url?: string;
-  bucket?: string;
-  size?: number;
-  contentType?: string;
-  storageName?: string;
-  createBy?: string;
-  createTime?: string;
-};
 
 export function listStorage() {
   return adminRequest<StorageConfig[]>('/system/storage/list');
@@ -324,14 +244,6 @@ export function monitorDb() {
   return adminRequest<Record<string, any>>('/monitor/db');
 }
 
-export type JobVo = {
-  jobId?: number; jobName: string; jobGroup?: string; invokeTarget: string;
-  cronExpression: string; status?: string; remark?: string; running?: boolean; createTime?: string;
-};
-export type JobLogVo = {
-  jobLogId: number; jobId?: number; jobName?: string; invokeTarget?: string;
-  jobMessage?: string; status?: string; exceptionInfo?: string; startTime?: string; stopTime?: string;
-};
 export function listJob(params: { pageNum?: number; pageSize?: number; jobName?: string; status?: string }) {
   return requestTable<JobVo>('/monitor/job/list', params as any);
 }
@@ -359,3 +271,5 @@ export function deleteJobLog(ids: number[]) {
 export function cleanJobLog() {
   return adminRequest<void>('/monitor/job/log/clean', { method: 'DELETE' });
 }
+
+export * from './types';

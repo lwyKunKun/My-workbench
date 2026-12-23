@@ -1,64 +1,15 @@
-import { adminRequest } from './client';
-import { requestTable } from './system';
+import type { AiProvider, AiModel, AiFeatureVo, AiSkill, AiMeta } from './types';
+import { adminRequest } from '../client';
+import { requestTable } from '../system';
 
 /** AI 供应商（密钥只存 credential_key 引用路径，不存密钥值） */
-export type AiProvider = {
-  id?: number;
-  code: string;
-  displayName: string;
-  protocol: string;
-  baseUrl?: string;
-  credentialKey?: string;
-  status?: string;
-  sortOrder?: number;
-  remark?: string;
-  createBy?: string;
-};
 
 /** AI 模型（spec 为按类型的能力参数 JSON 文本） */
-export type AiModel = {
-  id?: number;
-  modelType: string; // chat image rerank
-  providerCode: string;
-  modelKey: string;
-  displayName: string;
-  spec?: string;
-  status?: string;
-  sortOrder?: number;
-  remark?: string;
-  createBy?: string;
-};
 
 /** AI 功能绑定项（featureVo） */
-export type AiFeatureVo = {
-  code: string;
-  label: string;
-  description: string;
-  modelType: string;
-  allowOverride: boolean;
-  bound: boolean;
-  modelId?: number | null;
-  modelName?: string | null;
-  disableThinking?: string;
-};
 
 /** AI Skill */
-export type AiSkill = {
-  id?: number;
-  name: string;
-  description?: string;
-  content: string;
-  enabled?: boolean;
-  sortOrder?: number;
-  remark?: string;
-  createBy?: string;
-};
 
-export type AiMeta = {
-  protocols: string[];
-  modelTypes: { code: string; label: string }[];
-  features: AiFeatureVo[];
-};
 
 // ---------- 供应商 ----------
 
@@ -155,3 +106,5 @@ export function changeAiSkillEnabled(id: number, enabled: boolean) {
 export function deleteAiSkill(id: number) {
   return adminRequest<void>(`/ai/skill/${id}`, { method: 'DELETE' });
 }
+
+export * from './types';

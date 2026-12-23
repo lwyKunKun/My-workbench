@@ -1,33 +1,10 @@
-import { adminRequest } from './client';
-import { requestTable } from './system';
+import type { DevTemplate, DevResource } from './types';
+import { adminRequest } from '../client';
+import { requestTable } from '../system';
 
 /** 开发模板（AGENTS.md 等 md 文档） */
-export type DevTemplate = {
-  id?: number;
-  title: string;
-  intro?: string;
-  content: string;
-  status?: string;
-  sort?: number;
-  remark?: string;
-  createBy?: string;
-  createTime?: string;
-};
 
 /** 工具收藏（Skill/Plugin/MCP 服务器） */
-export type DevResource = {
-  id?: number;
-  name: string;
-  /** 类型（字典 ai_tool） */
-  resourceType: string;
-  intro?: string;
-  address: string;
-  status?: string;
-  sort?: number;
-  remark?: string;
-  createBy?: string;
-  createTime?: string;
-};
 
 // ---------- 模板库 ----------
 
@@ -75,3 +52,5 @@ export function updateDevResource(data: DevResource) {
 export function deleteDevResource(ids: number[]) {
   return adminRequest<void>(`/dev/resource/${ids.join(',')}`, { method: 'DELETE' });
 }
+
+export * from './types';

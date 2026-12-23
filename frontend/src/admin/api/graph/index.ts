@@ -1,29 +1,9 @@
-import { adminRequest } from './client';
+import type { KnowledgeGraph, KnowledgeNode } from './types';
+import { adminRequest } from '../client';
 
 /** 知识图谱元信息 */
-export type KnowledgeGraph = {
-  id?: number;
-  title: string;
-  description?: string;
-  remark?: string;
-  createTime?: string;
-};
 
 /** 图谱节点（MAIN 根 / BRANCH 邻接树） */
-export type KnowledgeNode = {
-  id?: number;
-  graphId?: number;
-  parentId?: number | null;
-  nodeType: string; // MAIN / BRANCH
-  badgeText?: string;
-  category?: string;
-  title: string;
-  summary?: string;
-  content?: string;
-  tags?: string;
-  sortOrder?: number;
-  highlighted?: string;
-};
 
 export function listGraphs() {
   return adminRequest<KnowledgeGraph[]>('/graphs');
@@ -72,3 +52,5 @@ export function generateGraphPlan(graphId: number, topic?: string, requirement?:
     body: JSON.stringify({ topic, requirement }),
   });
 }
+
+export * from './types';

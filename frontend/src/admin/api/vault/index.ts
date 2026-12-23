@@ -1,27 +1,8 @@
-import { adminRequest } from './client';
+import type { VaultMeta, VaultItemPayload } from './types';
+import { adminRequest } from '../client';
 
-export type VaultMeta = { kdfSalt: string; verifyCipher: string; verifyNonce: string };
 
-export type VaultAccountCipher = {
-  id?: number;
-  entryType: string; // PASSWORD / SECRET_KEY
-  roleLabel?: string;
-  encryptedUsername?: string | null;
-  encryptedSecret: string;
-  encryptedNote?: string | null;
-  nonce: string;
-  sortOrder?: number;
-};
 
-export type VaultItemPayload = {
-  id?: number;
-  title: string;
-  url?: string;
-  tags?: string;
-  sortOrder?: number;
-  remark?: string;
-  accounts: VaultAccountCipher[];
-};
 
 export function getVaultMeta() {
   return adminRequest<VaultMeta | null>('/vault/meta');
@@ -46,3 +27,5 @@ export function updateVaultItem(data: VaultItemPayload) {
 export function deleteVaultItems(ids: number[]) {
   return adminRequest<void>(`/vault/item/${ids.join(',')}`, { method: 'DELETE' });
 }
+
+export * from './types';

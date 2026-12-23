@@ -1,19 +1,7 @@
-import { adminRequest } from './client';
-import { requestTable } from './system';
+import type { MindMap } from './types';
+import { adminRequest } from '../client';
+import { requestTable } from '../system';
 
-export type MindMap = {
-  id?: number;
-  title: string;
-  summary?: string;
-  tags?: string;
-  mapData?: string;
-  nodeCount?: number;
-  syncRag?: string;
-  sortOrder?: number;
-  createBy?: string;
-  createTime?: string;
-  updateTime?: string;
-};
 
 export function listMindMap(params?: {
   keyword?: string;
@@ -70,3 +58,5 @@ export function mapDataToOutline(mapData?: string): string {
 }
 
 type Node = { topic?: string; children?: Node[] };
+
+export * from './types';
