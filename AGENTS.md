@@ -112,7 +112,7 @@ wb-api（启动）依赖以上全部
   - 场景：现有 JWT / 拦截器；管理员能力与文件写权限五档**不**被后台 perms 替代。
   - 登录接口：`/login`、`/getInfo`、`/getRouters`、`/logout`（与 personal-work 路径对齐）；前端 vite 已 proxy。
 - **逻辑删除**：personal-work 习惯 `delFlag`（0 正常 / 2 删除）。新移植表保持该约定；老场景表各循其旧，不要一次改语义。
-- **Flyway**：只追加 `V{n}__xxx.sql`，**禁止改已执行历史**。后台相关：`V34` sys 底座 → `V35` 字典通知日志 → `V36` OSS → `V37` 监控任务 → `V38` 用户手机号 → `V39` 提示词 → `V40` 开发资源 → `V41` 模型中心 → `V42` 知识库（vector 扩展）→ `V43` GitHub/任务 → `V44` 闪念笔记 → `V45` 密码箱 → `V46` 思维导图 → `V47` 知识图谱 → `V48` 绘画任务。菜单 ID 尽量与朋友表一致，减少前端写死 ID。
+- **Flyway**：只追加 `V{n}__xxx.sql`，**禁止改已执行历史**。后台相关：`V34` sys 底座 → `V35` 字典通知日志 → `V36` OSS → `V37` 监控任务 → `V38` 用户手机号 → `V39` 提示词 → `V40` 开发资源 → `V41` 模型中心 → `V42` 知识库（vector 扩展）→ `V43` GitHub/任务 → `V44` 闪念笔记 → `V45` 密码箱 → `V46` 思维导图 → `V47` 知识图谱 → `V48` 绘画任务 → `V49` 清理 M1 测试菜单 → `V50` 图谱规划会话。菜单 ID 尽量与朋友表一致，减少前端写死 ID。
 - **常用注解（已有/应对齐）**：`@Log` 操作日志；后续可移植 `@RateLimiter` / `@DistributedLock` / `@RepeatSubmit`（common.annotation）。
 - **文件存储**：`OssService` 语义——存储配置 `sys_storage_config`，后台「系统管理 → 对象存储」切换；本机默认 **local** 根目录 `workbench.oss.local-root`（默认 `~/Documents/workbench-oss`）。S3 兼容（阿里云 OSS / MinIO）配置可测；密钥只走环境变量，**禁止写进 git 的 yml**。`sys_oss` 记上传结果。
 - **记忆仓库**：Markdown 文件树，`workbench.memory-root`（默认 `~/Documents/workbench-memory`）。与 M3 知识库/RAG **并存**，不废除文件 wiki。
@@ -156,7 +156,7 @@ personal-work 用裸 nacos-client + `Data ID = personal-work.yml`。workbench **
 | **M1** 系统 | 已做 | 用户、菜单、字典、通知、登录/操作日志、文件、对象存储 |
 | **M2** 运维 | 已做 | 服务/缓存/数据库监控、轻量定时任务 |
 | **M3** AI/知识 | 已做 | 提示词(4/120/121)、开发资源(6/123/124)、模型中心(138/139/142)、知识库 RAG(125–127)；`V39–V42`；KB 问答待配 `WB_EMBEDDING_*` |
-| **M4** 内容 | 已做 | GitHub(132)、任务(140)、闪念/笔记(128/129)、密码箱(130)、思维导图(131)、图谱(137/141)、绘画/画廊(134/136)；`V43–V48`；绘画待配供应商 key |
+| **M4** 内容 | 已做 | GitHub(132)、任务(140)、闪念/笔记(128/129)、密码箱(130)、思维导图(131)、图谱(137)、图谱规划多轮澄清(141)、绘画/画廊(134/136)；`V43–V48`；绘画待配供应商 key |
 
 交付顺序 **M0 → M1 → M2 → M3 → M4** 已完成（2026-12-22）。场景壳回归：`/` 登录、Chat、面板、记忆权限门；后续每次大改后回归。
 
@@ -165,7 +165,7 @@ personal-work 用裸 nacos-client + `Data ID = personal-work.yml`。workbench **
 - **知识库检索**：一期只有向量检索（PgVectorStore 相似搜索 + 空间过滤），朋友的混合检索（tsquery 全文 + RRF 权重）/rerank 二阶段/摄取队列观测**未移植**，接手时从 `KbVectorService.search` 处扩展。
 - **分块**：简单段落+滑窗（`KbChunker`），非朋友方案；metadata 三键 String 约定已遵守。
 - **graph_plan / KB 问答的模型解析**：朋友手动构建 openai-java client 运行时解析供应商；本仓因运行时构建不可靠（见 ChatClientManager 注释）改为**复用场景 ChatClientManager + per-request 模型名覆盖**，供应商 credential_key 仅展示。多供应商运行时切换待后续。
-- **graph_plan**：一期单轮生成草案（朋友是多轮澄清会话）；会话表未建。
+- **graph_plan**：已完成多轮澄清会话（`V50` `pw_graph_plan_session` + `/graph-plan` 接口）：NEED_INFO（1-3 题/轮，最多 3 轮，超限强制 READY 并把默认假设写入 plan.assumptions）→ READY → GENERATED 落库知识图谱；每轮无状态调用由 DB 历史重建提示词，解析失败修复重试一次；前端问答流页面（选项多选 + 自定义补充 + 草案卡）。
 
 ### M4 已落地差异
 
