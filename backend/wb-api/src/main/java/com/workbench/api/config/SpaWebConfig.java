@@ -29,7 +29,7 @@ public class SpaWebConfig implements WebMvcConfigurer {
                         // 根路径与目录路径：resourcePath 为空串时 createRelative 返回目录本身，
                         // 目录 exists=true 但无法渲染 → 必须显式回 index.html
                         if (resourcePath.isEmpty() || resourcePath.endsWith("/")) {
-                            return location.createRelative("index.html");
+                            return readableIndex(location);
                         }
                         Resource requested = location.createRelative(resourcePath);
                         if (requested.exists() && requested.isReadable()
@@ -41,7 +41,13 @@ public class SpaWebConfig implements WebMvcConfigurer {
                                 || resourcePath.startsWith("docs")) {
                             return null;
                         }
-                        return location.createRelative("index.html");
+                        return readableIndex(location);
+                    }
+
+                    /** dist 不存在（如开发模式只跑 5173）时优雅回 404，不抛 FileNotFoundException 500 */
+                    private Resource readableIndex(Resource location) throws IOException {
+                        Resource index = location.createRelative("index.html");
+                        return index.exists() && index.isReadable() ? index : null;
                     }
                 });
     }
