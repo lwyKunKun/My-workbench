@@ -1,16 +1,17 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/admin/components/ui/button'
 import { Input } from '@/admin/components/ui/input'
 import { Label } from '@/admin/components/ui/label'
 import { ClickCaptcha } from '@/admin/components/captcha/click-captcha'
-import { adminLogin, setAdminToken } from '@/admin/api/client'
+import { adminGetInfo, adminLogin, getAdminToken, setAdminToken } from '@/admin/api/client'
 import '../styles/admin.css'
 
 /** 管理后台登录 —— 视觉对齐 personal-work sign-in 卡片；文字点选验证码。 */
 export default function AdminLoginPage() {
   const nav = useNavigate()
+  const [checking, setChecking] = useState(true)
   const [username, setUsername] = useState('leiwanyue')
   const [password, setPassword] = useState('')
   const [showPwd, setShowPwd] = useState(false)
@@ -19,6 +20,21 @@ export default function AdminLoginPage() {
   const [refreshSignal, setRefreshSignal] = useState(0)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+
+  // token 缓存：已有有效 token 直接进后台，免去重复点验证码
+  useEffect(() => {
+    const token = getAdminToken()
+    if (!token) {
+      setChecking(false)
+      return
+    }
+    adminGetInfo()
+      .then(() => nav('/admin', { replace: true }))
+      .catch(() => {
+        setAdminToken(null)
+        setChecking(false)
+      })
+  }, [nav])
 
   async function submit(e?: React.FormEvent) {
     e?.preventDefault()
@@ -41,6 +57,14 @@ export default function AdminLoginPage() {
     } finally {
       setBusy(false)
     }
+  }
+
+  if (checking) {
+    return (
+      <div className="admin-root flex min-h-svh items-center justify-center text-sm text-muted-foreground">
+        正在检查登录状态…
+      </div>
+    )
   }
 
   return (
