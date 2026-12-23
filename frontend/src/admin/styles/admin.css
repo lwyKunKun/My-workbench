@@ -62,3 +62,14 @@ body:has(.admin-root)[data-scroll-locked] {
   from { height: 0; }
   to { height: var(--radix-collapsible-content-height); }
 }
+
+/* 页面操作按钮：children 容器展平后按 order 插到首个筛选行（搜索栏）下方 */
+.page-body {
+  display: contents;
+}
+.page-body > :first-child {
+  order: -2;
+}
+.page-actions {
+  order: -1;
+}

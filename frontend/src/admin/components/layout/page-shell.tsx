@@ -54,11 +54,11 @@ export function PageShell({ title, description, actions, fluid = false, children
             <p className="text-sm text-muted-foreground">{description}</p>
           ) : null}
         </div>
-        {/* 操作按钮：列表左上方 */}
+        {/* 操作按钮：视觉上落在 children 首个筛选行（搜索栏）左下方 */}
         {actions ? (
-          <div className="flex flex-wrap items-center gap-2">{actions}</div>
+          <div className="page-actions flex flex-wrap items-center gap-2">{actions}</div>
         ) : null}
-        <div className="min-h-0 flex-1 text-foreground">{children}</div>
+        <div className="page-body min-h-0 flex-1 text-foreground">{children}</div>
       </Main>
     </>
   )
