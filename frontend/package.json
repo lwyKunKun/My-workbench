@@ -13,6 +13,7 @@
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
     "@hookform/resolvers": "^5.2.2",
+    "@mind-elixir/export-mindmap": "^0.1.11",
     "@noble/ciphers": "^2.5.0",
     "@noble/hashes": "^2.5.1",
     "@radix-ui/react-alert-dialog": "^1.1.15",

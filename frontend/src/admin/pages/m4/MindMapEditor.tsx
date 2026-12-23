@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import MindElixir, { type MindElixirData } from 'mind-elixir'
+import { exportImageBlob } from '@mind-elixir/export-mindmap'
 import 'mind-elixir/style.css'
 import { Button } from '@/admin/components/ui/button'
 import { Input } from '@/admin/components/ui/input'
@@ -126,6 +127,24 @@ export default function MindMapEditor() {
     download(blob, `${meta.title || '导图'}-大纲.md`)
   }
 
+  /** 导出高清 PNG：先适配缩放再 3x 渲染（白底） */
+  async function exportPng() {
+    const instance = instanceRef.current
+    if (!instance) return
+    try {
+      instance.scaleFit?.()
+      await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)))
+      const blob = await exportImageBlob(instance, 'png', {
+        watermarkEnabled: false,
+        scale: 3,
+        backgroundColor: '#ffffff',
+      })
+      download(blob, `${meta.title || '导图'}.png`)
+    } catch (e) {
+      window.alert('PNG 导出失败：' + String(e instanceof Error ? e.message : e))
+    }
+  }
+
   function download(blob: Blob, name: string) {
     const url = URL.createObjectURL(blob)
     const a = document.createElement('a')
@@ -168,6 +187,9 @@ export default function MindMapEditor() {
         </Button>
         <Button size="sm" variant="outline" onClick={exportOutline}>
           导出大纲 MD
+        </Button>
+        <Button size="sm" variant="outline" onClick={() => void exportPng()}>
+          导出 PNG
         </Button>
         <Button size="sm" onClick={save}>
           保存
