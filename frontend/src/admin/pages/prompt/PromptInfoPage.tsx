@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
-import { listDictData, type DictData } from '../../api/system'
+import { useDicts } from '@/admin/hooks/use-dicts'
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
 import { ListPagination } from '@/admin/components/list-pagination'
@@ -24,29 +24,15 @@ import {
 export default function PromptInfoPage() {
   const [pageSize, setPageSize] = useState(10)
   const { confirm, dialog: confirmDialog } = useConfirm()
-  const [typeDict, setTypeDict] = useState<DictData[]>([])
-  const [sourceDict, setSourceDict] = useState<DictData[]>([])
-
+  const { text: dictText } = useDicts('prompt_type', 'prompt_source')
   const typeText: Record<string, string> = {
     ...promptTypeText,
-    ...Object.fromEntries(typeDict.map((d) => [d.dictValue, d.dictLabel] as [string, string])),
+    ...(dictText.prompt_type ?? {}),
   }
   const sourceText: Record<string, string> = {
     ...promptSourceText,
-    ...Object.fromEntries(sourceDict.map((d) => [d.dictValue, d.dictLabel] as [string, string])),
+    ...(dictText.prompt_source ?? {}),
   }
-
-  const loadDicts = useCallback(async () => {
-    try {
-      const [ts, ss] = await Promise.all([listDictData('prompt_type'), listDictData('prompt_source')])
-      setTypeDict(ts ?? [])
-      setSourceDict(ss ?? [])
-    } catch { /* 字典拉取失败时回退内置映射 */ }
-  }, [])
-
-  useEffect(() => {
-    loadDicts()
-  }, [loadDicts])
   const [rows, setRows] = useState<PromptInfo[]>([])
   const [total, setTotal] = useState(0)
   const [pageNum, setPageNum] = useState(1)
