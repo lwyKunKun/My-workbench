@@ -59,7 +59,7 @@ function routersToNavGroups(routers: RouterVo[]): NavGroup[] {
           items.push({
             title,
             icon,
-            items: leaves.map((l) => ({ title: l.title, url: l.url })),
+            items: leaves.map((l) => ({ title: l.title, url: l.url, icon: l.icon })),
           })
         }
       } else {
