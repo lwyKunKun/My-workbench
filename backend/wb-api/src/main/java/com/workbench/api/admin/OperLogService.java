@@ -100,6 +100,66 @@ public class OperLogService {
     @Transactional
     public void cleanLogin() { logininfors.deleteAll(); }
 
+    // ---------- 清空前的 CSV 归档 ----------
+
+    /**
+     * 清空操作日志前导出 CSV（UTF-8 BOM，Excel 直开不乱码），返回文件字节。
+     * 任何一行失败不影响整体（字段级转义：逗号/引号/换行包裹）。
+     */
+    public byte[] exportOperCsv() {
+        List<SysOperLogEntity> all = operLogs.findAll();
+        StringBuilder sb = csvHeader("操作ID", "模块标题", "业务类型", "方法", "请求方式", "操作者",
+                "URL", "IP", "请求参数", "返回结果", "状态", "错误信息", "耗时ms", "操作时间");
+        for (SysOperLogEntity e : all) {
+            csvRow(sb,
+                    String.valueOf(e.operId), e.title, e.businessType, e.method, e.requestMethod,
+                    e.operName, e.operUrl, e.operIp, n(e.operParam), n(e.jsonResult),
+                    "1".equals(e.status) ? "失败" : "成功", n(e.errorMsg),
+                    String.valueOf(e.costTime), fmt(e.operTime));
+        }
+        return csvBytes(sb);
+    }
+
+    public byte[] exportLoginCsv() {
+        List<SysLogininforEntity> all = logininfors.findAll();
+        StringBuilder sb = csvHeader("登录ID", "账号", "IP", "浏览器", "操作系统", "状态", "消息", "登录时间");
+        for (SysLogininforEntity e : all) {
+            csvRow(sb,
+                    String.valueOf(e.infoId), e.userName, e.ipaddr, e.browser, e.os,
+                    "1".equals(e.status) ? "失败" : "成功", n(e.msg), fmt(e.loginTime));
+        }
+        return csvBytes(sb);
+    }
+
+    private static StringBuilder csvHeader(String... cols) {
+        StringBuilder sb = new StringBuilder("\uFEFF"); // UTF-8 BOM
+        csvRow(sb, cols);
+        return sb;
+    }
+
+    private static void csvRow(StringBuilder sb, String... vals) {
+        for (int i = 0; i < vals.length; i++) {
+            if (i > 0) sb.append(',');
+            String v = vals[i] == null ? "" : vals[i];
+            if (v.contains(",") || v.contains("\"") || v.contains("\n") || v.contains("\r")) {
+                sb.append('"').append(v.replace("\"", "\"\"")).append('"');
+            } else {
+                sb.append(v);
+            }
+        }
+        sb.append('\n');
+    }
+
+    private static byte[] csvBytes(StringBuilder sb) {
+        return sb.toString().getBytes(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    private static String fmt(Instant t) {
+        if (t == null) return "";
+        return java.time.ZonedDateTime.ofInstant(t, java.time.ZoneId.systemDefault())
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss"));
+    }
+
     private static String n(String s) { return s == null ? "" : s; }
     private static int clamp(int s) { return Math.min(Math.max(s, 1), 100); }
 }

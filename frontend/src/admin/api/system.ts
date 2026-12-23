@@ -212,7 +212,7 @@ export function deleteOperLog(ids: number[]) {
   return adminRequest<void>(`/monitor/operlog/${ids.join(',')}`, { method: 'DELETE' });
 }
 export function cleanOperLog() {
-  return adminRequest<void>('/monitor/operlog/clean', { method: 'DELETE' });
+  return adminRequest<string>('/monitor/operlog/clean', { method: 'DELETE' });
 }
 export function listLoginLog(params: { pageNum?: number; pageSize?: number; userName?: string; status?: string }) {
   return requestTable<LoginLogVo>('/monitor/logininfor/list', params as Record<string, string | number | undefined>);
@@ -221,7 +221,7 @@ export function deleteLoginLog(ids: number[]) {
   return adminRequest<void>(`/monitor/logininfor/${ids.join(',')}`, { method: 'DELETE' });
 }
 export function cleanLoginLog() {
-  return adminRequest<void>('/monitor/logininfor/clean', { method: 'DELETE' });
+  return adminRequest<string>('/monitor/logininfor/clean', { method: 'DELETE' });
 }
 
 /* ---- 对象存储 / 文件 ---- */

@@ -12,8 +12,17 @@ import java.util.Map;
 @RequestMapping("/monitor")
 public class MonitorLogController {
     private final OperLogService logs;
+    private final OssFileService oss;
 
-    public MonitorLogController(OperLogService logs) { this.logs = logs; }
+    public MonitorLogController(OperLogService logs, OssFileService oss) {
+        this.logs = logs;
+        this.oss = oss;
+    }
+
+    private static String timestamp() {
+        return java.time.ZonedDateTime.now()
+                .format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
+    }
 
     @GetMapping("/operlog/list")
     public TableDataInfo<Map<String, Object>> operList(
@@ -36,10 +45,13 @@ public class MonitorLogController {
 
     @Log(title = "操作日志", businessType = "CLEAN")
     @DeleteMapping("/operlog/clean")
-    public R<Void> operClean() {
+    public R<String> operClean() {
         SecurityUtils.getLoginUser();
+        // 清空前自动归档 CSV 到对象存储
+        String name = "oper-log-" + timestamp() + ".csv";
+        oss.storeBytes(name, logs.exportOperCsv());
         logs.cleanOper();
-        return R.ok();
+        return R.ok("已备份为 " + name + " 并清空");
     }
 
     @GetMapping("/logininfor/list")
@@ -62,10 +74,13 @@ public class MonitorLogController {
 
     @Log(title = "登录日志", businessType = "CLEAN")
     @DeleteMapping("/logininfor/clean")
-    public R<Void> loginClean() {
+    public R<String> loginClean() {
         SecurityUtils.getLoginUser();
+        // 清空前自动归档 CSV 到对象存储
+        String name = "login-log-" + timestamp() + ".csv";
+        oss.storeBytes(name, logs.exportLoginCsv());
         logs.cleanLogin();
-        return R.ok();
+        return R.ok("已备份为 " + name + " 并清空");
     }
 
     private static Long[] parse(String ids) {

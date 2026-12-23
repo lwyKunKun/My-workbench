@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner'
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
 import { ListPagination } from '@/admin/components/list-pagination'
@@ -39,7 +40,9 @@ export default function OperLogPage() {
             destructive: true,
           })
           if (!ok) return
-          await cleanOperLog(); load();
+          const msg = await cleanOperLog();
+          toast.success(msg || '已清空');
+          load();
         }}>清空</Button>
       </div>
       <div className="flex gap-2 flex-wrap">

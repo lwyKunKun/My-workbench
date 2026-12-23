@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { toast } from 'sonner'
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
 import { ListPagination } from '@/admin/components/list-pagination'
@@ -37,7 +38,9 @@ export default function LoginLogPage() {
             destructive: true,
           })
           if (!ok) return
-          await cleanLoginLog(); load();
+          const msg = await cleanLoginLog();
+          toast.success(msg || '已清空');
+          load();
         }}>清空</Button>
       </div>
       <div className="flex gap-2">
