@@ -1,23 +1,10 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Outlet, useNavigate } from 'react-router-dom'
-import {
-  LayoutDashboard,
-  Users,
-  Menu,
-  BookOpen,
-  Megaphone,
-  FolderOpen,
-  HardDrive,
-  Server,
-  Database,
-  Timer,
-  ScrollText,
-  Activity,
-} from 'lucide-react'
 import { SidebarInset, SidebarProvider } from '@/admin/components/ui/sidebar'
 import { TooltipProvider } from '@/admin/components/ui/tooltip'
 import { Toaster } from '@/admin/components/ui/sonner'
 import { AppSidebar } from '@/admin/components/layout/app-sidebar'
+import { menuIcon } from '@/admin/components/layout/menu-icons'
 import { useWebSocket } from '@/admin/hooks/use-websocket'
 import {
   adminGetInfo,
@@ -27,25 +14,6 @@ import {
 } from '@/admin/api/client'
 import type { NavGroup, NavItem, SidebarData } from '@/admin/components/layout/types'
 import '../styles/admin.css'
-
-const ICON_MAP: Record<string, React.ComponentType<{ className?: string }>> = {
-  系统管理: LayoutDashboard,
-  用户管理: Users,
-  菜单管理: Menu,
-  字典管理: BookOpen,
-  通知公告: Megaphone,
-  文件管理: FolderOpen,
-  对象存储: HardDrive,
-  系统监控: Activity,
-  服务监控: Server,
-  缓存监控: Database,
-  数据库监控: Database,
-  登录日志: ScrollText,
-  操作日志: ScrollText,
-  系统工具: Timer,
-  定时任务: Timer,
-  日志管理: ScrollText,
-}
 
 function joinAdminPath(parent: string, child: string): string {
   if (!child) return parent
@@ -66,17 +34,22 @@ function routersToNavGroups(routers: RouterVo[]): NavGroup[] {
       if (n.hidden) continue
       const title = n.meta?.title || n.name || n.path
       const path = joinAdminPath(parentPath, n.path || '')
-      const icon = ICON_MAP[title]
+      const icon = menuIcon(n.meta?.icon, title)
       if (n.children && n.children.length > 0) {
         // 若子级还有 children（三级），压成叶子
-        const leaves: { title: string; url: string }[] = []
+        const leaves: { title: string; url: string; icon?: NavItem['icon'] }[] = []
         const walk = (list: RouterVo[], base: string) => {
           for (const c of list) {
             if (c.hidden) continue
             const t = c.meta?.title || c.name || c.path
             const p = joinAdminPath(base, c.path || '')
             if (c.children?.length) walk(c.children, p)
-            else leaves.push({ title: t, url: p.startsWith('/admin') ? p : joinAdminPath('/admin', p) })
+            else
+              leaves.push({
+                title: t,
+                url: p.startsWith('/admin') ? p : joinAdminPath('/admin', p),
+                icon: menuIcon(c.meta?.icon, t),
+              })
           }
         }
         walk(n.children, path)
@@ -86,7 +59,7 @@ function routersToNavGroups(routers: RouterVo[]): NavGroup[] {
           items.push({
             title,
             icon,
-            items: leaves.map((l) => ({ title: l.title, url: l.url, icon: ICON_MAP[l.title] })),
+            items: leaves.map((l) => ({ title: l.title, url: l.url })),
           })
         }
       } else {
@@ -103,7 +76,7 @@ function routersToNavGroups(routers: RouterVo[]): NavGroup[] {
     const base = joinAdminPath('/admin', r.path || '')
     const items = r.children?.length
       ? toItems(r.children, base)
-      : [{ title, url: base, icon: ICON_MAP[title] }]
+      : [{ title, url: base, icon: menuIcon(r.meta?.icon, title) }]
     groups.push({ title, items })
   }
   return groups
