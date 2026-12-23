@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
+import { ListPagination } from '@/admin/components/list-pagination'
 import { PageShell } from '@/admin/components/layout/page-shell'
 import { Input } from '@/admin/components/ui/input'
 import { listDictData } from '../../api/system'
@@ -12,7 +13,7 @@ import {
   type DevResource,
 } from '../../api/dev'
 
-const PAGE_SIZE = 10
+const [pageSize, setPageSize] = useState(10)
 
 /** 工具收藏：Skill/Plugin/MCP 服务器（对齐 personal-work dev/resource；类型取字典 ai_tool） */
 export default function DevResourcePage() {
@@ -38,7 +39,7 @@ export default function DevResourcePage() {
         resourceType: resourceType || undefined,
         status: status || undefined,
         pageNum,
-        pageSize: PAGE_SIZE,
+        pageSize: pageSize,
       })
       setRows(d.rows)
       setTotal(d.total)
@@ -104,8 +105,6 @@ export default function DevResourcePage() {
       setErr(String(e instanceof Error ? e.message : e))
     }
   }
-
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   return (
     <PageShell
@@ -249,27 +248,13 @@ export default function DevResourcePage() {
           </table>
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span>
-            共 {total} 条 · 第 {pageNum}/{pages} 页
-          </span>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={pageNum <= 1}
-            onClick={() => setPageNum((p) => p - 1)}
-          >
-            上一页
-          </Button>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={pageNum >= pages}
-            onClick={() => setPageNum((p) => p + 1)}
-          >
-            下一页
-          </Button>
-        </div>
+        <ListPagination
+          total={total}
+          pageNum={pageNum}
+          pageSize={pageSize}
+          onPageNum={setPageNum}
+          onPageSize={setPageSize}
+        />
 
         {edit && (
           <div

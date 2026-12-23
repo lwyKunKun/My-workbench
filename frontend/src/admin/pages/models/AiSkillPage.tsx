@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
+import { ListPagination } from '@/admin/components/list-pagination'
 import { PageShell } from '@/admin/components/layout/page-shell'
 import { Input } from '@/admin/components/ui/input'
 import {
@@ -12,7 +13,7 @@ import {
   type AiSkill,
 } from '../../api/ai'
 
-const PAGE_SIZE = 10
+const [pageSize, setPageSize] = useState(10)
 
 /** AI Skills：主对话按需加载的提示词能力包（对齐 personal-work models/skills） */
 export default function AiSkillPage() {
@@ -30,7 +31,7 @@ export default function AiSkillPage() {
     setBusy(true)
     setErr('')
     try {
-      const d = await listAiSkill({ name: name || undefined, pageNum, pageSize: PAGE_SIZE })
+      const d = await listAiSkill({ name: name || undefined, pageNum, pageSize: pageSize })
       setRows(d.rows)
       setTotal(d.total)
     } catch (e) {
@@ -92,8 +93,6 @@ export default function AiSkillPage() {
       setErr(String(e instanceof Error ? e.message : e))
     }
   }
-
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   return (
     <PageShell
@@ -196,27 +195,13 @@ export default function AiSkillPage() {
           </table>
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span>
-            共 {total} 条 · 第 {pageNum}/{pages} 页
-          </span>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={pageNum <= 1}
-            onClick={() => setPageNum((p) => p - 1)}
-          >
-            上一页
-          </Button>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={pageNum >= pages}
-            onClick={() => setPageNum((p) => p + 1)}
-          >
-            下一页
-          </Button>
-        </div>
+        <ListPagination
+          total={total}
+          pageNum={pageNum}
+          pageSize={pageSize}
+          onPageNum={setPageNum}
+          onPageSize={setPageSize}
+        />
 
         {edit && (
           <div

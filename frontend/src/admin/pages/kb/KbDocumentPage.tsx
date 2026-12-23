@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
+import { ListPagination } from '@/admin/components/list-pagination'
 import { PageShell } from '@/admin/components/layout/page-shell'
 import { Input } from '@/admin/components/ui/input'
 import { listKbSpace, type KbSpace } from '../../api/kb'
@@ -12,7 +13,7 @@ import {
   type KbDocument,
 } from '../../api/kb'
 
-const PAGE_SIZE = 10
+const [pageSize, setPageSize] = useState(10)
 
 const INGEST_LABEL: Record<string, { text: string; cls: string }> = {
   pending: { text: '待摄取', cls: 'border-zinc-500/20 bg-zinc-500/10 text-zinc-600 dark:text-zinc-400' },
@@ -48,7 +49,7 @@ export default function KbDocumentPage() {
     setBusy(true)
     setErr('')
     try {
-      const d = await listKbDocument({ spaceId: Number(spaceId), pageNum, pageSize: PAGE_SIZE })
+      const d = await listKbDocument({ spaceId: Number(spaceId), pageNum, pageSize: pageSize })
       setRows(d.rows)
       setTotal(d.total)
     } catch (e) {
@@ -165,20 +166,13 @@ export default function KbDocumentPage() {
               </option>
             ))}
           </select>
-          <span className="text-xs text-muted-foreground">
-            共 {total} 条 · 第 {pageNum}/{Math.max(1, Math.ceil(total / PAGE_SIZE))} 页
-          </span>
-          <Button size="xs" variant="outline" disabled={pageNum <= 1} onClick={() => setPageNum((p) => p - 1)}>
-            上一页
-          </Button>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={pageNum >= Math.max(1, Math.ceil(total / PAGE_SIZE))}
-            onClick={() => setPageNum((p) => p + 1)}
-          >
-            下一页
-          </Button>
+          <ListPagination
+            total={total}
+            pageNum={pageNum}
+            pageSize={pageSize}
+            onPageNum={setPageNum}
+            onPageSize={setPageSize}
+          />
         </div>
 
         {err && <p className="text-xs text-destructive">{err}</p>}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
+import { ListPagination } from '@/admin/components/list-pagination'
 import { PageShell } from '@/admin/components/layout/page-shell';
 import { Input } from '@/admin/components/ui/input';
 import { cleanOperLog, deleteOperLog, listOperLog, type OperLogVo } from '../../api/system';
@@ -9,7 +10,8 @@ export default function OperLogPage() {
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<OperLogVo[]>([]);
   const [total, setTotal] = useState(0);
-  const [pageNum, setPageNum] = useState(1);
+  const [pageNum, setPageNum] = useState(1)
+  const [pageSize, setPageSize] = useState(15);
   const [title, setTitle] = useState('');
   const [operName, setOperName] = useState('');
   const [err, setErr] = useState('');
@@ -17,13 +19,12 @@ export default function OperLogPage() {
 
   const load = useCallback(async () => {
     try {
-      const d = await listOperLog({ pageNum, pageSize: 15, title: title || undefined, operName: operName || undefined });
+      const d = await listOperLog({ pageNum, pageSize: pageSize, title: title || undefined, operName: operName || undefined });
       setRows(d.rows); setTotal(d.total);
     } catch (e) { setErr(String(e instanceof Error ? e.message : e)); }
   }, [pageNum, title, operName]);
 
-  useEffect(() => { load(); }, [load]);
-  const pages = Math.max(1, Math.ceil(total / 15));
+  useEffect(() => { load(); }, [load]);;
 
   return (
     <PageShell title="操作日志" description="后台操作审计">
@@ -78,11 +79,13 @@ export default function OperLogPage() {
           </tbody>
         </table>
       </div>
-      <div className="flex gap-2 text-xs items-center text-muted-foreground">
-        <span>共 {total} 条 · 第 {pageNum}/{pages} 页</span>
-        <Button size="xs" variant="outline" disabled={pageNum <= 1} onClick={() => setPageNum((p) => p - 1)}>上一页</Button>
-        <Button size="xs" variant="outline" disabled={pageNum >= pages} onClick={() => setPageNum((p) => p + 1)}>下一页</Button>
-      </div>
+      <ListPagination
+          total={total}
+          pageNum={pageNum}
+          pageSize={pageSize}
+          onPageNum={setPageNum}
+          onPageSize={setPageSize}
+        />
       {detail && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setDetail(null)}>
           <div className="w-full max-w-lg rounded-2xl border bg-card p-5 space-y-2 text-sm max-h-[80dvh] overflow-auto" onClick={(e) => e.stopPropagation()}>

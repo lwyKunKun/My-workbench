@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
-import { Button } from '@/admin/components/ui/button'
 import { PageShell } from '@/admin/components/layout/page-shell'
+import { ListPagination } from '@/admin/components/list-pagination'
 import { listImageTask, type ImageTask } from '../../api/imagegen'
 
 /** 作品画廊：已完成作品的网格浏览（点击看大图） */
@@ -8,13 +8,14 @@ export default function ImageGalleryPage() {
   const [rows, setRows] = useState<ImageTask[]>([])
   const [total, setTotal] = useState(0)
   const [pageNum, setPageNum] = useState(1)
+  const [pageSize, setPageSize] = useState(24)
   const [preview, setPreview] = useState<ImageTask | null>(null)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
     setBusy(true)
     try {
-      const d = await listImageTask({ status: 'completed', pageNum, pageSize: 24 })
+      const d = await listImageTask({ status: 'completed', pageNum, pageSize })
       setRows(d.rows)
       setTotal(d.total)
     } catch {
@@ -22,13 +23,11 @@ export default function ImageGalleryPage() {
     } finally {
       setBusy(false)
     }
-  }, [pageNum])
+  }, [pageNum, pageSize])
 
   useEffect(() => {
     load()
   }, [load])
-
-  const pages = Math.max(1, Math.ceil(total / 24))
 
   return (
     <PageShell title="作品画廊" description={`已完成的作品（共 ${total} 张）`}>
@@ -53,22 +52,13 @@ export default function ImageGalleryPage() {
           )}
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span>
-            第 {pageNum}/{pages} 页
-          </span>
-          <Button size="xs" variant="outline" disabled={pageNum <= 1} onClick={() => setPageNum((p) => p - 1)}>
-            上一页
-          </Button>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={pageNum >= pages}
-            onClick={() => setPageNum((p) => p + 1)}
-          >
-            下一页
-          </Button>
-        </div>
+        <ListPagination
+          total={total}
+          pageNum={pageNum}
+          pageSize={pageSize}
+          onPageNum={setPageNum}
+          onPageSize={setPageSize}
+        />
 
         {preview && (
           <div

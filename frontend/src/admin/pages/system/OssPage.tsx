@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
+import { ListPagination } from '@/admin/components/list-pagination'
 import { PageShell } from '@/admin/components/layout/page-shell';
 import { Input } from '@/admin/components/ui/input';
 import { deleteOss, listOss, uploadOss, type OssVo } from '../../api/system';
@@ -17,7 +18,8 @@ export default function OssPage() {
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<OssVo[]>([]);
   const [total, setTotal] = useState(0);
-  const [pageNum, setPageNum] = useState(1);
+  const [pageNum, setPageNum] = useState(1)
+  const [pageSize, setPageSize] = useState(15);
   const [name, setName] = useState('');
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -27,7 +29,7 @@ export default function OssPage() {
   const load = useCallback(async () => {
     setBusy(true);
     try {
-      const d = await listOss({ pageNum, pageSize: 15, originalName: name || undefined });
+      const d = await listOss({ pageNum, pageSize: pageSize, originalName: name || undefined });
       setRows(d.rows); setTotal(d.total);
     } catch (e) { setErr(String(e instanceof Error ? e.message : e)); }
     finally { setBusy(false); }
@@ -67,9 +69,7 @@ export default function OssPage() {
         URL.revokeObjectURL(url);
       })
       .catch((e) => setErr(String(e)));
-  }
-
-  const pages = Math.max(1, Math.ceil(total / 15));
+  };
 
   return (
     <PageShell title="文件管理" description="上传下载与文件记录">
@@ -129,11 +129,13 @@ export default function OssPage() {
           </tbody>
         </table>
       </div>
-      <div className="flex gap-2 text-xs items-center text-muted-foreground">
-        <span>共 {total} 条 · 第 {pageNum}/{pages} 页</span>
-        <Button size="xs" variant="outline" disabled={pageNum <= 1} onClick={() => setPageNum((p) => p - 1)}>上一页</Button>
-        <Button size="xs" variant="outline" disabled={pageNum >= pages} onClick={() => setPageNum((p) => p + 1)}>下一页</Button>
-      </div>
+      <ListPagination
+          total={total}
+          pageNum={pageNum}
+          pageSize={pageSize}
+          onPageNum={setPageNum}
+          onPageSize={setPageSize}
+        />
       </div>
     {confirmDialog}
     </PageShell>

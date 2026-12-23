@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
+import { ListPagination } from '@/admin/components/list-pagination'
 import { PageShell } from '@/admin/components/layout/page-shell'
 import { Input } from '@/admin/components/ui/input'
 import {
@@ -11,7 +12,7 @@ import {
   type GitHubRepo,
 } from '../../api/m4'
 
-const PAGE_SIZE = 10
+const [pageSize, setPageSize] = useState(10)
 
 /** GitHub 项目库（对齐 personal-work github/repo；KB 同步列已建、索引动作后续接入） */
 export default function GitHubRepoPage() {
@@ -29,7 +30,7 @@ export default function GitHubRepoPage() {
     setBusy(true)
     setErr('')
     try {
-      const d = await listGithubRepo({ keyword: keyword || undefined, pageNum, pageSize: PAGE_SIZE })
+      const d = await listGithubRepo({ keyword: keyword || undefined, pageNum, pageSize: pageSize })
       setRows(d.rows)
       setTotal(d.total)
     } catch (e) {
@@ -81,8 +82,6 @@ export default function GitHubRepoPage() {
       setErr(String(e instanceof Error ? e.message : e))
     }
   }
-
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
 
   return (
     <PageShell
@@ -206,27 +205,13 @@ export default function GitHubRepoPage() {
           </table>
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span>
-            共 {total} 条 · 第 {pageNum}/{pages} 页
-          </span>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={pageNum <= 1}
-            onClick={() => setPageNum((p) => p - 1)}
-          >
-            上一页
-          </Button>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={pageNum >= pages}
-            onClick={() => setPageNum((p) => p + 1)}
-          >
-            下一页
-          </Button>
-        </div>
+        <ListPagination
+          total={total}
+          pageNum={pageNum}
+          pageSize={pageSize}
+          onPageNum={setPageNum}
+          onPageSize={setPageSize}
+        />
 
         {edit && (
           <div

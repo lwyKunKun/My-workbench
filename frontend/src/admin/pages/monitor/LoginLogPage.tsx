@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
+import { ListPagination } from '@/admin/components/list-pagination'
 import { PageShell } from '@/admin/components/layout/page-shell';
 import { Input } from '@/admin/components/ui/input';
 import { cleanLoginLog, deleteLoginLog, listLoginLog, type LoginLogVo } from '../../api/system';
@@ -9,19 +10,19 @@ export default function LoginLogPage() {
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<LoginLogVo[]>([]);
   const [total, setTotal] = useState(0);
-  const [pageNum, setPageNum] = useState(1);
+  const [pageNum, setPageNum] = useState(1)
+  const [pageSize, setPageSize] = useState(15);
   const [userName, setUserName] = useState('');
   const [err, setErr] = useState('');
 
   const load = useCallback(async () => {
     try {
-      const d = await listLoginLog({ pageNum, pageSize: 15, userName: userName || undefined });
+      const d = await listLoginLog({ pageNum, pageSize: pageSize, userName: userName || undefined });
       setRows(d.rows); setTotal(d.total);
     } catch (e) { setErr(String(e instanceof Error ? e.message : e)); }
   }, [pageNum, userName]);
 
-  useEffect(() => { load(); }, [load]);
-  const pages = Math.max(1, Math.ceil(total / 15));
+  useEffect(() => { load(); }, [load]);;
 
   return (
     <PageShell title="登录日志" description="后台登录记录">
@@ -70,11 +71,13 @@ export default function LoginLogPage() {
           </tbody>
         </table>
       </div>
-      <div className="flex gap-2 text-xs items-center text-muted-foreground">
-        <span>共 {total} 条 · 第 {pageNum}/{pages} 页</span>
-        <Button size="xs" variant="outline" disabled={pageNum <= 1} onClick={() => setPageNum((p) => p - 1)}>上一页</Button>
-        <Button size="xs" variant="outline" disabled={pageNum >= pages} onClick={() => setPageNum((p) => p + 1)}>下一页</Button>
-      </div>
+      <ListPagination
+          total={total}
+          pageNum={pageNum}
+          pageSize={pageSize}
+          onPageNum={setPageNum}
+          onPageSize={setPageSize}
+        />
       </div>
     {confirmDialog}
     </PageShell>

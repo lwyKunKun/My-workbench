@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
+import { ListPagination } from '@/admin/components/list-pagination'
 import { PageShell } from '@/admin/components/layout/page-shell';
 import { Input } from '@/admin/components/ui/input';
 import {
@@ -8,7 +9,7 @@ import {
   updateDictData, updateDictType, type DictData, type DictType,
 } from '../../api/system';
 
-const PAGE_SIZE = 10;
+const [pageSize, setPageSize] = useState(10);
 
 export default function DictPage() {
   const { confirm, dialog: confirmDialog } = useConfirm()
@@ -32,7 +33,7 @@ export default function DictPage() {
       const res = await listDictTypePage({
         dictName: typeKeyword || undefined,
         pageNum: typePageNum,
-        pageSize: PAGE_SIZE,
+        pageSize: pageSize,
       });
       setTypes(res.rows);
       setTypeTotal(res.total);
@@ -75,8 +76,6 @@ export default function DictPage() {
     } catch (e) { setErr(String(e instanceof Error ? e.message : e)); }
     finally { setBusy(false); }
   }
-
-  const typePages = Math.max(1, Math.ceil(typeTotal / PAGE_SIZE));
 
   return (
     <PageShell title="字典管理" description="字典类型分页管理；字典数据全量展示（供下拉等场景使用）">
@@ -126,11 +125,13 @@ export default function DictPage() {
             </tbody>
           </table>
           <div className="flex items-center gap-2 p-3 text-xs text-muted-foreground">
-            <span>共 {typeTotal} 条 · {typePageNum}/{typePages} 页</span>
-            <Button size="xs" variant="outline" disabled={typePageNum <= 1}
-                    onClick={() => setTypePageNum((p) => p - 1)}>上一页</Button>
-            <Button size="xs" variant="outline" disabled={typePageNum >= typePages}
-                    onClick={() => setTypePageNum((p) => p + 1)}>下一页</Button>
+            <ListPagination
+              total={typeTotal}
+              pageNum={typePageNum}
+              pageSize={pageSize}
+              onPageNum={setTypePageNum}
+              onPageSize={setPageSize}
+            />
           </div>
         </div>
 

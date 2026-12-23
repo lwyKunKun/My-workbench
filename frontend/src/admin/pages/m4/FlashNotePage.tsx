@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
+import { ListPagination } from '@/admin/components/list-pagination'
 import { PageShell } from '@/admin/components/layout/page-shell'
 import { Input } from '@/admin/components/ui/input'
 import {
@@ -17,7 +18,7 @@ import {
   type TagStat,
 } from '../../api/flash'
 
-const PAGE_SIZE = 20
+const [pageSize, setPageSize] = useState(20)
 
 function fmtTime(v?: string) {
   if (!v) return ''
@@ -79,7 +80,7 @@ export default function FlashNotePage() {
         noteType: noteType || undefined,
         keyword: kw,
         pageNum,
-        pageSize: PAGE_SIZE,
+        pageSize: pageSize,
       })
       setRows(d.rows)
       setTotal(d.total)
@@ -187,8 +188,6 @@ export default function FlashNotePage() {
     }
   }
 
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
-
   return (
     <PageShell
       title={noteType === 'NOTE' ? '笔记' : '闪念'}
@@ -263,15 +262,14 @@ export default function FlashNotePage() {
               ))}
             </div>
           )}
-          <span className="ms-auto text-xs text-muted-foreground">
-            共 {total} 条 · 第 {pageNum}/{Math.max(1, pages)} 页
-          </span>
-          <Button size="xs" variant="outline" disabled={pageNum <= 1} onClick={() => setPageNum((p) => p - 1)}>
-            上一页
-          </Button>
-          <Button size="xs" variant="outline" disabled={pageNum >= pages} onClick={() => setPageNum((p) => p + 1)}>
-            下一页
-          </Button>
+          <span className="ms-auto" />
+          <ListPagination
+            total={total}
+            pageNum={pageNum}
+            pageSize={pageSize}
+            onPageNum={setPageNum}
+            onPageSize={setPageSize}
+          />
         </div>
 
         {err && <p className="text-xs text-destructive">{err}</p>}

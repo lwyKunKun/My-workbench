@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
+import { ListPagination } from '@/admin/components/list-pagination'
 import { PageShell } from '@/admin/components/layout/page-shell';
 import { Input } from '@/admin/components/ui/input';
 import { addNotice, deleteNotice, listNotice, updateNotice, type NoticeVo } from '../../api/system';
@@ -9,7 +10,8 @@ export default function NoticePage() {
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<NoticeVo[]>([]);
   const [total, setTotal] = useState(0);
-  const [pageNum, setPageNum] = useState(1);
+  const [pageNum, setPageNum] = useState(1)
+  const [pageSize, setPageSize] = useState(10);
   const [title, setTitle] = useState('');
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
@@ -19,7 +21,7 @@ export default function NoticePage() {
   const load = useCallback(async () => {
     setBusy(true);
     try {
-      const d = await listNotice({ pageNum, pageSize: 10, noticeTitle: title || undefined });
+      const d = await listNotice({ pageNum, pageSize: pageSize, noticeTitle: title || undefined });
       setRows(d.rows); setTotal(d.total);
     } catch (e) { setErr(String(e instanceof Error ? e.message : e)); }
     finally { setBusy(false); }
@@ -35,9 +37,7 @@ export default function NoticePage() {
       setEdit(null); setMsg('已保存'); await load();
     } catch (e) { setErr(String(e instanceof Error ? e.message : e)); }
     finally { setBusy(false); }
-  }
-
-  const pages = Math.max(1, Math.ceil(total / 10));
+  };
 
   return (
     <PageShell title="通知公告" description="系统通知与公告">
@@ -86,11 +86,13 @@ export default function NoticePage() {
           </tbody>
         </table>
       </div>
-      <div className="flex items-center gap-3 text-xs text-muted-foreground">
-        <span>共 {total} 条 · 第 {pageNum}/{pages} 页</span>
-        <Button size="xs" variant="outline" disabled={pageNum <= 1} onClick={() => setPageNum((p) => p - 1)}>上一页</Button>
-        <Button size="xs" variant="outline" disabled={pageNum >= pages} onClick={() => setPageNum((p) => p + 1)}>下一页</Button>
-      </div>
+      <ListPagination
+          total={total}
+          pageNum={pageNum}
+          pageSize={pageSize}
+          onPageNum={setPageNum}
+          onPageSize={setPageSize}
+        />
 
       {edit && (
         <div className="fixed inset-0 z-50 bg-black/40 flex items-center justify-center p-4" onClick={() => setEdit(null)}>

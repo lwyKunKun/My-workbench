@@ -3,6 +3,7 @@ import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
 import { PageShell } from '@/admin/components/layout/page-shell';
 import { Input } from '@/admin/components/ui/input';
+import { ListPagination } from '@/admin/components/list-pagination';
 import {
   addJob, changeJobStatus, cleanJobLog, deleteJob, deleteJobLog, listJob, listJobLog, runJob, updateJob,
   type JobLogVo, type JobVo,
@@ -16,6 +17,7 @@ export default function JobPage() {
   const [logTotal, setLogTotal] = useState(0);
   const [pageNum] = useState(1);
   const [logPage, setLogPage] = useState(1);
+  const [logPageSize, setLogPageSize] = useState(15);
   const [err, setErr] = useState('');
   const [msg, setMsg] = useState('');
   const [edit, setEdit] = useState<JobVo | null>(null);
@@ -30,10 +32,10 @@ export default function JobPage() {
 
   const loadLogs = useCallback(async () => {
     try {
-      const d = await listJobLog({ pageNum: logPage, pageSize: 15 });
+      const d = await listJobLog({ pageNum: logPage, pageSize: logPageSize });
       setLogs(d.rows); setLogTotal(d.total);
     } catch (e) { setErr(String(e instanceof Error ? e.message : e)); }
-  }, [logPage]);
+  }, [logPage, logPageSize]);
 
   useEffect(() => { load(); }, [load]);
   useEffect(() => { if (tab === 'log') loadLogs(); }, [tab, loadLogs]);
@@ -151,11 +153,13 @@ export default function JobPage() {
               </tbody>
             </table>
           </div>
-          <div className="flex gap-2 text-xs items-center text-muted-foreground">
-            <span>共 {logTotal}</span>
-            <Button size="xs" variant="outline" disabled={logPage <= 1} onClick={() => setLogPage((p) => p - 1)}>上一页</Button>
-            <Button size="xs" variant="outline" onClick={() => setLogPage((p) => p + 1)}>下一页</Button>
-          </div>
+          <ListPagination
+            total={logTotal}
+            pageNum={logPage}
+            pageSize={logPageSize}
+            onPageNum={setLogPage}
+            onPageSize={setLogPageSize}
+          />
         </>
       )}
 

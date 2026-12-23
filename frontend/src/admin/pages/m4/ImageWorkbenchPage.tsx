@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
+import { ListPagination } from '@/admin/components/list-pagination'
 import { PageShell } from '@/admin/components/layout/page-shell'
 import {
   deleteImageTask,
@@ -11,7 +12,7 @@ import {
   type ImageTask,
 } from '../../api/imagegen'
 
-const PAGE_SIZE = 12
+const [pageSize, setPageSize] = useState(12)
 
 function parseSpec(spec?: string): { defaultSize?: string; sizes?: string[] } {
   try {
@@ -68,7 +69,7 @@ export default function ImageWorkbenchPage() {
   const load = useCallback(async () => {
     setBusy(true)
     try {
-      const d = await listImageTask({ pageNum, pageSize: PAGE_SIZE })
+      const d = await listImageTask({ pageNum, pageSize: pageSize })
       setRows(d.rows)
       setTotal(d.total)
     } catch (e) {
@@ -121,8 +122,6 @@ export default function ImageWorkbenchPage() {
       setErr(String(e instanceof Error ? e.message : e))
     }
   }
-
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const sizes = parseSpec(models.find((m) => m.id === modelId)?.spec).sizes
 
   return (
@@ -252,22 +251,13 @@ export default function ImageWorkbenchPage() {
           )}
         </div>
 
-        <div className="flex items-center gap-3 text-xs text-muted-foreground">
-          <span>
-            共 {total} 条 · 第 {pageNum}/{Math.max(1, pages)} 页
-          </span>
-          <Button size="xs" variant="outline" disabled={pageNum <= 1} onClick={() => setPageNum((p) => p - 1)}>
-            上一页
-          </Button>
-          <Button
-            size="xs"
-            variant="outline"
-            disabled={pageNum >= pages}
-            onClick={() => setPageNum((p) => p + 1)}
-          >
-            下一页
-          </Button>
-        </div>
+        <ListPagination
+          total={total}
+          pageNum={pageNum}
+          pageSize={pageSize}
+          onPageNum={setPageNum}
+          onPageSize={setPageSize}
+        />
       </div>
       {confirmDialog}
     </PageShell>

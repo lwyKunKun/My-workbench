@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
+import { ListPagination } from '@/admin/components/list-pagination'
 import { PageShell } from '@/admin/components/layout/page-shell'
 import { Input } from '@/admin/components/ui/input'
 import {
@@ -16,7 +17,7 @@ import {
   type TaskReminder,
 } from '../../api/m4'
 
-const PAGE_SIZE = 10
+const [pageSize, setPageSize] = useState(10)
 const PRIORITY: Record<string, { text: string; cls: string }> = {
   '0': { text: '高', cls: 'border-destructive/20 bg-destructive/10 text-destructive' },
   '1': { text: '中', cls: 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400' },
@@ -55,7 +56,7 @@ export default function TaskPage() {
         priority: priority || undefined,
         keyword: keyword || undefined,
         pageNum,
-        pageSize: PAGE_SIZE,
+        pageSize: pageSize,
       })
       setRows(d.rows)
       setTotal(d.total)
@@ -136,8 +137,6 @@ export default function TaskPage() {
       setErr(String(e instanceof Error ? e.message : e))
     }
   }
-
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE))
   const input = 'h-9 w-full rounded-xl border border-input bg-muted px-3 text-sm'
 
   return (
@@ -311,27 +310,13 @@ export default function TaskPage() {
               </table>
             </div>
 
-            <div className="flex items-center gap-3 text-xs text-muted-foreground">
-              <span>
-                共 {total} 条 · 第 {pageNum}/{pages} 页
-              </span>
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={pageNum <= 1}
-                onClick={() => setPageNum((p) => p - 1)}
-              >
-                上一页
-              </Button>
-              <Button
-                size="xs"
-                variant="outline"
-                disabled={pageNum >= pages}
-                onClick={() => setPageNum((p) => p + 1)}
-              >
-                下一页
-              </Button>
-            </div>
+            <ListPagination
+          total={total}
+          pageNum={pageNum}
+          pageSize={pageSize}
+          onPageNum={setPageNum}
+          onPageSize={setPageSize}
+        />
           </>
         ) : (
           <div className="overflow-hidden rounded-xl border border-border bg-card">
