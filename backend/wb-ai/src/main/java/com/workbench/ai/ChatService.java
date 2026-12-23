@@ -174,7 +174,10 @@ public class ChatService {
                 .content()
                 .map(ChatEvent::token)
                 .doOnNext(ev -> full.append(ev.text()));
-        Flux<ChatEvent> merged = Flux.merge(tokens, toolSink.asFlux());
+        Flux<ChatEvent> merged = Flux.merge(
+                // tokens 结束时补 complete，否则 toolSink 永不结束 → merged 不完成 → done 永不发
+                tokens.doFinally(s -> toolSink.tryEmitComplete()),
+                toolSink.asFlux());
         return merged
                 .concatWith(Flux.just(ChatEvent.done()))
                 // 完成或客户端中途断开都落库（断开存已有部分；错误不落）
