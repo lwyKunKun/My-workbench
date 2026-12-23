@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { listDictData, type DictData } from '../../api/system'
 import { useConfirm } from '@/admin/hooks/use-confirm'
 import { Button } from '@/admin/components/ui/button'
 import { ListPagination } from '@/admin/components/list-pagination'
@@ -23,6 +24,29 @@ import {
 export default function PromptInfoPage() {
   const [pageSize, setPageSize] = useState(10)
   const { confirm, dialog: confirmDialog } = useConfirm()
+  const [typeDict, setTypeDict] = useState<DictData[]>([])
+  const [sourceDict, setSourceDict] = useState<DictData[]>([])
+
+  const typeText: Record<string, string> = {
+    ...promptTypeText,
+    ...Object.fromEntries(typeDict.map((d) => [d.dictValue, d.dictLabel] as [string, string])),
+  }
+  const sourceText: Record<string, string> = {
+    ...promptSourceText,
+    ...Object.fromEntries(sourceDict.map((d) => [d.dictValue, d.dictLabel] as [string, string])),
+  }
+
+  const loadDicts = useCallback(async () => {
+    try {
+      const [ts, ss] = await Promise.all([listDictData('prompt_type'), listDictData('prompt_source')])
+      setTypeDict(ts ?? [])
+      setSourceDict(ss ?? [])
+    } catch { /* 字典拉取失败时回退内置映射 */ }
+  }, [])
+
+  useEffect(() => {
+    loadDicts()
+  }, [loadDicts])
   const [rows, setRows] = useState<PromptInfo[]>([])
   const [total, setTotal] = useState(0)
   const [pageNum, setPageNum] = useState(1)
@@ -173,7 +197,7 @@ export default function PromptInfoPage() {
             }}
           >
             <option value="">全部类型</option>
-            {Object.entries(promptTypeText).map(([k, v]) => (
+            {Object.entries(typeText).map(([k, v]) => (
               <option key={k} value={k}>
                 {v}
               </option>
@@ -246,8 +270,8 @@ export default function PromptInfoPage() {
                     )}
                   </td>
                   <td className="p-2 text-xs">{p.categoryName || '—'}</td>
-                  <td className="p-2 text-xs">{promptTypeText[p.promptType ?? 'text'] ?? p.promptType}</td>
-                  <td className="p-2 text-xs">{promptSourceText[p.source ?? 'original'] ?? p.source}</td>
+                  <td className="p-2 text-xs">{typeText[p.promptType ?? 'text'] ?? p.promptType}</td>
+                  <td className="p-2 text-xs">{sourceText[p.source ?? 'original'] ?? p.source}</td>
                   <td className="p-2 text-xs">{p.isPublic === '1' ? '公开' : '私有'}</td>
                   <td className="p-2">
                     <span
@@ -302,6 +326,8 @@ export default function PromptInfoPage() {
             busy={busy}
             onSave={save}
             categories={categories}
+            typeText={typeText}
+            sourceText={sourceText}
           />
         )}
       </div>
@@ -316,12 +342,16 @@ function PromptDialog({
   busy,
   onSave,
   categories,
+  typeText,
+  sourceText,
 }: {
   edit: PromptInfo
   setEdit: (p: PromptInfo | null) => void
   busy: boolean
   onSave: () => void
   categories: PromptCategory[]
+  typeText: Record<string, string>
+  sourceText: Record<string, string>
 }) {
   const input =
     'h-9 w-full rounded-xl border border-input bg-muted px-3 text-sm'
@@ -404,7 +434,7 @@ function PromptDialog({
               value={edit.promptType || 'text'}
               onChange={(e) => setEdit({ ...edit, promptType: e.target.value })}
             >
-              {Object.entries(promptTypeText).map(([k, v]) => (
+              {Object.entries(typeText).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>
@@ -421,7 +451,7 @@ function PromptDialog({
               value={edit.source || 'original'}
               onChange={(e) => setEdit({ ...edit, source: e.target.value })}
             >
-              {Object.entries(promptSourceText).map(([k, v]) => (
+              {Object.entries(sourceText).map(([k, v]) => (
                 <option key={k} value={k}>
                   {v}
                 </option>

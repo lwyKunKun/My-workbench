@@ -19,6 +19,10 @@
       <groupId>com.workbench</groupId>
       <artifactId>wb-domain</artifactId>
     </dependency>
+    <dependency>
+      <groupId>com.workbench</groupId>
+      <artifactId>wb-infra</artifactId>
+    </dependency>
     <!-- 写工具要走权限门/负载闸（application 层服务） -->
     <dependency>
       <groupId>com.workbench</groupId>

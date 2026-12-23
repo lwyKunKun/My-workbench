@@ -1,6 +1,7 @@
 package com.workbench.ai;
 
 import com.workbench.ai.tools.MemoryTools;
+import com.workbench.ai.tools.SkillTools;
 import com.workbench.ai.tools.ProjectTools;
 import com.workbench.ai.tools.WriteTools;
 import com.workbench.application.authority.AuthorityService;
@@ -59,13 +60,14 @@ public class ChatService {
     private final MemoryWriter memoryWriter;
     private final ToolInvocationRepository toolInvocations;
     private final ProjectFsService projectFs;
+    private final com.workbench.infra.ai.AiSkillJpa aiSkills;
 
     public ChatService(ChatClientManager clientManager, MemoryReader memory,
                        ChatSessionRepository sessions, ChatMessageRepository messages,
                        com.workbench.domain.scene.SceneRepository scenes,
                        AuthorityService authority, DispatchService dispatch, IdeasService ideas,
                        MemoryWriter memoryWriter, ToolInvocationRepository toolInvocations,
-                       ProjectFsService projectFs) {
+                       ProjectFsService projectFs, com.workbench.infra.ai.AiSkillJpa aiSkills) {
         this.clientManager = clientManager;
         this.memory = memory;
         this.sessions = sessions;
@@ -77,6 +79,7 @@ public class ChatService {
         this.memoryWriter = memoryWriter;
         this.toolInvocations = toolInvocations;
         this.projectFs = projectFs;
+        this.aiSkills = aiSkills;
     }
 
     /** 新建场景会话（标题缺省用「场景名 · MM-dd HH:mm」），归属当前用户。 */
@@ -166,7 +169,7 @@ public class ChatService {
                 .system(system)
                 .messages(history)
                 .user(content)
-                .tools(readTools, writeTools, projectTools)
+                .tools(readTools, writeTools, projectTools, skillTools(tracer))
                 .stream()
                 .content()
                 .map(ChatEvent::token)
@@ -230,7 +233,7 @@ public class ChatService {
             String answer = clientManager.chatClient().prompt()
                     .system(system)
                     .user(content)
-                    .tools(readTools, writeTools, projectTools)
+                    .tools(readTools, writeTools, projectTools, skillTools(tracer))
                     .call()
                     .content();
             String text = answer == null ? "" : answer.trim();
@@ -260,7 +263,7 @@ public class ChatService {
     private String buildSystemPrompt(String sceneId) {
         String identity = memory.readText(sceneId + "/身份卡.md").orElse("（本场景没有身份卡）");
         String project = memory.readText(sceneId + "/项目信息.md").orElse("（本场景没有项目信息）");
-        return """
+        String base = """
                 你是个人工作台里的场景助手。当前场景：%s
 
                 ── 身份卡 ──
@@ -277,6 +280,23 @@ public class ChatService {
                    用 writeProjectFile / createProjectDir 整理（仅管理员）。干完活用 refreshHandoff 刷新 §〇 交接
                 5. 回答用简体中文，直接、先结论后原因
                 """.formatted(sceneId, identity, project);
+        String skillDir = skillDirectory();
+        return skillDir.isEmpty() ? base : base + "\n\n── 可用技能（命中用途时先用 load_skill 加载正文再回答） ──\n" + skillDir;
+    }
+
+    /** 启用 Skill 目录（name + description），空时返回空串 */
+    private String skillDirectory() {
+        var all = aiSkills.findByEnabledTrueOrderBySortOrderAscIdAsc();
+        if (all.isEmpty()) return "";
+        StringBuilder sb = new StringBuilder();
+        for (var s : all) {
+            sb.append("- ").append(s.name).append("：").append(s.description).append('\n');
+        }
+        return sb.toString();
+    }
+
+    private SkillTools skillTools(com.workbench.ai.ToolTracer tracer) {
+        return new SkillTools(aiSkills, tracer);
     }
 
     /** 最近 HISTORY_LIMIT 条历史（不含 system），转 Spring AI 消息。 */
