@@ -12,8 +12,6 @@ import {
   type ImageTask,
 } from '../../api/imagegen'
 
-const [pageSize, setPageSize] = useState(12)
-
 function parseSpec(spec?: string): { defaultSize?: string; sizes?: string[] } {
   try {
     const s = JSON.parse(spec ?? '{}')
@@ -42,6 +40,7 @@ const STATUS: Record<string, { text: string; cls: string }> = {
 /** AI 绘画工作台：生成 + 我的任务流（134；画廊见 136） */
 export default function ImageWorkbenchPage() {
   const { confirm, dialog: confirmDialog } = useConfirm()
+  const [pageSize, setPageSize] = useState(12)
   const [models, setModels] = useState<ImageModelOption[]>([])
   const [modelId, setModelId] = useState<number | ''>('')
   const [prompt, setPrompt] = useState('')

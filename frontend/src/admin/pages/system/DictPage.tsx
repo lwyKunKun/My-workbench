@@ -9,9 +9,8 @@ import {
   updateDictData, updateDictType, type DictData, type DictType,
 } from '../../api/system';
 
-const [pageSize, setPageSize] = useState(10);
-
 export default function DictPage() {
+  const [pageSize, setPageSize] = useState(10);
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [types, setTypes] = useState<DictType[]>([]);
   const [typeTotal, setTypeTotal] = useState(0);
