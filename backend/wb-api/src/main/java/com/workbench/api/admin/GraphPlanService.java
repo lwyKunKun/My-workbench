@@ -137,9 +137,12 @@ public class GraphPlanService {
             throw new ServiceException("回答轮次不匹配，请刷新后重试");
         }
         List<GraphPlanRound> rounds = readRounds(s.historyJson);
-        // 取上一轮评估提出的问题，与答案配对成完整一轮
-        List<ClarifyQuestion> questions = rounds.isEmpty() ? List.of()
-                : rounds.get(rounds.size() - 1).questions();
+        if (rounds.isEmpty()) throw new ServiceException("会话历史缺失，请重新发起规划");
+        // 把答案填回最后一轮评估提出的问题（不新增轮，保持轮次编号连续）
+        var lastR = rounds.get(rounds.size() - 1);
+        if (lastR.answers() != null && !lastR.answers().isEmpty()) {
+            throw new ServiceException("该轮已回答过，请刷新后重试");
+        }
         List<GraphPlanAnswer> cleaned = new ArrayList<>();
         for (AnswerItem a : answers) {
             if (!StringUtils.hasText(a.questionKey())) continue;
@@ -150,7 +153,7 @@ public class GraphPlanService {
             cleaned.add(new GraphPlanAnswer(a.questionKey(), opts, clip(custom, 1000)));
         }
         if (cleaned.isEmpty()) throw new ServiceException("回答内容不能全为空");
-        rounds.add(new GraphPlanRound(round, "", questions, cleaned));
+        rounds.set(rounds.size() - 1, new GraphPlanRound(lastR.round(), lastR.reply(), lastR.questions(), cleaned));
         s.historyJson = writeJson(rounds);
         s.clarifyRound = round;
         s.updateTime = Instant.now();
@@ -269,27 +272,12 @@ public class GraphPlanService {
             s.status = GraphPlanSessionEntity.STATUS_READY;
             s.planJson = writeJson(d.plan());
         }
-        // 把本轮评估（reply + questions）追加进历史（作为「无答案轮」，答案在下一轮提交时配对）
+        // 本轮评估（reply + questions）作为新轮追加；下一轮 submitAnswers 会把答案填回该轮
         List<GraphPlanRound> rounds = readRounds(s.historyJson);
-        List<GraphPlanRound> merged = new ArrayList<>(rounds);
-        boolean answersEmpty = rounds.isEmpty() || rounds.get(rounds.size() - 1).answers().isEmpty();
-        if (!answersEmpty) {
-            merged.add(new GraphPlanRound(merged.size() + 1, clip(d.reply(), 500),
-                    d.questions() == null ? List.of() : d.questions(), List.of()));
-        } else if (!merged.isEmpty()) {
-            // 覆盖最后一轮的 reply/questions（同一轮：先问题后答案）
-            var lastR = merged.remove(merged.size() - 1);
-            if (lastR.answers().isEmpty()) {
-                merged.add(new GraphPlanRound(lastR.round(), clip(d.reply(), 500),
-                        d.questions() == null ? List.of() : d.questions(), lastR.answers()));
-            } else {
-                merged.add(lastR);
-            }
-        } else {
-            merged.add(new GraphPlanRound(1, clip(d.reply(), 500),
-                    d.questions() == null ? List.of() : d.questions(), List.of()));
-        }
-        s.historyJson = writeJson(merged);
+        int nextRound = rounds.isEmpty() ? 1 : rounds.get(rounds.size() - 1).round() + 1;
+        rounds.add(new GraphPlanRound(nextRound, clip(d.reply(), 500),
+                d.questions() == null ? List.of() : d.questions(), List.of()));
+        s.historyJson = writeJson(rounds);
     }
 
     // ---------- 提示词（对齐 personal-work GraphPlanPrompts，精简） ----------
