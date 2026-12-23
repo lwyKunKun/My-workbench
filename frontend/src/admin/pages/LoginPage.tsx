@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { Eye, EyeOff } from 'lucide-react'
 import { Button } from '@/admin/components/ui/button'
 import { Input } from '@/admin/components/ui/input'
 import { Label } from '@/admin/components/ui/label'
@@ -12,6 +13,7 @@ export default function AdminLoginPage() {
   const nav = useNavigate()
   const [username, setUsername] = useState('leiwanyue')
   const [password, setPassword] = useState('')
+  const [showPwd, setShowPwd] = useState(false)
   const [captchaId, setCaptchaId] = useState('')
   const [captchaCode, setCaptchaCode] = useState('')
   const [refreshSignal, setRefreshSignal] = useState(0)
@@ -81,14 +83,25 @@ export default function AdminLoginPage() {
             <Label htmlFor="password" className="text-xs text-[#1F1D1A]">
               密码
             </Label>
-            <Input
-              id="password"
-              type="password"
-              className="h-9 rounded-xl border-[#E8E4DF] bg-white"
-              value={password}
-              autoComplete="current-password"
-              onChange={(e) => setPassword(e.target.value)}
-            />
+            <div className="relative">
+              <Input
+                id="password"
+                type={showPwd ? 'text' : 'password'}
+                className="h-9 rounded-xl border-[#E8E4DF] bg-white pe-9"
+                value={password}
+                autoComplete="current-password"
+                onChange={(e) => setPassword(e.target.value)}
+              />
+              <button
+                type="button"
+                tabIndex={-1}
+                aria-label={showPwd ? '隐藏密码' : '显示密码'}
+                className="absolute end-2 top-1/2 -translate-y-1/2 flex h-6 w-6 items-center justify-center rounded-md text-[#6D665E] hover:text-[#1F1D1A]"
+                onClick={() => setShowPwd((v) => !v)}
+              >
+                {showPwd ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+              </button>
+            </div>
           </div>
           <div className="space-y-1">
             <Label className="text-xs text-[#1F1D1A]">验证码</Label>
