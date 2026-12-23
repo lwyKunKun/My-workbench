@@ -1,3 +1,4 @@
+import { cn } from '@/lib/utils'
 import { Header } from '@/admin/components/layout/header'
 import { Main } from '@/admin/components/layout/main'
 import { NoticeBell } from '@/admin/components/layout/notice-bell'
@@ -48,17 +49,16 @@ export function PageShell({ title, description, actions, fluid = false, children
         </div>
       </Header>
       <Main fluid={fluid} className="flex flex-1 flex-col gap-4 text-foreground sm:gap-6">
-        <div className="space-y-1">
-          <h2 className="text-2xl font-bold tracking-tight text-foreground">{title}</h2>
-          {description ? (
-            <p className="text-sm text-muted-foreground">{description}</p>
-          ) : null}
+        <div className={cn('flex flex-wrap items-end justify-between gap-2')}>
+          <div className="space-y-1">
+            <h2 className="text-2xl font-bold tracking-tight text-foreground">{title}</h2>
+            {description ? (
+              <p className="text-sm text-muted-foreground">{description}</p>
+            ) : null}
+          </div>
+          {actions}
         </div>
-        {/* 操作按钮：视觉上落在 children 首个筛选行（搜索栏）左下方 */}
-        {actions ? (
-          <div className="page-actions flex flex-wrap items-center gap-2">{actions}</div>
-        ) : null}
-        <div className="page-body min-h-0 flex-1 text-foreground">{children}</div>
+        <div className="min-h-0 flex-1 text-foreground">{children}</div>
       </Main>
     </>
   )
