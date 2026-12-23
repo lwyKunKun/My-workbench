@@ -12,10 +12,10 @@ import {
   type DevTemplate,
 } from '../../api/dev'
 
-const [pageSize, setPageSize] = useState(10)
 
 /** 模板库：AGENTS.md 等开发文档模板（对齐 personal-work dev/template） */
 export default function DevTemplatePage() {
+  const [pageSize, setPageSize] = useState(10)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<DevTemplate[]>([])
   const [total, setTotal] = useState(0)

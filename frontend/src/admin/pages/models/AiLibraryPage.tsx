@@ -18,12 +18,12 @@ import {
   type AiProvider,
 } from '../../api/ai'
 
-const [pageSize, setPageSize] = useState(10)
 
 const TYPE_LABEL: Record<string, string> = { chat: '对话', image: '绘画', rerank: '重排' }
 
 /** 模型与供应商：模型库分页管理 + 供应商维护（对齐 personal-work models/library） */
 export default function AiLibraryPage() {
+  const [pageSize, setPageSize] = useState(10)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [tab, setTab] = useState<'model' | 'provider'>('model')
 

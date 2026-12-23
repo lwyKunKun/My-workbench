@@ -13,10 +13,10 @@ import {
   type DevResource,
 } from '../../api/dev'
 
-const [pageSize, setPageSize] = useState(10)
 
 /** 工具收藏：Skill/Plugin/MCP 服务器（对齐 personal-work dev/resource；类型取字典 ai_tool） */
 export default function DevResourcePage() {
+  const [pageSize, setPageSize] = useState(10)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<DevResource[]>([])
   const [total, setTotal] = useState(0)

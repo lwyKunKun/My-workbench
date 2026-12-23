@@ -13,7 +13,6 @@ import {
   type KbDocument,
 } from '../../api/kb'
 
-const [pageSize, setPageSize] = useState(10)
 
 const INGEST_LABEL: Record<string, { text: string; cls: string }> = {
   pending: { text: '待摄取', cls: 'border-zinc-500/20 bg-zinc-500/10 text-zinc-600 dark:text-zinc-400' },
@@ -24,6 +23,7 @@ const INGEST_LABEL: Record<string, { text: string; cls: string }> = {
 
 /** 文档管理：上传摄取（一期 md/txt）、状态与失败原因、删除清向量 */
 export default function KbDocumentPage() {
+  const [pageSize, setPageSize] = useState(10)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [spaces, setSpaces] = useState<KbSpace[]>([])
   const [spaceId, setSpaceId] = useState<number | ''>('')

@@ -17,7 +17,6 @@ import {
   type TaskReminder,
 } from '../../api/m4'
 
-const [pageSize, setPageSize] = useState(10)
 const PRIORITY: Record<string, { text: string; cls: string }> = {
   '0': { text: '高', cls: 'border-destructive/20 bg-destructive/10 text-destructive' },
   '1': { text: '中', cls: 'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400' },
@@ -32,6 +31,7 @@ function fmtTime(v?: string | null) {
 
 /** 任务管理：待办 CRUD + 到期提醒列表（提醒经站内信 WebSocket 推送） */
 export default function TaskPage() {
+  const [pageSize, setPageSize] = useState(10)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [tab, setTab] = useState<'task' | 'reminder'>('task')
   const [rows, setRows] = useState<Task[]>([])

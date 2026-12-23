@@ -18,10 +18,10 @@ import {
   type PromptLink,
 } from '../../api/prompt'
 
-const [pageSize, setPageSize] = useState(10)
 
 /** 提示词管理：分页列表 + 编辑弹窗（含图片/链接，对齐 personal-work prompt/info） */
 export default function PromptInfoPage() {
+  const [pageSize, setPageSize] = useState(10)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<PromptInfo[]>([])
   const [total, setTotal] = useState(0)

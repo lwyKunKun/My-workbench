@@ -18,7 +18,6 @@ import {
   type TagStat,
 } from '../../api/flash'
 
-const [pageSize, setPageSize] = useState(20)
 
 function fmtTime(v?: string) {
   if (!v) return ''
@@ -57,6 +56,7 @@ function renderContent(text: string) {
 
 /** 闪念/笔记（Blinko 风格卡片流；AI 合并/整理走模型中心绑定） */
 export default function FlashNotePage() {
+  const [pageSize, setPageSize] = useState(20)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<FlashNote[]>([])
   const [total, setTotal] = useState(0)

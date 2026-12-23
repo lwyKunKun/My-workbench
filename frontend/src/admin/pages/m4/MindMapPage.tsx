@@ -13,7 +13,6 @@ import {
   type MindMap,
 } from '../../api/mindmap'
 
-const [pageSize, setPageSize] = useState(12)
 
 function fmtTime(v?: string) {
   if (!v) return '-'
@@ -23,6 +22,7 @@ function fmtTime(v?: string) {
 
 /** 思维导图列表（对齐 personal-work /mindmap 控制台；新建/编辑进全屏编辑器） */
 export default function MindMapPage() {
+  const [pageSize, setPageSize] = useState(12)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const nav = useNavigate()
   const [rows, setRows] = useState<MindMap[]>([])

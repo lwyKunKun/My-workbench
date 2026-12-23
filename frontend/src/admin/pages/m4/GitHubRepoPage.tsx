@@ -12,10 +12,10 @@ import {
   type GitHubRepo,
 } from '../../api/m4'
 
-const [pageSize, setPageSize] = useState(10)
 
 /** GitHub 项目库（对齐 personal-work github/repo；KB 同步列已建、索引动作后续接入） */
 export default function GitHubRepoPage() {
+  const [pageSize, setPageSize] = useState(10)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<GitHubRepo[]>([])
   const [total, setTotal] = useState(0)

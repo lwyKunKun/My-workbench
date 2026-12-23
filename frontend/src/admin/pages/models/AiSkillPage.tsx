@@ -13,10 +13,10 @@ import {
   type AiSkill,
 } from '../../api/ai'
 
-const [pageSize, setPageSize] = useState(10)
 
 /** AI Skills：主对话按需加载的提示词能力包（对齐 personal-work models/skills） */
 export default function AiSkillPage() {
+  const [pageSize, setPageSize] = useState(10)
   const { confirm, dialog: confirmDialog } = useConfirm()
   const [rows, setRows] = useState<AiSkill[]>([])
   const [total, setTotal] = useState(0)
