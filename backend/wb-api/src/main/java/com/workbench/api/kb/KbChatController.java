@@ -42,7 +42,7 @@ public class KbChatController {
 
         List<Document> hits;
         try {
-            hits = vectors.search(body.question().trim(),
+            hits = vectors.hybridSearch(body.question().trim(),
                     body.topK() != null && body.topK() > 0 ? body.topK() : 5,
                     body.spaceIds());
         } catch (ServiceException e) {

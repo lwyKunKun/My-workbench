@@ -22,10 +22,12 @@ public class KbDocumentController {
 
     private final KbDocumentJpa documents;
     private final KbIngestService ingest;
+    private final KbVectorService vectors;
 
-    public KbDocumentController(KbDocumentJpa documents, KbIngestService ingest) {
+    public KbDocumentController(KbDocumentJpa documents, KbIngestService ingest, KbVectorService vectors) {
         this.documents = documents;
         this.ingest = ingest;
+        this.vectors = vectors;
     }
 
     @GetMapping("/list")
@@ -77,6 +79,14 @@ public class KbDocumentController {
                 .map(Long::valueOf).toList();
         ingest.deleteDocuments(idList);
         return R.ok();
+    }
+
+    /** 存量向量补写 tokens 元数据（混合检索关键词分支用）；一次性维护动作 */
+    @Log(title = "知识库", businessType = "UPDATE")
+    @PostMapping("/kb/reindex-tokens")
+    public R<Integer> reindexTokens() {
+        SecurityUtilsKb.login();
+        return R.ok(vectors.reindexTokens());
     }
 
     private static Long toLong(Object o) {
