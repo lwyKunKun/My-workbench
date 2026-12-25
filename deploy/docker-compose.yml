@@ -1,3 +1,7 @@
+# 项目名固定为 deploy：与早期 `cd deploy && docker compose up` 创建的数据卷（deploy_wb-pgdata）保持一致，
+# 无论从仓库根还是 deploy/ 目录执行 compose 都复用同一个 PostgreSQL 数据卷，不丢已有数据。
+name: deploy
+
 services:
   postgres:
     # pgvector：KB/RAG 向量检索（postgres 17 + vector 扩展 0.8.x；数据卷沿用 wb-pgdata）
@@ -32,6 +36,66 @@ services:
       interval: 3s
       timeout: 3s
       retries: 20
+
+  # 后端 Spring Boot（容器内 Maven 构建 fat jar）
+  backend:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.backend
+    image: workbench-backend:latest
+    container_name: wb-backend
+    restart: unless-stopped
+    env_file:
+      - ../.env          # DEEPSEEK_API_KEY / WB_LLM_* / WB_MEMORY_ROOT 等（不进镜像，仅运行时注入）
+    environment:
+      # 容器网络内通过服务名访问 PG/Redis（覆盖 yml 默认的 127.0.0.1）
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/workbench
+      SPRING_DATASOURCE_USERNAME: workbench
+      SPRING_DATASOURCE_PASSWORD: workbench
+      REDIS_HOST: redis
+      REDIS_PORT: "6379"
+      # OSS 本地存储指向挂载进来的宿主机目录（路径与宿主机一致）
+      WB_OSS_ROOT: ${HOME}/Documents/workbench-oss
+      TZ: Asia/Shanghai
+    ports:
+      - "8080:8080"
+    volumes:
+      # 宿主机目录原路径挂载进容器：.env 的路径与 scenes.project_root 在容器内直接生效
+      # ~/Documents 覆盖记忆库(deepseek-harness)、书架(Obsidian Vault)、导入目录、OSS(workbench-oss)
+      - "${HOME}/Documents:${HOME}/Documents"
+      # 覆盖 project_root 中的桌面项目与本地项目目录
+      - "${HOME}/Desktop:${HOME}/Desktop"
+      - "${HOME}/a-stock-data-desktop:${HOME}/a-stock-data-desktop"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/api/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
+
+  # 前端 Nginx：托管 dist + 反代 /api 与后台接口到 backend:8080，宿主机 5173 访问
+  frontend:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile.frontend
+    image: workbench-frontend:latest
+    container_name: wb-frontend
+    restart: unless-stopped
+    ports:
+      - "5173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
 volumes:
   wb-pgdata:

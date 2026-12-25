@@ -40,7 +40,11 @@ workbench/
 │   └── wb-api/                    # 启动模块 + HTTP
 │       ├── api/                   # 场景 API
 │       └── api/admin/             # 后台 Controller / Sa-Token / 服务
-├── deploy/docker-compose.yml      # PostgreSQL + Redis
+├── deploy/docker-compose.yml      # 全栈编排（PostgreSQL + Redis + backend + frontend，name=deploy 沿用 deploy_wb-pgdata）
+├── deploy/Dockerfile.backend      # 后端多阶段镜像（Maven 构建 → JRE21 运行，带 fontconfig 供验证码）
+├── deploy/Dockerfile.frontend     # 前端多阶段镜像（Vite 构建 → Nginx 托管并反代 API/SSE/WebSocket）
+├── deploy/nginx.conf              # Nginx 代理配置（规则与 vite.config.ts 对齐）
+├── deploy/maven-settings.xml      # Docker 内 Maven 阿里云镜像加速
 ├── deploy.sh
 ├── docs/
 ├── README.md
@@ -125,9 +129,11 @@ wb-api（启动）依赖以上全部
 - **AI key**：`WB_LLM_API_KEY` 或 `DEEPSEEK_API_KEY`；`WB_LLM_BASE_URL`（DeepSeek 默认 `https://api.deepseek.com`）、`WB_LLM_MODEL`。  
   **不要**在 chat 配置里留 `sk-placeholder` 一类占位——模型级 key 会覆盖公共 key 导致 401（报错末尾 `****lder` 即此）。
 - **启动**：
-  - 一键：`./deploy.sh`（若脚本覆盖前后端）
-  - 后端：先 `mvn -pl backend -am install -DskipTests`，再在 `backend/wb-api` 下 `mvn spring-boot:run`（不要在父工程直接 `spring-boot:run` 错模块）
-  - 前端：`cd frontend && npm run dev`
+  - **Docker 一键全栈（推荐）**：`./deploy.sh docker`（构建并启动 PG/Redis/backend/frontend 四个容器，自动停宿主机 8080/5173 进程；入口仍是 `http://127.0.0.1:5173/` 与 `/admin/login`）。停止：`./deploy.sh docker-stop`（只停前后端）/ `./deploy.sh docker-down`（全停但不删数据卷）；日志：`./deploy.sh docker-logs`。
+    - 也可直接执行：`docker compose -f deploy/docker-compose.yml --env-file .env up -d --build`。
+    - 容器内后端用服务名连 `postgres:5432` / `redis:6379`（compose `environment` 覆盖）；`.env` 与 `scenes.project_root` 中的宿主机目录（`~/Documents`、`~/Desktop`、`~/a-stock-data-desktop`）**按原路径挂载进容器**，路径零改写。
+  - 宿主机开发模式：`./deploy.sh`（launchd 托管后端 `java -jar` + Vite 5173，后端脱离 Claude/Orca 进程树不被会话回收误杀；注意先 `./deploy.sh docker-stop` 释放容器端口）。
+  - 生产常驻模式：`./deploy.sh install`（构建 dist + fat jar，launchd 单端口 8080）。
 - **后台默认账号**：以库中 `sys_user` 为准（常见 `leiwanyue` / 重置后 `admin123`）。密码 BCrypt，无法回读明文，只能重置哈希。
 
 ### 配置约定（替代 personal-work Nacos）

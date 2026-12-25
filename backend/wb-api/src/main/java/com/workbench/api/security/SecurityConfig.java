@@ -21,6 +21,8 @@ public class SecurityConfig {
     public SecurityFilterChain filterChain(HttpSecurity http, JwtService jwt) throws Exception {
         http
                 .csrf(csrf -> csrf.disable())
+                // 关闭 Spring Security 默认 /logout（否则 302 抢在控制器前，Sa-Token 会话无法注销）
+                .logout(logout -> logout.disable())
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .addFilterBefore(new JwtAuthFilter(jwt), UsernamePasswordAuthenticationFilter.class)
                 .authorizeHttpRequests(auth -> auth

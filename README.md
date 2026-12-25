@@ -39,15 +39,36 @@ JDK 21 与 Maven 手工安装（参考 ADR-000 环境备忘），JAVA_HOME/PATH 
 
 ## 起服务
 
+### Docker 一键全栈（推荐）
+
 ```bash
-./deploy.sh          # 一键：PG + 后端(8080) + 前端(5173)
+./deploy.sh docker          # 一键构建并启动 PG + Redis + 后端 + 前端（Nginx）四个容器
+./deploy.sh docker-stop     # 停前后端容器（保留 PG/Redis 与数据）
+./deploy.sh docker-down     # 停掉并移除全部容器（保留数据卷）
+./deploy.sh docker-logs     # 跟踪前后端日志
+```
+
+也可直接用 Compose（等效命令）：
+
+```bash
+docker compose -f deploy/docker-compose.yml --env-file .env up -d --build
+```
+
+- 入口不变：场景工作台 http://127.0.0.1:5173/ ，管理后台 http://127.0.0.1:5173/admin/login （后端接口同时映射在 `8080`）
+- 复用既有 PostgreSQL 数据卷 `deploy_wb-pgdata`，已有用户/菜单/密码箱/知识库数据不丢
+- 宿主机 `~/Documents`、`~/Desktop`、`~/a-stock-data-desktop` 按原路径挂载进后端容器，记忆库、书架、项目文件、OSS 文件照常读写
+
+### 宿主机开发模式
+
+```bash
+./deploy.sh          # PG/Redis 容器 + 宿主机后端(8080) + 前端 Vite(5173)
 ./deploy.sh stop     # 停前后端
 ```
 
 手动分步：
 
 ```bash
-cd deploy && docker compose up -d            # 1) 数据库
+cd deploy && docker compose up -d postgres redis   # 1) 数据库与缓存（只起这两个）
 cd backend && mvn -pl wb-api spring-boot:run # 2) 后端（首次自动 Flyway 建表+导入场景）
 cd frontend && npm install && npm run dev    # 3) 前端（/api 代理到 8080）
 ```
@@ -78,7 +99,8 @@ cd frontend && npm install && npm run dev    # 3) 前端（/api 代理到 8080�
 
 | 形态 | 入口 | 说明 |
 |---|---|---|
-| 生产（推荐） | **http://127.0.0.1:8080** | 单端口：后端托管前端 SPA；launchd 守护（杀进程自动拉起） |
+| Docker 一键全栈 | **http://127.0.0.1:5173** | `./deploy.sh docker`；PG/Redis/后端/Nginx 前端四容器，重启自动拉起 |
+| 生产（宿主机） | **http://127.0.0.1:8080** | 单端口：后端托管前端 SPA；launchd 守护（杀进程自动拉起） |
 | 开发 | 前端 5173（代理 8080） | `./deploy.sh` / `./deploy.sh stop` |
 
 运维命令：`./deploy.sh install`（改代码后重新构建常驻版）/ `uninstall` / `open`；常驻日志 `/tmp/wb-api-launchd.log`。
