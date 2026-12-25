@@ -132,6 +132,16 @@ public class ImageGenService {
         int pn = Math.max(pageNum, 1);
         int ps = Math.min(Math.max(pageSize, 1), 60);
         Page<ImageTaskEntity> page = tasks.search(userId, n(status), PageRequest.of(pn - 1, ps));
+        // 私有云桶预签名 URL 会过期：画廊每次拉取时按 ossId 刷新展示链接
+        for (ImageTaskEntity t : page.getContent()) {
+            if (t.ossId != null) {
+                try {
+                    String fresh = oss.freshUrl(t.ossId);
+                    if (StringUtils.hasText(fresh)) t.ossUrl = fresh;
+                } catch (Exception ignored) {
+                }
+            }
+        }
         return TableDataInfo.of(page.getContent(), page.getTotalElements());
     }
 

@@ -118,7 +118,7 @@ wb-api（启动）依赖以上全部
 - **逻辑删除**：personal-work 习惯 `delFlag`（0 正常 / 2 删除）。新移植表保持该约定；老场景表各循其旧，不要一次改语义。
 - **Flyway**：只追加 `V{n}__xxx.sql`，**禁止改已执行历史**。后台相关：`V34` sys 底座 → `V35` 字典通知日志 → `V36` OSS → `V37` 监控任务 → `V38` 用户手机号 → `V39` 提示词 → `V40` 开发资源 → `V41` 模型中心 → `V42` 知识库（vector 扩展）→ `V43` GitHub/任务 → `V44` 闪念笔记 → `V45` 密码箱 → `V46` 思维导图 → `V47` 知识图谱 → `V48` 绘画任务 → `V49` 清理 M1 测试菜单 → `V50` 图谱规划会话 → `V51` 提示词类型/来源字典。菜单 ID 尽量与朋友表一致，减少前端写死 ID。
 - **常用注解（已有/应对齐）**：`@Log` 操作日志；后续可移植 `@RateLimiter` / `@DistributedLock` / `@RepeatSubmit`（common.annotation）。
-- **文件存储**：`OssService` 语义——存储配置 `sys_storage_config`，后台「系统管理 → 对象存储」切换；本机默认 **local** 根目录 `workbench.oss.local-root`（默认 `~/Documents/workbench-oss`）。S3 兼容（阿里云 OSS / MinIO）配置可测；密钥只走环境变量，**禁止写进 git 的 yml**。`sys_oss` 记上传结果。
+- **文件存储**：存储配置 `sys_storage_config`，后台「系统管理 → 对象存储」配置与切换；支持 **local**（根目录 `workbench.oss.local-root`，默认 `~/Documents/workbench-oss`）与 **s3**（阿里云 OSS / 腾讯云 COS / MinIO / R2，S3 SDK 2.60 协议，`OssS3ClientManager` 按指纹缓存客户端，`WHEN_REQUIRED` 校验和）。私有桶列表实时签发预签名 URL（`urlType=presign`），公共桶直链（`urlType=public`），`/system/oss/raw/{ossId}` 后端流式代理支持 Range（预览无 CORS 问题），`download` 返回带中文 `responseContentDisposition` 的预签名地址。AK/SK 由页面录入存数据库（也可环境变量），**禁止写进 git 的 yml**；`secretKey` 不返回前端。程序内 `storeBytes`（日志归档、AI 绘画）与上传共用启用存储；删除记录时同步删除远端对象。
 - **记忆仓库**：Markdown 文件树，`workbench.memory-root`（默认 `~/Documents/workbench-memory`）。与 M3 知识库/RAG **并存**，不废除文件 wiki。
 
 ### 本地环境
@@ -159,7 +159,7 @@ personal-work 用裸 nacos-client + `Data ID = personal-work.yml`。workbench **
 | 里程碑 | 状态 | 菜单/能力 |
 | --- | --- | --- |
 | **M0** 地基 | 已做 | Sa-Token、sys_user/sys_menu、`/login` `/getInfo` `/getRouters`、admin 壳 |
-| **M1** 系统 | 已做 | 用户、菜单、字典、通知、登录/操作日志、文件、对象存储 |
+| **M1** 系统 | 已做 | 用户、菜单、字典、通知、登录/操作日志（清空前自动归档 CSV）、文件管理（拖拽上传/在线预览/批量删除/链接复制）、对象存储（local + S3 真实上传/预签名/连通探针/未保存配置测试） |
 | **M2** 运维 | 已做 | 服务/缓存/数据库监控、轻量定时任务 |
 | **M3** AI/知识 | 已做 | 提示词(4/120/121)、开发资源(6/123/124)、模型中心(138/139/142)、知识库 RAG(125–127)；`V39–V42`/`V51`；混合检索已接，语义支路仍待配 `WB_EMBEDDING_*` |
 | **M4** 内容 | 已做 | GitHub(132)、任务(140)、闪念/笔记(128/129)、密码箱(130)、思维导图(131)、图谱(137)、图谱规划多轮澄清(141)、绘画/画廊(134/136)；`V43–V50`；绘画待配供应商 key |

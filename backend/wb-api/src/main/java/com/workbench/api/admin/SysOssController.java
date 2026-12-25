@@ -3,11 +3,11 @@ package com.workbench.api.admin;
 import com.workbench.common.annotation.Log;
 import com.workbench.common.core.R;
 import com.workbench.common.core.TableDataInfo;
-import org.springframework.core.io.Resource;
-import org.springframework.http.ResponseEntity;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.Map;
 
@@ -23,17 +23,20 @@ public class SysOssController {
     @GetMapping("/list")
     public TableDataInfo<Map<String, Object>> list(
             @RequestParam(required = false) String originalName,
+            @RequestParam(required = false) String fileSuffix,
+            @RequestParam(required = false) String storageName,
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize) {
         SecurityUtils.getLoginUser();
-        return oss.page(originalName, pageNum, pageSize);
+        return oss.page(originalName, fileSuffix, storageName, pageNum, pageSize);
     }
 
     @Log(title = "文件管理", businessType = "INSERT")
     @PostMapping("/upload")
-    public R<Map<String, Object>> upload(@RequestParam("file") MultipartFile file) {
+    public R<Map<String, Object>> upload(@RequestParam("file") MultipartFile file,
+                                         @RequestParam(required = false) String dir) {
         SecurityUtils.getLoginUser();
-        return R.ok(oss.upload(file));
+        return R.ok(oss.upload(file, dir));
     }
 
     @GetMapping("/download/{ossId}")
@@ -42,11 +45,14 @@ public class SysOssController {
         return R.ok(oss.downloadUrl(ossId));
     }
 
-    /** 直接读文件流（本机 local 存储）。 */
+    /** 流式读取文件（local / 云 OSS 统一代理，支持 Range 分段用于视频/音频播放） */
     @GetMapping("/raw/{ossId}")
-    public ResponseEntity<Resource> raw(@PathVariable Long ossId) {
+    public void raw(@PathVariable Long ossId,
+                    @RequestHeader(value = "Range", required = false) String range,
+                    @RequestParam(defaultValue = "false") boolean download,
+                    HttpServletResponse response) throws IOException {
         SecurityUtils.getLoginUser();
-        return oss.raw(ossId);
+        oss.raw(ossId, range, download, response);
     }
 
     @Log(title = "文件管理", businessType = "DELETE")

@@ -68,4 +68,12 @@ public class SysStorageController {
         SecurityUtils.getLoginUser();
         return R.ok(storage.test(id));
     }
+
+    /** 测试弹窗中尚未保存的配置（secretKey 留空时回填已存密钥） */
+    @Log(title = "对象存储", businessType = "OTHER")
+    @PostMapping("/test-config")
+    public R<Map<String, Object>> testConfig(@RequestBody SysStorageConfigEntity body) {
+        SecurityUtils.getLoginUser();
+        return R.ok(storage.testUnsaved(body));
+    }
 }

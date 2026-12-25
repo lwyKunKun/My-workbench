@@ -1,4 +1,4 @@
-import type { TableData, UserVo, SysMenu, TreeSelect, MenuSortItem, DictType, DictData, NoticeVo, OperLogVo, LoginLogVo, StorageConfig, OssVo, JobVo, JobLogVo } from './types';
+import type { TableData, UserVo, SysMenu, TreeSelect, MenuSortItem, DictType, DictData, NoticeVo, OperLogVo, LoginLogVo, StorageConfig, StorageActiveInfo, StorageTestResult, OssVo, JobVo, JobLogVo } from './types';
 import { adminRequest } from '../client';
 import { getAdminToken } from '../client';
 
@@ -181,7 +181,7 @@ export function listStorage() {
   return adminRequest<StorageConfig[]>('/system/storage/list');
 }
 export function getActiveStorage() {
-  return adminRequest<Record<string, unknown>>('/system/storage/active');
+  return adminRequest<StorageActiveInfo>('/system/storage/active');
 }
 export function addStorage(data: StorageConfig) {
   return adminRequest<void>('/system/storage', { method: 'POST', body: JSON.stringify(data) });
@@ -196,25 +196,56 @@ export function activateStorage(id: number) {
   return adminRequest<void>(`/system/storage/${id}/active`, { method: 'PUT' });
 }
 export function testStorage(id: number) {
-  return adminRequest<{ ok?: boolean; message?: string; path?: string }>(`/system/storage/${id}/test`, { method: 'POST' });
+  return adminRequest<StorageTestResult>(`/system/storage/${id}/test`, { method: 'POST' });
+}
+/** 测试弹窗中未保存的配置（secretKey 留空时后端回填已存密钥） */
+export function testStorageConfig(data: StorageConfig) {
+  return adminRequest<StorageTestResult>('/system/storage/test-config', {
+    method: 'POST',
+    body: JSON.stringify(data),
+  });
 }
 
-export function listOss(params: { pageNum?: number; pageSize?: number; originalName?: string }) {
+export function listOss(params: {
+  pageNum?: number; pageSize?: number; originalName?: string; fileSuffix?: string; storageName?: string;
+}) {
   return requestTable<OssVo>('/system/oss/list', params as Record<string, string | number | undefined>);
 }
-export async function uploadOss(file: File) {
+export async function uploadOss(file: File, dir?: string): Promise<OssVo> {
   const form = new FormData();
   form.append('file', file);
+  if (dir && dir.trim()) form.append('dir', dir.trim());
   const headers = new Headers();
   const token = getAdminToken();
   if (token) headers.set('Authorization', `Bearer ${token}`);
   const res = await fetch('/system/oss/upload', { method: 'POST', headers, body: form });
-  const body = await res.json();
-  if (body.code !== 200) throw new Error(body.msg || '上传失败');
+  const text = await res.text();
+  let body: { code?: number; msg?: string; data?: OssVo } = {};
+  try { body = JSON.parse(text); } catch { /* nginx 413 等非 JSON 响应 */ }
+  if (!res.ok || body.code !== 200) {
+    const msg = body.msg || (res.status === 413 ? '文件超过大小限制（单文件最大 50MB）' : `上传失败（HTTP ${res.status}）`);
+    throw new Error(msg);
+  }
   return body.data as OssVo;
 }
 export function downloadOssUrl(ossId: number) {
   return adminRequest<string>(`/system/oss/download/${ossId}`);
+}
+/** 带后台 Bearer 读取文件流（用于在线预览与本地文件下载，避开跨域与登录态问题） */
+export async function fetchOssRaw(ossId: number): Promise<Blob> {
+  const headers = new Headers();
+  const token = getAdminToken();
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  const res = await fetch(`/system/oss/raw/${ossId}`, { headers });
+  if (!res.ok) {
+    let msg = `读取失败（HTTP ${res.status}）`;
+    try {
+      const j = await res.json();
+      if (j.msg) msg = j.msg;
+    } catch { /* 非 JSON 错误 */ }
+    throw new Error(msg);
+  }
+  return res.blob();
 }
 export function deleteOss(ids: number[]) {
   return adminRequest<void>(`/system/oss/${ids.join(',')}`, { method: 'DELETE' });

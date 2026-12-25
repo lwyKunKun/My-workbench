@@ -68,6 +68,7 @@ export type StorageConfig = {
   region?: string;
   bucketName?: string;
   publicRead?: boolean;
+  presignExpireMinutes?: number;
   pathStyle?: boolean;
   publicBaseUrl?: string;
   objectPrefix?: string;
@@ -77,6 +78,32 @@ export type StorageConfig = {
   hasSecret?: boolean;
   localPath?: string;
   remark?: string;
+  createTime?: string;
+};
+
+export type StorageActiveInfo = {
+  configured: boolean;
+  storageId?: number;
+  storageName?: string;
+  provider?: string;
+  bucketName?: string;
+  endpoint?: string;
+  publicRead?: boolean;
+  presignExpireMinutes?: number;
+  localRoot?: string | null;
+  localPath?: string | null;
+  message?: string;
+};
+
+export type StorageTestResult = {
+  ok?: boolean;
+  message?: string;
+  latencyMs?: number;
+  storageName?: string;
+  provider?: string;
+  path?: string;
+  endpoint?: string;
+  bucket?: string;
 };
 
 export type OssVo = {
@@ -85,6 +112,9 @@ export type OssVo = {
   originalName?: string;
   fileSuffix?: string;
   url?: string;
+  urlType?: 'local' | 'public' | 'presign' | string;
+  provider?: string;
+  presignExpireMinutes?: number;
   bucket?: string;
   size?: number;
   contentType?: string;
