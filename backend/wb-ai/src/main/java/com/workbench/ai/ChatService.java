@@ -3,6 +3,7 @@ package com.workbench.ai;
 import com.workbench.ai.tools.MemoryTools;
 import com.workbench.ai.tools.SkillTools;
 import com.workbench.ai.tools.ProjectTools;
+import com.workbench.ai.tools.TaskTools;
 import com.workbench.ai.tools.WriteTools;
 import com.workbench.application.authority.AuthorityService;
 import com.workbench.application.dispatch.DispatchService;
@@ -15,6 +16,9 @@ import com.workbench.domain.chat.ChatSessionRepository;
 import com.workbench.domain.memory.MemoryReader;
 import com.workbench.domain.memory.MemoryWriter;
 import com.workbench.domain.toolinv.ToolInvocationRepository;
+import com.workbench.domain.user.UserRepository;
+import com.workbench.infra.m4.TaskJpa;
+import com.workbench.infra.sys.SysUserJpa;
 import org.springframework.ai.chat.client.ChatClient;
 import org.springframework.ai.chat.messages.AssistantMessage;
 import org.springframework.ai.chat.messages.Message;
@@ -61,13 +65,17 @@ public class ChatService {
     private final ToolInvocationRepository toolInvocations;
     private final ProjectFsService projectFs;
     private final com.workbench.infra.ai.AiSkillJpa aiSkills;
+    private final TaskJpa tasks;
+    private final UserRepository sceneUsers;
+    private final SysUserJpa sysUsers;
 
     public ChatService(ChatClientManager clientManager, MemoryReader memory,
                        ChatSessionRepository sessions, ChatMessageRepository messages,
                        com.workbench.domain.scene.SceneRepository scenes,
                        AuthorityService authority, DispatchService dispatch, IdeasService ideas,
                        MemoryWriter memoryWriter, ToolInvocationRepository toolInvocations,
-                       ProjectFsService projectFs, com.workbench.infra.ai.AiSkillJpa aiSkills) {
+                       ProjectFsService projectFs, com.workbench.infra.ai.AiSkillJpa aiSkills,
+                       TaskJpa tasks, UserRepository sceneUsers, SysUserJpa sysUsers) {
         this.clientManager = clientManager;
         this.memory = memory;
         this.sessions = sessions;
@@ -80,6 +88,9 @@ public class ChatService {
         this.toolInvocations = toolInvocations;
         this.projectFs = projectFs;
         this.aiSkills = aiSkills;
+        this.tasks = tasks;
+        this.sceneUsers = sceneUsers;
+        this.sysUsers = sysUsers;
     }
 
     /** 新建场景会话（标题缺省用「场景名 · MM-dd HH:mm」），归属当前用户。 */
@@ -163,13 +174,14 @@ public class ChatService {
         WriteTools writeTools = new WriteTools(authority, dispatch, ideas,
                 memory, memoryWriter, tracer, sessionId, session.sceneId(), admin, callerId);
         ProjectTools projectTools = new ProjectTools(projectFs, session.sceneId(), tracer, admin);
+        TaskTools taskTools = new TaskTools(tasks, sceneUsers, sysUsers, tracer, callerId, admin);
 
         StringBuilder full = new StringBuilder();
         Flux<ChatEvent> tokens = clientManager.chatClient().prompt()
                 .system(system)
                 .messages(history)
                 .user(content)
-                .tools(readTools, writeTools, projectTools, skillTools(tracer))
+                .tools(readTools, writeTools, projectTools, skillTools(tracer), taskTools)
                 .stream()
                 .content()
                 .map(ChatEvent::token)
@@ -231,12 +243,13 @@ public class ChatService {
         WriteTools writeTools = new WriteTools(authority, dispatch, ideas,
                 memory, memoryWriter, tracer, sessionId, sceneId, admin, userId);
         ProjectTools projectTools = new ProjectTools(projectFs, sceneId, tracer, admin);
+        TaskTools taskTools = new TaskTools(tasks, sceneUsers, sysUsers, tracer, userId, admin);
 
         try {
             String answer = clientManager.chatClient().prompt()
                     .system(system)
                     .user(content)
-                    .tools(readTools, writeTools, projectTools, skillTools(tracer))
+                    .tools(readTools, writeTools, projectTools, skillTools(tracer), taskTools)
                     .call()
                     .content();
             String text = answer == null ? "" : answer.trim();
@@ -278,10 +291,11 @@ public class ChatService {
                 规矩：
                 1. 回答贴合身份卡的职责与口吻；进度/资产类问题先用 readProjectInfo 等工具查证，不要凭空编造
                 2. 写文件只走 writeMemoryFile：自己的地盘直写；共享板要等主人批准（系统会告诉你申请 id，批准前别重复发起）；别人的地盘和规则文件会拒绝——需要协作就走 createDispatch 派单，不要硬闯
-                3. 零散念头用 addIdea 先存下来
-                4. 本场景若绑定了项目目录（真实磁盘目录，如发票/代码仓库/书架），用 listProjectFiles / readProjectFile 浏览，
+                3. 零散念头用 addIdea 先存下来；可执行事项用 addTask 记入待办（与场景待办面板、后台任务管理同步）
+                4. 用户问待办清单用 listOpenTasks；完成/勾掉用 completeTask；改措辞用 updateTask
+                5. 本场景若绑定了项目目录（真实磁盘目录，如发票/代码仓库/书架），用 listProjectFiles / readProjectFile 浏览，
                    用 writeProjectFile / createProjectDir 整理（仅管理员）。干完活用 refreshHandoff 刷新 §〇 交接
-                5. 回答用简体中文，直接、先结论后原因
+                6. 回答用简体中文，直接、先结论后原因
                 """.formatted(sceneId, identity, project);
         String skillDir = skillDirectory();
         return skillDir.isEmpty() ? base : base + "\n\n── 可用技能（命中用途时先用 load_skill 加载正文再回答） ──\n" + skillDir;

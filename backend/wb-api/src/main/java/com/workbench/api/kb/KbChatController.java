@@ -32,18 +32,21 @@ public class KbChatController {
     private final WebSearchTool webSearchTool;
     private final KbSkillLoaderTool skillLoaderTool;
     private final KbSkillRegistry skillRegistry;
+    private final com.workbench.infra.m4.TaskJpa tasks;
     private final com.workbench.api.admin.AiUsageService usageService;
     private final RagProperties ragProperties;
 
     public KbChatController(KbVectorService vectors, AiChatModelResolver chatResolver,
                             WebSearchTool webSearchTool, KbSkillLoaderTool skillLoaderTool,
-                            KbSkillRegistry skillRegistry, com.workbench.api.admin.AiUsageService usageService,
+                            KbSkillRegistry skillRegistry, com.workbench.infra.m4.TaskJpa tasks,
+                            com.workbench.api.admin.AiUsageService usageService,
                             RagProperties ragProperties) {
         this.vectors = vectors;
         this.chatResolver = chatResolver;
         this.webSearchTool = webSearchTool;
         this.skillLoaderTool = skillLoaderTool;
         this.skillRegistry = skillRegistry;
+        this.tasks = tasks;
         this.usageService = usageService;
         this.ragProperties = ragProperties;
     }
@@ -54,6 +57,8 @@ public class KbChatController {
     public SseEmitter chat(@RequestBody ChatBody body) {
         // 登录校验：对话接口消耗模型额度，必须登录后使用（此前缺失，未登录也能调用）
         SecurityUtilsKb.login();
+        // 工具线程会丢 Sa-Token 上下文，请求级绑定 userId 给待办工具
+        final Long loginUserId = com.workbench.api.admin.SecurityUtils.getLoginUser().getUserId();
         if (body == null || !org.springframework.util.StringUtils.hasText(body.question())) {
             throw new ServiceException("问题不能为空");
         }
@@ -115,8 +120,9 @@ public class KbChatController {
             return emitter;
         }
 
-        // 空结果短路：不调用 LLM（联网搜索或 Skills 激活时跳过，否则模型没有机会调用工具）
-        if (hits.isEmpty() && !webSearch && !skillsActive) {
+        // 空结果短路：不调用 LLM（联网/Skills/任务工具可用时跳过，否则模型没有机会调用工具）
+        // 任务工具在 supportsToolCalling 时始终注入，故模型支持工具调用时也不可短路
+        if (hits.isEmpty() && !webSearch && !skillsActive && !resolved.supportsToolCalling()) {
             usageService.record(com.workbench.api.admin.AiUsageService.RecordCmd.of(
                     "kb_chat_answer", body.modelId(), null, 0L, 0L, 0L, 0L));
             try {
@@ -136,6 +142,10 @@ public class KbChatController {
         }
         if (skillsActive) {
             system.append(skillRegistry.catalog());
+        }
+        if (resolved.supportsToolCalling()) {
+            system.append("\n你可以调用 add_task / list_open_tasks / complete_task 管理用户的待办任务")
+                    .append("（与「待办」工作台、后台任务管理同步）。用户要记事、列待办、勾完成时优先用工具，不要只口头答应。");
         }
         String historyBlock = historyBlock(body.history());
         String promptText = context.isEmpty()
@@ -162,6 +172,9 @@ public class KbChatController {
             }
             if (skillsActive) {
                 promptSpec.tools(skillLoaderTool);
+            }
+            if (resolved.supportsToolCalling()) {
+                promptSpec.tools(new KbTaskTool(tasks, loginUserId));
             }
             promptSpec.stream()
                     .chatResponse()
