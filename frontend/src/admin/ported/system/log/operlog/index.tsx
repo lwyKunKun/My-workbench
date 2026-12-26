@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RotateCcw, Trash2, View } from 'lucide-react'
 import { toast } from 'sonner'
@@ -53,6 +53,7 @@ export function OperLogManagement() {
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [detailTarget, setDetailTarget] = useState<SysOperLog | null>(null)
   const [cleanOpen, setCleanOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ['operlog', pagination, search],
@@ -62,6 +63,11 @@ export function OperLogManagement() {
 
   const rows = data?.rows ?? []
   const total = data?.total ?? 0
+
+  // 翻页/筛选后清空选择，避免跨页误删看不见的行
+  useEffect(() => {
+    setSelectedIds([])
+  }, [pagination.pageNum, pagination.pageSize, search])
 
   const deleteMutation = useMutation({
     mutationFn: (ids: number[]) => deleteOperlog(ids),
@@ -91,7 +97,7 @@ export function OperLogManagement() {
           {selectedIds.length > 0 && (
             <Button
               variant='destructive'
-              onClick={() => deleteMutation.mutate(selectedIds)}
+              onClick={() => setDeleteOpen(true)}
             >
               <Trash2 />
               批量删除 ({selectedIds.length})
@@ -302,6 +308,19 @@ export function OperLogManagement() {
         destructive
         isLoading={cleanMutation.isPending}
         handleConfirm={() => cleanMutation.mutate()}
+      />
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title='批量删除'
+        desc={`将删除选中的 ${selectedIds.length} 条操作日志记录,该操作不可恢复。确定继续吗?`}
+        confirmText='删除'
+        destructive
+        isLoading={deleteMutation.isPending}
+        handleConfirm={() => {
+          if (selectedIds.length > 0) deleteMutation.mutate(selectedIds)
+          else setDeleteOpen(false)
+        }}
       />
     </PageShell>
   )

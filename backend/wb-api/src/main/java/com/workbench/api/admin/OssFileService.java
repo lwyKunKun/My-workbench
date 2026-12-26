@@ -253,10 +253,20 @@ public class OssFileService {
         for (Long id : ids) {
             SysOssEntity o = ossRepo.findById(id).orElse(null);
             if (o == null) continue;
-            SysStorageConfigEntity cfg = resolveStorageFor(o);
+            SysStorageConfigEntity cfg = null;
+            try {
+                cfg = resolveStorageFor(o);
+            } catch (Exception e) {
+                // 原存储配置已删除且无启用配置时降级为仅删记录，避免记录永久无法删除
+                log.warn("解析存储配置失败，跳过远端清理 ossId={}: {}", id, e.getMessage());
+            }
             if (cfg != null && "s3".equalsIgnoreCase(cfg.provider)) {
-                s3.deleteObject(cfg, o.fileName);
-            } else {
+                try {
+                    s3.deleteObject(cfg, o.fileName);
+                } catch (Exception e) {
+                    log.warn("删除远端对象失败 {}: {}", o.fileName, e.getMessage());
+                }
+            } else if (cfg != null) {
                 try {
                     Files.deleteIfExists(resolveLocalFile(o, cfg));
                 } catch (Exception e) {

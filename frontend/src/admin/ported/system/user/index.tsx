@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   Ellipsis,
@@ -74,6 +74,11 @@ export function UserManagement() {
 
   const rows = data?.rows ?? []
   const total = data?.total ?? 0
+
+  // 翻页/筛选后清空选择，避免批量删除数量与可见行不符或跨页误删
+  useEffect(() => {
+    setSelectedIds([])
+  }, [pagination.pageNum, pagination.pageSize, search])
 
   const statusMutation = useMutation({
     mutationFn: ({ userId, status }: { userId: number; status: '0' | '1' }) =>

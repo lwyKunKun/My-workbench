@@ -6,6 +6,7 @@ import com.workbench.common.core.TableDataInfo;
 import com.workbench.common.exception.ServiceException;
 import com.workbench.infra.m4.FlashNoteEntity;
 import com.workbench.infra.m4.FlashNoteJpa;
+import com.workbench.infra.m4.NoteCollectionItemJpa;
 import com.workbench.infra.m4.NoteLinkEntity;
 import com.workbench.infra.m4.NoteLinkJpa;
 import org.springframework.ai.chat.client.ChatClient;
@@ -32,11 +33,14 @@ public class FlashNoteService {
 
     private final FlashNoteJpa notes;
     private final NoteLinkJpa noteLinks;
+    private final NoteCollectionItemJpa collectionItems;
     private final AiChatModelResolver chatResolver;
 
-    public FlashNoteService(FlashNoteJpa notes, NoteLinkJpa noteLinks, AiChatModelResolver chatResolver) {
+    public FlashNoteService(FlashNoteJpa notes, NoteLinkJpa noteLinks, NoteCollectionItemJpa collectionItems,
+                            AiChatModelResolver chatResolver) {
         this.notes = notes;
         this.noteLinks = noteLinks;
+        this.collectionItems = collectionItems;
         this.chatResolver = chatResolver;
     }
 
@@ -165,11 +169,17 @@ public class FlashNoteService {
     @Transactional
     public void delete(List<Long> ids) {
         if (ids == null || ids.isEmpty()) return;
-        for (Long id : ids) noteLinks.deleteBySourceNoteId(id);
+        for (Long id : ids) {
+            noteLinks.deleteBySourceNoteId(id);
+            // 以被删笔记为目标的入链、专栏章节映射一并清理，避免死链与「笔记已删除」残留章节
+            noteLinks.deleteByTargetNoteId(id);
+            collectionItems.deleteByNoteId(id);
+        }
         notes.deleteAllById(ids);
     }
 
-    /** 逗号分隔批量删除（控制器用） */
+    /** 逗号分隔批量删除（控制器用）。事务必须加在这里：delete 由 this 调用，其注解不经过代理 */
+    @Transactional
     public void removeIds(String ids) {
         if (!StringUtils.hasText(ids)) return;
         delete(Arrays.stream(ids.split(",")).map(String::trim).filter(s -> !s.isEmpty())

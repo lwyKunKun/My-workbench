@@ -193,9 +193,12 @@ export function CacheMonitor() {
                     <button
                       key={key}
                       type='button'
-                      onClick={() =>
+                      onClick={() => {
+                        // 先切换选中键并清掉上一个键的旧值，避免新值返回前弹窗张冠李戴
+                        setSelectedKey(key)
+                        valueMutation.reset()
                         valueMutation.mutate({ name: cacheName, key })
-                      }
+                      }}
                       className={cn(
                         'block w-full truncate rounded px-2 py-1.5 text-start font-mono text-xs hover:bg-muted',
                         selectedKey === key && 'bg-muted font-medium'

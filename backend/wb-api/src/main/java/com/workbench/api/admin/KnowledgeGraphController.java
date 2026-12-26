@@ -59,7 +59,7 @@ public class KnowledgeGraphController {
     }
 
     @Log(title = "图谱节点", businessType = "INSERT")
-    @PostMapping("/graphs/{graphId}/nodes")
+    @PostMapping("/graphs/{graphId:\\d+}/nodes")
     public R<Map<String, Object>> addNode(@PathVariable Long graphId,
                                           @RequestBody Map<String, Object> body) {
         SecurityUtils.getLoginUser();
@@ -68,7 +68,7 @@ public class KnowledgeGraphController {
     }
 
     @Log(title = "图谱节点", businessType = "UPDATE")
-    @PutMapping("/graphs/{graphId}/nodes/{nodeId}")
+    @PutMapping("/graphs/{graphId:\\d+}/nodes/{nodeId:\\d+}")
     public R<Map<String, Object>> editNode(@PathVariable Long graphId, @PathVariable Long nodeId,
                                            @RequestBody Map<String, Object> body) {
         SecurityUtils.getLoginUser();
@@ -77,7 +77,7 @@ public class KnowledgeGraphController {
     }
 
     @Log(title = "图谱节点", businessType = "DELETE")
-    @DeleteMapping("/graphs/{graphId}/nodes/{nodeId}")
+    @DeleteMapping("/graphs/{graphId:\\d+}/nodes/{nodeId:\\d+}")
     public R<Void> removeNode(@PathVariable Long graphId, @PathVariable Long nodeId) {
         SecurityUtils.getLoginUser();
         graphs.deleteNode(graphId, nodeId);

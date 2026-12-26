@@ -56,6 +56,7 @@ public class M4ContentService {
     public void addRepo(GitHubRepoEntity g) {
         if (!StringUtils.hasText(g.repoUrl)) throw new ServiceException("仓库地址必填");
         if (!StringUtils.hasText(g.title)) throw new ServiceException("标题必填");
+        if (repos.existsByRepoUrl(g.repoUrl.trim())) throw new ServiceException("该仓库已在项目库中");
         if (g.sortOrder == null) g.sortOrder = 0;
         g.createTime = Instant.now();
         try { g.createBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
@@ -227,6 +228,7 @@ public class M4ContentService {
         if (ids == null) return;
         for (Long id : ids) {
             getTask(id); // 归属校验
+            reminders.deleteByTaskId(id); // 同步清理到期提醒，避免提醒列表残留已删任务的记录
             tasks.deleteById(id);
         }
     }

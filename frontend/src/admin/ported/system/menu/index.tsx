@@ -106,6 +106,9 @@ export function MenuManagement() {
       queryClient.invalidateQueries({ queryKey: ['menus'] })
       queryClient.invalidateQueries({ queryKey: ['menu-tree'] })
       queryClient.invalidateQueries({ queryKey: ['routers'] })
+      // ⌘K 命令面板数据源与详情缓存同步失效，避免还能搜到已删除的菜单
+      queryClient.invalidateQueries({ queryKey: ['admin-routers'] })
+      queryClient.invalidateQueries({ queryKey: ['menu'] })
     },
   })
 

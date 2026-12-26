@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Loader2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -40,6 +40,19 @@ export function FlashMergeDialog({
   const [editing, setEditing] = useState(false)
   // 默认不入库 RAG,需要时手动开启
   const [ragSync, setRagSync] = useState(false)
+
+  // 每次刚打开弹窗时清掉上次会话遗留的手改草稿，避免覆盖本次 AI 结果
+  const prevOpenRef = useRef(false)
+  useEffect(() => {
+    if (!open) {
+      prevOpenRef.current = false
+      return
+    }
+    if (prevOpenRef.current) return
+    prevOpenRef.current = true
+    setDraft({})
+    setRagSync(false)
+  }, [open])
 
   // gcTime=0:每次打开按所选 ids 重新发起 AI 整理
   const mergeQuery = useQuery({

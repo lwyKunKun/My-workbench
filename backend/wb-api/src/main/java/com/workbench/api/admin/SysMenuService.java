@@ -97,6 +97,7 @@ public class SysMenuService {
         if (menu.parentId != 0L && menus.findById(menu.parentId).isEmpty()) {
             throw new ServiceException("父菜单不存在");
         }
+        checkSiblingNameUnique(menu.menuName, menu.parentId, null);
         menu.createTime = Instant.now();
         menus.save(menu);
     }
@@ -109,6 +110,7 @@ public class SysMenuService {
             throw new ServiceException("上级菜单不能选择自己");
         }
         SysMenuEntity db = selectById(menu.menuId);
+        checkSiblingNameUnique(menu.menuName, menu.parentId == null ? 0L : menu.parentId, menu.menuId);
         db.menuName = menu.menuName;
         db.parentId = menu.parentId == null ? 0L : menu.parentId;
         db.orderNum = menu.orderNum == null ? 0 : menu.orderNum;
@@ -210,6 +212,15 @@ public class SysMenuService {
         if (TYPE_MENU.equals(menu.menuType) && !StringUtils.hasText(menu.path)) {
             throw new ServiceException("菜单路由 path 不能为空");
         }
+    }
+
+    /** 同一上级下菜单名称不允许重复（对齐 RuoYi checkMenuNameUnique） */
+    private void checkSiblingNameUnique(String menuName, Long parentId, Long excludeId) {
+        boolean dup = menus.findAll().stream().anyMatch(m ->
+                menuName.equals(m.menuName)
+                        && Objects.equals(m.parentId == null ? 0L : m.parentId, parentId == null ? 0L : parentId)
+                        && !Objects.equals(m.menuId, excludeId));
+        if (dup) throw new ServiceException("同级下已存在同名菜单「" + menuName + "」");
     }
 
     private List<SysMenuEntity> buildTree(List<SysMenuEntity> list) {

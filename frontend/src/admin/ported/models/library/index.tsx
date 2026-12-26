@@ -88,6 +88,8 @@ export function AiModelLibrary() {
     void queryClient.invalidateQueries({ queryKey: ['aiModels'] })
     void queryClient.invalidateQueries({ queryKey: ['aiFeatures'] })
     void queryClient.invalidateQueries({ queryKey: ['aiRuntimeOptions'] })
+    void queryClient.invalidateQueries({ queryKey: ['aiModel'] })
+    void queryClient.invalidateQueries({ queryKey: ['aiProvider'] })
   }
 
   const providerStatusMutation = useMutation({

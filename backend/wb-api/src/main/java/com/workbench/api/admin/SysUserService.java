@@ -126,6 +126,11 @@ public class SysUserService {
         if (sceneUsers.findByUsername(e.userName).isEmpty()) {
             String role = isAdminRemark(e) ? "admin" : "user";
             sceneUsers.save(new User(null, e.userName, hash, role, e.nickName, Instant.now()));
+        } else {
+            // 软删后重建同名用户：同步新密码/角色/昵称到场景账号，避免场景端仍是被删者的旧密码旧角色
+            var su = sceneUsers.findByUsername(e.userName).get();
+            String role = isAdminRemark(e) ? "admin" : "user";
+            sceneUsers.save(new User(su.id(), su.username(), hash, role, e.nickName, su.createdAt()));
         }
     }
 

@@ -178,6 +178,15 @@ public class KnowledgeGraphService {
         n.nodeType = body.get("nodeType") == null || !StringUtils.hasText(String.valueOf(body.get("nodeType")))
                 ? "BRANCH" : String.valueOf(body.get("nodeType"));
         applyNodeFields(n, body, true);
+        // 新增节点同样接收 parentId（与 updateNode 校验一致），否则"添加子分支"会静默丢失父节点导致画布上不可见
+        if (body.containsKey("parentId") && body.get("parentId") != null) {
+            Long pid = toLong(body.get("parentId"));
+            if (pid != null) {
+                KnowledgeNodeEntity p = nodes.findById(pid).orElseThrow(() -> new ServiceException("父节点不存在"));
+                if (!graphId.equals(p.graphId)) throw new ServiceException("父节点不属于该图谱");
+            }
+            n.parentId = pid;
+        }
         n.createTime = Instant.now();
         try { n.createBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
         return nodeVos(List.of(nodes.save(n))).get(0);

@@ -10,4 +10,6 @@ public interface TaskReminderJpa extends JpaRepository<TaskReminderEntity, Long>
     List<TaskReminderEntity> findByUserIdAndReadFlagOrderByCreateTimeDesc(Long userId, String readFlag);
 
     long countByUserIdAndReadFlag(Long userId, String readFlag);
+
+    void deleteByTaskId(Long taskId);
 }

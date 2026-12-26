@@ -162,6 +162,7 @@ export function KbDocumentManagement() {
       toast.success('删除成功')
       setDeleteTarget(null)
       queryClient.invalidateQueries({ queryKey: ['kbDocuments'] })
+      queryClient.invalidateQueries({ queryKey: ['kbQueueStatus'] })
     },
   })
 

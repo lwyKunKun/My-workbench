@@ -57,6 +57,9 @@ export function KbSpaceManagement() {
       toast.success('删除成功')
       setDeleteTarget(null)
       queryClient.invalidateQueries({ queryKey: ['kbSpaces'] })
+      // 删除空间会级联删其下文档，同步失效文档列表与队列状态缓存
+      queryClient.invalidateQueries({ queryKey: ['kbDocuments'] })
+      queryClient.invalidateQueries({ queryKey: ['kbQueueStatus'] })
     },
   })
 

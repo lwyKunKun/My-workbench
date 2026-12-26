@@ -55,6 +55,16 @@ import { AiSkillsPage } from '@/admin/ported/models/skills'
 import { TaskManagement } from '@/admin/ported/tasks'
 import { TasksWorkspace } from '@/admin/ported/tasks/workspace'
 import { TodayPage } from '@/admin/ported/today'
+import { Settings } from '@/admin/ported/settings'
+import { SettingsProfile } from '@/admin/ported/settings/profile'
+import { SettingsAppearance } from '@/admin/ported/settings/appearance'
+import { SettingsNotifications } from '@/admin/ported/settings/notifications'
+import { SettingsDisplay } from '@/admin/ported/settings/display'
+import { UnauthorizedError } from '@/admin/ported/errors/unauthorized-error'
+import { ForbiddenError } from '@/admin/ported/errors/forbidden'
+import { NotFoundError } from '@/admin/ported/errors/not-found-error'
+import { GeneralError } from '@/admin/ported/errors/general-error'
+import { MaintenanceError } from '@/admin/ported/errors/maintenance-error'
 import { useParams, useQueryState, useNavigate } from '@/admin/compat/router'
 import './styles/admin.css'
 
@@ -200,11 +210,25 @@ export default function AdminApp() {
           <BrowserRouter>
             <Routes>
               <Route path="/admin/login" element={<AdminLoginPage />} />
+              {/* 错误页（顶层全屏布局，不经 AdminLayout） */}
+              <Route path="/admin/401" element={<UnauthorizedError />} />
+              <Route path="/admin/403" element={<ForbiddenError />} />
+              <Route path="/admin/404" element={<NotFoundError />} />
+              <Route path="/admin/500" element={<GeneralError />} />
+              <Route path="/admin/503" element={<MaintenanceError />} />
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<AdminHomeRoute />} />
                 <Route path="today" element={<TodayPage />} />
                 <Route path="tasks" element={<TasksWorkspace />} />
-                <Route path="settings" element={<AdminPlaceholderPage title="偏好设置" />} />
+                <Route path="settings" element={<Settings />}>
+                  <Route index element={<SettingsProfile />} />
+                  <Route path="appearance" element={<SettingsAppearance />} />
+                  <Route
+                    path="notifications"
+                    element={<SettingsNotifications />}
+                  />
+                  <Route path="display" element={<SettingsDisplay />} />
+                </Route>
                 <Route path="notes/flash" element={<FlashNotesPage mode='flash' />} />
                 <Route path="notes/note" element={<NotesRoute />} />
                 <Route path="flash/flash" element={<FlashNotesPage mode='flash' />} />

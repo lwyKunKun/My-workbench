@@ -8,6 +8,8 @@ import org.springframework.data.repository.query.Param;
 
 public interface GitHubRepoJpa extends JpaRepository<GitHubRepoEntity, Long> {
 
+    boolean existsByRepoUrl(String repoUrl);
+
     @Query("""
         select g from GitHubRepoEntity g
         where (:keyword is null or :keyword = ''

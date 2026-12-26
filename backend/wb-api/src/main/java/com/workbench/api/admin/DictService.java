@@ -115,6 +115,10 @@ public class DictService {
             throw new ServiceException("类型/标签/值必填");
         }
         if (types.findByDictType(e.dictType).isEmpty()) throw new ServiceException("字典类型不存在");
+        // 同一字典类型下 dictValue 不允许重复，否则前端按值反查标签会产生歧义
+        if (data.findByDictTypeOrderBySortAscIdAsc(e.dictType).stream().anyMatch(d -> e.dictValue.equals(d.dictValue))) {
+            throw new ServiceException("该字典类型下已存在相同的键值「" + e.dictValue + "」");
+        }
         if (e.sort == null) e.sort = 0;
         if (!StringUtils.hasText(e.status)) e.status = Constants.NORMAL;
         e.createTime = Instant.now();

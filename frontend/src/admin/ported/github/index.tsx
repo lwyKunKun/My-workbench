@@ -84,6 +84,7 @@ export function GitHubRepoManagement({
 
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['githubRepos'] })
+    void queryClient.invalidateQueries({ queryKey: ['githubRepo'] })
   }
 
   const openCreate = () => {

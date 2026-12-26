@@ -58,6 +58,7 @@ export function DevTemplateManagement() {
       toast.success('删除成功')
       setDeleteTarget(null)
       queryClient.invalidateQueries({ queryKey: ['devTemplates'] })
+      queryClient.invalidateQueries({ queryKey: ['devTemplate'] })
     },
   })
 

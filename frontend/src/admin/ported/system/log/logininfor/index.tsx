@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { RotateCcw, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
@@ -34,6 +34,7 @@ export function LogininforManagement() {
   const [pagination, setPagination] = useState({ pageNum: 1, pageSize: 10 })
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [cleanOpen, setCleanOpen] = useState(false)
+  const [deleteOpen, setDeleteOpen] = useState(false)
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ['logininfor', pagination, search],
@@ -43,6 +44,11 @@ export function LogininforManagement() {
 
   const rows = data?.rows ?? []
   const total = data?.total ?? 0
+
+  // 翻页/筛选后清空选择，避免跨页误删看不见的行
+  useEffect(() => {
+    setSelectedIds([])
+  }, [pagination.pageNum, pagination.pageSize, search])
 
   const deleteMutation = useMutation({
     mutationFn: (ids: number[]) => deleteLogininfor(ids),
@@ -72,7 +78,7 @@ export function LogininforManagement() {
           {selectedIds.length > 0 && (
             <Button
               variant='destructive'
-              onClick={() => deleteMutation.mutate(selectedIds)}
+              onClick={() => setDeleteOpen(true)}
             >
               <Trash2 />
               批量删除 ({selectedIds.length})
@@ -236,6 +242,19 @@ export function LogininforManagement() {
         destructive
         isLoading={cleanMutation.isPending}
         handleConfirm={() => cleanMutation.mutate()}
+      />
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title='批量删除'
+        desc={`将删除选中的 ${selectedIds.length} 条登录日志记录,该操作不可恢复。确定继续吗?`}
+        confirmText='删除'
+        destructive
+        isLoading={deleteMutation.isPending}
+        handleConfirm={() => {
+          if (selectedIds.length > 0) deleteMutation.mutate(selectedIds)
+          else setDeleteOpen(false)
+        }}
       />
     </PageShell>
   )

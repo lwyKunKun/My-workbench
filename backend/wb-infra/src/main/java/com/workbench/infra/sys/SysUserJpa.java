@@ -11,6 +11,9 @@ import java.util.Optional;
 public interface SysUserJpa extends JpaRepository<SysUserEntity, Long> {
     Optional<SysUserEntity> findByUserNameAndDelFlag(String userName, String delFlag);
 
+    /** 同名软删行与新建行可并存（partial 唯一索引），场景端状态校验取最新一行判定 */
+    Optional<SysUserEntity> findFirstByUserNameOrderByUserIdDesc(String userName);
+
     Optional<SysUserEntity> findByPhonenumberAndDelFlag(String phonenumber, String delFlag);
 
     @Query("""

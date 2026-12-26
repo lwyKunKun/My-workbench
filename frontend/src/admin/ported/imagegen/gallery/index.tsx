@@ -79,7 +79,8 @@ export function ImageGenGallery() {
   const invalidate = () => {
     void queryClient.invalidateQueries({ queryKey: ['imageTasks'] })
     void queryClient.invalidateQueries({ queryKey: ['imageTasksTotal'] })
-    void queryClient.invalidateQueries({ queryKey: ['imageLatestBatch'] })
+    // 工作台画布按批次缓存，删除作品后同步失效，避免返回工作台仍显示已删图
+    void queryClient.invalidateQueries({ queryKey: ['imageBatch'] })
   }
 
   const generateMutation = useMutation({

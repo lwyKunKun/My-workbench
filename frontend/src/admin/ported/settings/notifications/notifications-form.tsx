@@ -1,8 +1,7 @@
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { Link } from '@/admin/compat/router'
-import { showSubmittedData } from '@/admin/pw-lib/show-submitted-data'
+import { toast } from 'sonner'
 import { Button } from '@/admin/components/ui/button'
 import { Checkbox } from '@/admin/components/ui/checkbox'
 import {
@@ -20,9 +19,7 @@ import { Switch } from '@/admin/components/ui/switch'
 const notificationsFormSchema = z.object({
   type: z.enum(['all', 'mentions', 'none'], {
     error: (iss) =>
-      iss.input === undefined
-        ? 'Please select a notification type.'
-        : undefined,
+      iss.input === undefined ? '请选择通知接收类型。' : undefined,
   }),
   mobile: z.boolean().default(false).optional(),
   communication_emails: z.boolean().default(false).optional(),
@@ -33,24 +30,44 @@ const notificationsFormSchema = z.object({
 
 type NotificationsFormValues = z.infer<typeof notificationsFormSchema>
 
-// This can come from your database or API.
-const defaultValues: Partial<NotificationsFormValues> = {
-  communication_emails: false,
-  marketing_emails: false,
-  social_emails: true,
-  security_emails: true,
+/** 偏好持久化到本机 localStorage，保存后刷新仍回显 */
+const STORAGE_KEY = 'wb_admin_notifications_prefs'
+
+function loadPrefs(): Partial<NotificationsFormValues> {
+  const fallback: Partial<NotificationsFormValues> = {
+    communication_emails: false,
+    marketing_emails: false,
+    social_emails: true,
+    security_emails: true,
+  }
+  if (typeof window === 'undefined') return fallback
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+    if (!raw) return fallback
+    const saved = JSON.parse(raw) as Partial<NotificationsFormValues>
+    return { ...fallback, ...saved }
+  } catch {
+    return fallback
+  }
 }
 
 export function NotificationsForm() {
   const form = useForm<NotificationsFormValues>({
     resolver: zodResolver(notificationsFormSchema),
-    defaultValues,
+    defaultValues: loadPrefs(),
   })
 
   return (
     <Form {...form}>
       <form
-        onSubmit={form.handleSubmit((data) => showSubmittedData(data))}
+        onSubmit={form.handleSubmit((data) => {
+          try {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+          } catch {
+            // localStorage 不可用时静默降级为仅本次会话生效
+          }
+          toast.success('通知偏好已保存（保存在本机）')
+        })}
         className='space-y-8'
       >
         <FormField
@@ -58,7 +75,7 @@ export function NotificationsForm() {
           name='type'
           render={({ field }) => (
             <FormItem className='relative space-y-3'>
-              <FormLabel>Notify me about...</FormLabel>
+              <FormLabel>接收哪些通知…</FormLabel>
               <FormControl>
                 <RadioGroup
                   onValueChange={field.onChange}
@@ -69,23 +86,21 @@ export function NotificationsForm() {
                     <FormControl>
                       <RadioGroupItem value='all' />
                     </FormControl>
-                    <FormLabel className='font-normal'>
-                      All new messages
-                    </FormLabel>
+                    <FormLabel className='font-normal'>全部新消息</FormLabel>
                   </FormItem>
                   <FormItem className='flex items-center'>
                     <FormControl>
                       <RadioGroupItem value='mentions' />
                     </FormControl>
                     <FormLabel className='font-normal'>
-                      Direct messages and mentions
+                      私信与提及我的消息
                     </FormLabel>
                   </FormItem>
                   <FormItem className='flex items-center'>
                     <FormControl>
                       <RadioGroupItem value='none' />
                     </FormControl>
-                    <FormLabel className='font-normal'>Nothing</FormLabel>
+                    <FormLabel className='font-normal'>不接收</FormLabel>
                   </FormItem>
                 </RadioGroup>
               </FormControl>
@@ -94,7 +109,7 @@ export function NotificationsForm() {
           )}
         />
         <div className='relative'>
-          <h3 className='mb-4 text-lg font-medium'>Email Notifications</h3>
+          <h3 className='mb-4 text-lg font-medium'>邮件通知</h3>
           <div className='space-y-4'>
             <FormField
               control={form.control}
@@ -102,11 +117,9 @@ export function NotificationsForm() {
               render={({ field }) => (
                 <FormItem className='flex flex-row items-center justify-between rounded-lg border p-4'>
                   <div className='space-y-0.5'>
-                    <FormLabel className='text-base'>
-                      Communication emails
-                    </FormLabel>
+                    <FormLabel className='text-base'>往来邮件</FormLabel>
                     <FormDescription>
-                      Receive emails about your account activity.
+                      接收账号动态相关的邮件。
                     </FormDescription>
                   </div>
                   <FormControl>
@@ -124,11 +137,9 @@ export function NotificationsForm() {
               render={({ field }) => (
                 <FormItem className='flex flex-row items-center justify-between rounded-lg border p-4'>
                   <div className='space-y-0.5'>
-                    <FormLabel className='text-base'>
-                      Marketing emails
-                    </FormLabel>
+                    <FormLabel className='text-base'>推广邮件</FormLabel>
                     <FormDescription>
-                      Receive emails about new products, features, and more.
+                      接收新功能、新产品等推广邮件。
                     </FormDescription>
                   </div>
                   <FormControl>
@@ -146,9 +157,9 @@ export function NotificationsForm() {
               render={({ field }) => (
                 <FormItem className='flex flex-row items-center justify-between rounded-lg border p-4'>
                   <div className='space-y-0.5'>
-                    <FormLabel className='text-base'>Social emails</FormLabel>
+                    <FormLabel className='text-base'>社交邮件</FormLabel>
                     <FormDescription>
-                      Receive emails for friend requests, follows, and more.
+                      接收好友申请、关注等社交动态邮件。
                     </FormDescription>
                   </div>
                   <FormControl>
@@ -166,9 +177,9 @@ export function NotificationsForm() {
               render={({ field }) => (
                 <FormItem className='flex flex-row items-center justify-between rounded-lg border p-4'>
                   <div className='space-y-0.5'>
-                    <FormLabel className='text-base'>Security emails</FormLabel>
+                    <FormLabel className='text-base'>安全邮件</FormLabel>
                     <FormDescription>
-                      Receive emails about your account activity and security.
+                      接收账号安全相关邮件（始终开启）。
                     </FormDescription>
                   </div>
                   <FormControl>
@@ -196,24 +207,15 @@ export function NotificationsForm() {
                 />
               </FormControl>
               <div className='space-y-1 leading-none'>
-                <FormLabel>
-                  Use different settings for my mobile devices
-                </FormLabel>
+                <FormLabel>为移动设备使用不同的通知设置</FormLabel>
                 <FormDescription>
-                  You can manage your mobile notifications in the{' '}
-                  <Link
-                    to='/settings'
-                    className='underline decoration-dashed underline-offset-4 hover:decoration-solid'
-                  >
-                    mobile settings
-                  </Link>{' '}
-                  page.
+                  可在设备上单独管理移动端通知。
                 </FormDescription>
               </div>
             </FormItem>
           )}
         />
-        <Button type='submit'>Update notifications</Button>
+        <Button type='submit'>保存通知偏好</Button>
       </form>
     </Form>
   )

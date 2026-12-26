@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
-import { showSubmittedData } from '@/admin/pw-lib/show-submitted-data'
+import { toast } from 'sonner'
 import { Button } from '@/admin/components/ui/button'
 import { Checkbox } from '@/admin/components/ui/checkbox'
 import {
@@ -17,53 +17,75 @@ import {
 const items = [
   {
     id: 'recents',
-    label: 'Recents',
+    label: '最近使用',
   },
   {
     id: 'home',
-    label: 'Home',
+    label: '首页',
   },
   {
     id: 'applications',
-    label: 'Applications',
+    label: '应用',
   },
   {
     id: 'desktop',
-    label: 'Desktop',
+    label: '桌面',
   },
   {
     id: 'downloads',
-    label: 'Downloads',
+    label: '下载',
   },
   {
     id: 'documents',
-    label: 'Documents',
+    label: '文档',
   },
 ] as const
 
 const displayFormSchema = z.object({
   items: z.array(z.string()).refine((value) => value.some((item) => item), {
-    message: 'You have to select at least one item.',
+    message: '至少选择一项。',
   }),
 })
 
 type DisplayFormValues = z.infer<typeof displayFormSchema>
 
-// This can come from your database or API.
-const defaultValues: Partial<DisplayFormValues> = {
-  items: ['recents', 'home'],
+/** 显示偏好持久化到本机 localStorage，保存后刷新仍回显 */
+const STORAGE_KEY = 'wb_admin_display_prefs'
+
+function loadPrefs(): Partial<DisplayFormValues> {
+  const fallback: Partial<DisplayFormValues> = {
+    items: ['recents', 'home'],
+  }
+  if (typeof window === 'undefined') return fallback
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEY)
+    if (!raw) return fallback
+    const saved = JSON.parse(raw) as Partial<DisplayFormValues>
+    return Array.isArray(saved.items) && saved.items.length > 0
+      ? saved
+      : fallback
+  } catch {
+    return fallback
+  }
 }
 
 export function DisplayForm() {
   const form = useForm<DisplayFormValues>({
     resolver: zodResolver(displayFormSchema),
-    defaultValues,
+    defaultValues: loadPrefs(),
   })
 
   return (
     <Form {...form}>
       <form
-        onSubmit={form.handleSubmit((data) => showSubmittedData(data))}
+        onSubmit={form.handleSubmit((data) => {
+          try {
+            window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+          } catch {
+            // localStorage 不可用时静默降级为仅本次会话生效
+          }
+          toast.success('显示偏好已保存（保存在本机）')
+        })}
         className='space-y-8'
       >
         <FormField
@@ -72,9 +94,9 @@ export function DisplayForm() {
           render={() => (
             <FormItem>
               <div className='mb-4'>
-                <FormLabel className='text-base'>Sidebar</FormLabel>
+                <FormLabel className='text-base'>侧边栏</FormLabel>
                 <FormDescription>
-                  Select the items you want to display in the sidebar.
+                  选择要在侧边栏中展示的项目。
                 </FormDescription>
               </div>
               {items.map((item) => (
@@ -114,7 +136,7 @@ export function DisplayForm() {
             </FormItem>
           )}
         />
-        <Button type='submit'>Update display</Button>
+        <Button type='submit'>保存显示偏好</Button>
       </form>
     </Form>
   )

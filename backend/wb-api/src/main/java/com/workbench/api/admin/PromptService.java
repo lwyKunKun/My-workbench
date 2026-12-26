@@ -113,6 +113,9 @@ public class PromptService {
     public void addPrompt(PromptInfoEntity p) {
         if (!StringUtils.hasText(p.title)) throw new ServiceException("标题必填");
         if (!StringUtils.hasText(p.content)) throw new ServiceException("内容必填");
+        if (p.categoryId != null && !categories.existsById(p.categoryId)) {
+            throw new ServiceException("所属分类不存在");
+        }
         if (p.promptType == null) p.promptType = "text";
         if (p.source == null) p.source = "original";
         if (!StringUtils.hasText(p.isPublic)) p.isPublic = "0";

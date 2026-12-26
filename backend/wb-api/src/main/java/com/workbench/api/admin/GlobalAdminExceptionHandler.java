@@ -25,4 +25,10 @@ public class GlobalAdminExceptionHandler {
     public R<Void> handleNotLogin(NotLoginException e) {
         return R.fail(HttpStatus.UNAUTHORIZED, "请先登录");
     }
+
+    /** 批量删除 {ids} 等路径参数含非数字时返回业务提示，而非裸 500 */
+    @ExceptionHandler(NumberFormatException.class)
+    public R<Void> handleNumberFormat(NumberFormatException e) {
+        return R.fail(HttpStatus.BAD_REQUEST, "ID 格式不正确");
+    }
 }

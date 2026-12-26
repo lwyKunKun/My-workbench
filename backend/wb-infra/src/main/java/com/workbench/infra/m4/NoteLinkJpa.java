@@ -10,4 +10,6 @@ public interface NoteLinkJpa extends JpaRepository<NoteLinkEntity, Long> {
     List<NoteLinkEntity> findByTargetNoteId(Long targetNoteId);
 
     void deleteBySourceNoteId(Long sourceNoteId);
+
+    void deleteByTargetNoteId(Long targetNoteId);
 }

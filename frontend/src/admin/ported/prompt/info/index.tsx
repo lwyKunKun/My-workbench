@@ -78,6 +78,7 @@ export function PromptManagement() {
       toast.success('删除成功')
       setDeleteTarget(null)
       queryClient.invalidateQueries({ queryKey: ['prompts'] })
+      queryClient.invalidateQueries({ queryKey: ['prompt'] })
     },
   })
 
