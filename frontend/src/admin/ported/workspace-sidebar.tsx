@@ -1,6 +1,8 @@
 import { Link, useLocation, useNavigate, resolvePath } from '@/admin/compat/router'
 import {
   Blocks,
+  BookOpen,
+  Brain,
   CalendarCheck,
   FileText,
   FolderGit2,
@@ -9,6 +11,7 @@ import {
   Library,
   ListTodo,
   Network,
+  Receipt,
   RotateCcw,
   Search,
   Terminal,
@@ -111,6 +114,24 @@ const pageLinks: Array<{
     title: '控制台',
     description: '服务器与运行状态',
     icon: Gauge,
+  },
+  {
+    to: '/life/property-fees',
+    title: '物业费档案',
+    description: '发票归档与浏览',
+    icon: Receipt,
+  },
+  {
+    to: '/life/reading',
+    title: '阅读',
+    description: '书架与阅读进度',
+    icon: BookOpen,
+  },
+  {
+    to: '/knowledge/wiki',
+    title: '个人 Wiki',
+    description: '知识目录与入库检索',
+    icon: Brain,
   },
 ]
 

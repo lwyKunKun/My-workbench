@@ -57,6 +57,9 @@ import { TasksWorkspace } from '@/admin/ported/tasks/workspace'
 import { TodayPage } from '@/admin/ported/today'
 import { Settings } from '@/admin/ported/settings'
 import { SettingsProfile } from '@/admin/ported/settings/profile'
+import { PropertyFeesPage } from '@/admin/ported/life/property-fees'
+import { ReadingPage } from '@/admin/ported/life/reading'
+import { WikiPage } from '@/admin/ported/knowledge/wiki'
 import { SettingsAppearance } from '@/admin/ported/settings/appearance'
 import { SettingsNotifications } from '@/admin/ported/settings/notifications'
 import { SettingsDisplay } from '@/admin/ported/settings/display'
@@ -235,6 +238,10 @@ export default function AdminApp() {
                   />
                   <Route path="display" element={<SettingsDisplay />} />
                 </Route>
+                {/* 生活 / 知识工作台（场景内容迁入） */}
+                <Route path="life/property-fees" element={<PropertyFeesPage />} />
+                <Route path="life/reading" element={<ReadingPage />} />
+                <Route path="knowledge/wiki" element={<WikiPage />} />
                 <Route path="notes/flash" element={<FlashNotesPage mode='flash' />} />
                 <Route path="notes/note" element={<NotesRoute />} />
                 <Route path="flash/flash" element={<FlashNotesPage mode='flash' />} />

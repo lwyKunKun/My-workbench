@@ -194,6 +194,13 @@ personal-work 用裸 nacos-client + `Data ID = personal-work.yml`。workbench **
 
 - 场景 Chat vs 知识问答：短期两套入口并存；中期场景 Chat 可挂可选 RAG 工具。
 - IdeasPanel ↔ 闪念/笔记：保留场景 Ideas，admin 闪念为另一入口或日后统一数据源。
+### 场景内容迁入工作台（2026-12-26 P0 落地）
+
+- **生活 / 知识三页**已进 `/admin` 工作台（双布局工作台路径）：`/admin/life/property-fees` 物业费档案、`/admin/life/reading` 阅读、`/admin/knowledge/wiki` 个人 Wiki；侧栏 WorkspaceSidebar 直达。
+- 后端 BFF `LifeWorkspaceController`（`/life/**`，Sa-Token 拦截已加）：物业费/wiki 目录浏览复用 `ProjectFsService`（scene project_root，只读）；阅读书架复用 `BookshelfService`，**真源已改为 reading 场景 project_root（Obsidian 05-Bookshelf）优先**，books-dir 仅回退。
+- 个人 Wiki：固定知识库空间「个人 Wiki」自动创建（`/life/wiki/ingest?subdir=wiki|raw|kb`，按内容 hash 幂等）；入库需 `WB_EMBEDDING_*`，未配置时报 failed 并给错误明细（不阻断目录浏览）。
+- nginx/vite 代理已加 `/life` 前缀。场景壳原入口保留（P2 再收口）；AI 工具内嵌（P1）后置。
+
 - TodoPanel ↔ 任务：**已统一（2026-12-26）**。场景「命令」场景的待办面板直连 `pw_task` 单一真源（`/api/scene-task`，JWT 鉴权，username→sys_user 桥接取 user_id；自注册未建后台账号的用户会收到明确提示）；面板显示未完成 + 近 3 天完成，勾选完成/取消与后台 status/completedTime 同步，后台建的任务带「后」来源标。注意：AI 共享板 `_待办.md` 不再是面板数据源（WriteTools 提示词已去掉该示例）；AI 直接写任务的工具可作为后续增强。
 - 个人中心自助维护：`/system/profile`（改昵称，同步场景 displayName）与 `/system/profile/password`（验旧密码改密，后台+场景两侧密码同步生效）；偏好设置「个人信息」页提供表单。getInfo 的昵称实时读库覆盖 Sa-Token 会话快照，改昵称后侧栏/头部立即刷新。
 

@@ -15,9 +15,11 @@ import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 /**
- * 书架（阅读场景）—— 数据是书条目目录（workbench.books-dir）下的书条目 md，
+ * 书架（阅读场景）—— 数据是书条目目录下的书条目 md，
  * frontmatter 标量字段：title / author / status（在读·想读·已读完）/ totalPage / currentPage /
  * startDate / endDate / cover。只读展示 + 更新进度（写回 frontmatter 的 currentPage）。
+ *
+ * 真源优先级：reading 场景绑定的 project_root（Obsidian 书架）> workbench.books-dir 配置。
  */
 @Service
 public class BookshelfService {
@@ -33,11 +35,28 @@ public class BookshelfService {
     private static final Pattern PAGE_LINE = Pattern.compile("(?m)^currentPage:\\s*(\\d+)\\s*$");
 
     private final Path dir;
+    private final com.workbench.domain.scene.SceneRepository scenes;
 
-    public BookshelfService(@Value("${workbench.books-dir}") String booksDir) {
-        String p = booksDir.startsWith("~")
-                ? System.getProperty("user.home") + booksDir.substring(1) : booksDir;
-        this.dir = Path.of(p);
+    public BookshelfService(@Value("${workbench.books-dir}") String booksDir,
+                            com.workbench.domain.scene.SceneRepository scenes) {
+        this.scenes = scenes;
+        Path configured = Path.of(expandHome(booksDir));
+        Path resolved = configured;
+        try {
+            var reading = scenes.findById("reading");
+            if (reading.isPresent() && reading.get().projectRoot() != null
+                    && !reading.get().projectRoot().isBlank()) {
+                resolved = Path.of(expandHome(reading.get().projectRoot()));
+            }
+        } catch (Exception ignored) {
+            // 场景表不可用时回退配置目录
+        }
+        this.dir = resolved;
+    }
+
+    private static String expandHome(String p) {
+        return p != null && p.startsWith("~")
+                ? System.getProperty("user.home") + p.substring(1) : p;
     }
 
     /** 全部书籍按状态分组（在读 / 想读 / 已读完 / 其它）+ 计数。 */

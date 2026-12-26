@@ -50,7 +50,10 @@ export default function AdminLayout() {
       p === '/admin/task' ||
       p.startsWith('/admin/task/') ||
       p.startsWith('/admin/security/vault') ||
-      p.startsWith('/admin/vault')
+      p.startsWith('/admin/vault') ||
+      // 生活 / 知识工作台页（物业费 / 阅读 / 个人 Wiki）
+      p.startsWith('/admin/life/') ||
+      p.startsWith('/admin/knowledge/wiki')
     )
   }, [location.pathname])
   const routersQuery = useQuery({
