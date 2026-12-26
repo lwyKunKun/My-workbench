@@ -27,6 +27,7 @@ import {
   Share2,
   Sparkles,
   SquarePen,
+  Terminal,
   Timer,
   Upload,
   User,
@@ -68,6 +69,7 @@ export const ICON_BY_NAME: Record<string, LucideIcon> = {
   example: Images,
   component: Boxes,
   skill: Sparkles,
+  terminal: Terminal,
   logininfor: LogIn,
   form: SquarePen,
 }
