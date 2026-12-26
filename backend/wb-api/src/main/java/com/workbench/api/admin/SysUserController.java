@@ -54,7 +54,9 @@ public class SysUserController {
                 body.get("phonenumber"),
                 body.get("password"),
                 body.get("status"),
-                body.get("remark"));
+                body.get("remark"),
+                body.get("email"),
+                body.get("sex"));
         return R.ok();
     }
 
@@ -64,12 +66,7 @@ public class SysUserController {
         requireLogin();
         Long userId = toLong(body.get("userId"));
         if (userId == null) throw new ServiceException("userId 必填");
-        users.update(
-                userId,
-                str(body.get("nickName")),
-                str(body.get("phonenumber")),
-                str(body.get("status")),
-                str(body.get("remark")));
+        users.updateByBody(userId, body);
         return R.ok();
     }
 

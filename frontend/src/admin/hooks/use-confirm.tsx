@@ -45,12 +45,12 @@ export function useConfirm() {
         if (!open) close(false)
       }}
       title={pending?.title ?? ''}
-      description={pending?.description}
+      desc={(pending?.description ?? '') as React.JSX.Element | string}
       confirmText={pending?.confirmText ?? '确定'}
-      cancelText={pending?.cancelText ?? '取消'}
+      cancelBtnText={pending?.cancelText ?? '取消'}
       destructive={pending?.destructive ?? true}
-      loading={loading}
-      onConfirm={() => {
+      isLoading={loading}
+      handleConfirm={() => {
         close(true)
       }}
     />

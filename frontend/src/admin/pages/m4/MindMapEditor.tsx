@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import MindElixir, { type MindElixirData } from 'mind-elixir'
 import { exportImageBlob } from '@mind-elixir/export-mindmap'
 import 'mind-elixir/style.css'
@@ -7,77 +7,130 @@ import { Button } from '@/admin/components/ui/button'
 import { Input } from '@/admin/components/ui/input'
 import { addMindMap, getMindMap, mapDataToOutline, updateMindMap, type MindMap } from '../../api/mindmap'
 
+const EMPTY_META: Partial<MindMap> = {
+  title: '未命名导图',
+  summary: '',
+  tags: '',
+  syncRag: '0',
+}
+
 /**
  * 全屏思维导图编辑器（mind-elixir 6）：
  * 操作即自动保存（防抖 1.2s）；支持导出 JSON / Markdown 大纲。
+ * 兼容列表页跳转的 ?id= 查询参数与路径 :id 参数。
  */
 export default function MindMapEditor() {
-  const { id } = useParams()
+  const { id: pathId } = useParams()
+  const [searchParams] = useSearchParams()
+  const queryId = searchParams.get('id')
+  const rawId = pathId ?? queryId
+  const mapId = rawId && /^\d+$/.test(rawId) ? Number(rawId) : null
   const nav = useNavigate()
   const elRef = useRef<HTMLDivElement | null>(null)
   const instanceRef = useRef<MindElixir | null>(null)
-  const [meta, setMeta] = useState<Partial<MindMap>>({
-    title: '未命名导图',
-    summary: '',
-    tags: '',
-    syncRag: '0',
-  })
+  const [meta, setMeta] = useState<Partial<MindMap>>({ ...EMPTY_META })
   const [saveState, setSaveState] = useState<'idle' | 'saving' | 'saved'>('idle')
+  const metaRef = useRef<Partial<MindMap>>({ ...EMPTY_META })
   const dirtyRef = useRef(false)
+  const savingRef = useRef(false)
+  const pendingRef = useRef(false)
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
-  const mapIdRef = useRef<number | null>(id ? Number(id) : null)
-
-  const save = useCallback(async () => {
+  const mapIdRef = useRef<number | null>(mapId)
+  /** 真正落库：始终读取最新 metaRef，避免防抖/监听器闭包捕获旧标题与摘要 */
+  const persist = useCallback(async (silent = false) => {
     const instance = instanceRef.current
     if (!instance) return
-    setSaveState('saving')
+    if (!silent) setSaveState('saving')
+    dirtyRef.current = false
     const mapData = instance.getDataString()
     const nodeCount: number = countTopics(instance.nodeData as unknown as TopicNode)
-    const payload = { ...meta, mapData, nodeCount }
+    const payload = { ...metaRef.current, mapData, nodeCount }
     try {
       if (mapIdRef.current) {
         const saved = await updateMindMap({ id: mapIdRef.current, ...payload })
         mapIdRef.current = saved.id ?? mapIdRef.current
       } else {
         const saved = await addMindMap(payload)
-        mapIdRef.current = saved.id ?? mapIdRef.current
+        if (saved.id != null) {
+          mapIdRef.current = saved.id
+          // 仅更新浏览器地址栏（不触发路由 state 变化与画布重载），刷新/分享链接可找回该图
+          const url = new URL(window.location.href)
+          url.searchParams.set('id', String(saved.id))
+          window.history.replaceState(window.history.state, '', url.toString())
+        }
       }
-      setSaveState('saved')
+      if (!silent) setSaveState('saved')
     } catch (e) {
-      setSaveState('idle')
-      window.alert(String(e instanceof Error ? e.message : e))
+      dirtyRef.current = true
+      if (!silent) {
+        setSaveState('idle')
+        window.alert(String(e instanceof Error ? e.message : e))
+      }
     }
-  }, [meta])
+  }, [])
+
+  const scheduleSaveRef = useRef<() => void>(() => {})
+
+  /** 串行保存：保存期间产生的修改在完成后补存一次 */
+  const save = useCallback(async () => {
+    if (timerRef.current) {
+      clearTimeout(timerRef.current)
+      timerRef.current = null
+    }
+    if (savingRef.current) {
+      pendingRef.current = true
+      return
+    }
+    savingRef.current = true
+    try {
+      await persist()
+    } finally {
+      savingRef.current = false
+      if (pendingRef.current || dirtyRef.current) {
+        pendingRef.current = false
+        scheduleSaveRef.current()
+      }
+    }
+  }, [persist])
 
   /** 操作后 1.2s 防抖自动保存 */
   const scheduleSave = useCallback(() => {
     dirtyRef.current = true
     if (timerRef.current) clearTimeout(timerRef.current)
     timerRef.current = setTimeout(() => {
+      timerRef.current = null
       if (dirtyRef.current) void save()
-      dirtyRef.current = false
     }, 1200)
   }, [save])
+  scheduleSaveRef.current = scheduleSave
 
   useEffect(() => {
     let cancelled = false
+    mapIdRef.current = mapId
+    dirtyRef.current = false
+    metaRef.current = { ...EMPTY_META }
+    setMeta({ ...EMPTY_META })
+
     async function boot() {
-      let data: string
-      if (mapIdRef.current) {
-        const m = await getMindMap(mapIdRef.current!)
+      let data = ''
+      let nextMeta: Partial<MindMap> = { ...EMPTY_META }
+      if (mapId) {
+        const m = await getMindMap(mapId)
         if (cancelled) return
-        setMeta({
+        nextMeta = {
           title: m.title,
           summary: m.summary ?? '',
           tags: m.tags ?? '',
           syncRag: m.syncRag ?? '0',
-        })
+        }
         data = m.mapData ?? ''
-      } else {
-        data = ''
       }
       if (cancelled || !elRef.current) return
+      metaRef.current = nextMeta
+      setMeta(nextMeta)
+      dirtyRef.current = false
 
+      if (elRef.current) elRef.current.innerHTML = ''
       const instance = new MindElixir({
         el: elRef.current,
         direction: MindElixir.SIDE,
@@ -94,21 +147,41 @@ export default function MindMapEditor() {
         ? (JSON.parse(data) as MindElixirData)
         : (MindElixir.new('中心主题') as MindElixirData)
       instance.init(initData)
-      instance.bus.addListener('operation', () => scheduleSave())
+      instance.bus.addListener('operation', () => scheduleSaveRef.current())
       instanceRef.current = instance
     }
     void boot().catch((e) => window.alert(String(e instanceof Error ? e.message : e)))
     return () => {
       cancelled = true
-      if (timerRef.current) clearTimeout(timerRef.current)
+      if (timerRef.current) {
+        clearTimeout(timerRef.current)
+        timerRef.current = null
+      }
+      // 切换导图或离开页面前，把最后 1.2s 内未落库的修改立即保存（使用卸载前的实例快照）
+      const inst = instanceRef.current
+      if (dirtyRef.current && inst) {
+        const mapData = inst.getDataString()
+        const payload = {
+          ...metaRef.current,
+          mapData,
+          nodeCount: countTopics(inst.nodeData as unknown as TopicNode),
+        }
+        const idAtLeave = mapIdRef.current
+        if (idAtLeave) {
+          void updateMindMap({ id: idAtLeave, ...payload }).catch(() => {})
+        } else {
+          void addMindMap(payload).catch(() => {})
+        }
+      }
       instanceRef.current = null
+      dirtyRef.current = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [mapId, persist])
 
   /** meta 变更（标题/摘要等）也触发防抖保存 */
   const onMetaChange = (patch: Partial<MindMap>) => {
-    setMeta((m) => ({ ...m, ...patch }))
+    metaRef.current = { ...metaRef.current, ...patch }
+    setMeta(metaRef.current)
     scheduleSave()
   }
 

@@ -48,8 +48,9 @@ public class PromptInfoEntity {
     public Instant updateTime;
 
     /** 编辑回显/提交的关联数据（非表字段） */
+    // 默认为 null 以区分「请求未携带该子表」（保留原数据）与「传了空数组」（清空重建）
     @Transient
-    public List<PromptImageEntity> images = new ArrayList<>();
+    public List<PromptImageEntity> images;
     @Transient
-    public List<PromptLinkEntity> links = new ArrayList<>();
+    public List<PromptLinkEntity> links;
 }

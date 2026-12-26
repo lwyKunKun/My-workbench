@@ -18,6 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.Instant;
+import java.util.Map;
 import java.util.Arrays;
 import java.util.List;
 
@@ -62,21 +63,43 @@ public class M4ContentService {
     }
 
     @Transactional
+    public GitHubRepoEntity repoEntityFromMap(Map<String, Object> body) {
+        GitHubRepoEntity e = new GitHubRepoEntity();
+        if (body.get("id") != null) e.id = Long.valueOf(String.valueOf(body.get("id")));
+        if (body.get("stars") instanceof Number n) e.stars = n.intValue();
+        if (body.get("sortOrder") instanceof Number n) e.sortOrder = n.intValue();
+        if (body.get("repoUrl") != null) e.repoUrl = String.valueOf(body.get("repoUrl"));
+        if (body.get("title") != null) e.title = String.valueOf(body.get("title"));
+        if (body.get("owner") != null) e.owner = String.valueOf(body.get("owner"));
+        if (body.get("repoName") != null) e.repoName = String.valueOf(body.get("repoName"));
+        if (body.get("description") != null) e.description = String.valueOf(body.get("description"));
+        if (body.get("language") != null) e.language = String.valueOf(body.get("language"));
+        if (body.get("tags") != null) e.tags = String.valueOf(body.get("tags"));
+        if (body.get("readmeContent") != null) e.readmeContent = String.valueOf(body.get("readmeContent"));
+        if (body.get("syncRag") != null) e.syncRag = String.valueOf(body.get("syncRag"));
+        if (body.get("remark") != null) e.remark = String.valueOf(body.get("remark"));
+        return e;
+    }
+
     public void updateRepo(GitHubRepoEntity g) {
+        updateRepo(g, null);
+    }
+
+    public void updateRepo(GitHubRepoEntity g, java.util.Set<String> present) {
         if (g.id == null) throw new ServiceException("id 必填");
         GitHubRepoEntity db = getRepo(g.id);
         if (StringUtils.hasText(g.repoUrl)) db.repoUrl = g.repoUrl.trim();
         if (StringUtils.hasText(g.title)) db.title = g.title.trim();
-        db.owner = g.owner;
-        db.repoName = g.repoName;
-        db.description = g.description;
-        db.language = g.language;
+        if (present == null || present.contains("owner")) db.owner = g.owner;
+        if (present == null || present.contains("repoName")) db.repoName = g.repoName;
+        if (present == null || present.contains("description")) db.description = g.description;
+        if (present == null || present.contains("language")) db.language = g.language;
         if (g.stars != null) db.stars = g.stars;
-        db.tags = g.tags;
-        if (g.readmeContent != null) db.readmeContent = g.readmeContent;
+        if (present == null || present.contains("tags")) db.tags = g.tags;
+        if (present == null || present.contains("readmeContent")) db.readmeContent = g.readmeContent;
         if (g.syncRag != null && g.syncRag.matches("[01]")) db.syncRag = g.syncRag;
         if (g.sortOrder != null) db.sortOrder = g.sortOrder;
-        db.remark = g.remark;
+        if (present == null ? g.remark != null : present.contains("remark")) db.remark = g.remark;
         db.updateTime = Instant.now();
         try { db.updateBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
         repos.save(db);
@@ -91,12 +114,21 @@ public class M4ContentService {
 
     /** 任务按当前登录人隔离（admin 不强制看全部，与场景语义一致按人归户） */
     public TableDataInfo<TaskEntity> pageTasks(String status, String priority, String keyword,
-                                               int pageNum, int pageSize) {
+                                               String scope, int pageNum, int pageSize) {
         Long userId = SecurityUtils.getLoginUser().getUserId();
         int pn = Math.max(pageNum, 1);
         int ps = Math.min(Math.max(pageSize, 1), 100);
-        Page<TaskEntity> page = tasks.search(userId, n(status), n(priority), n(keyword),
-                PageRequest.of(pn - 1, ps));
+        java.time.LocalDate today = java.time.LocalDate.now();
+        Page<TaskEntity> page;
+        if ("today".equals(scope)) {
+            java.time.Instant dueBefore = today.plusDays(1).atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
+            page = tasks.searchDueBefore(userId, n(status), n(priority), n(keyword), dueBefore, PageRequest.of(pn - 1, ps));
+        } else if ("overdue".equals(scope)) {
+            java.time.Instant dueBefore = today.atStartOfDay(java.time.ZoneId.systemDefault()).toInstant();
+            page = tasks.searchDueBefore(userId, n(status), n(priority), n(keyword), dueBefore, PageRequest.of(pn - 1, ps));
+        } else {
+            page = tasks.search(userId, n(status), n(priority), n(keyword), false, PageRequest.of(pn - 1, ps));
+        }
         return TableDataInfo.of(page.getContent(), page.getTotalElements());
     }
 
@@ -111,6 +143,10 @@ public class M4ContentService {
     public void addTask(TaskEntity t) {
         if (!StringUtils.hasText(t.title)) throw new ServiceException("标题必填");
         if (t.status == null || !StringUtils.hasText(t.status)) t.status = "0";
+        if (!"0".equals(t.status) && !"1".equals(t.status) && !"2".equals(t.status)) {
+            throw new ServiceException("状态只能是 0、1 或 2");
+        }
+        if ("2".equals(t.status)) t.completedTime = Instant.now();
         if (t.priority == null || !StringUtils.hasText(t.priority)) t.priority = "1";
         if (t.remindSent == null) t.remindSent = "0";
         t.userId = SecurityUtils.getLoginUser().getUserId();
@@ -120,17 +156,50 @@ public class M4ContentService {
     }
 
     @Transactional
-    public void updateTask(TaskEntity t) {
-        if (t.id == null) throw new ServiceException("id 必填");
-        TaskEntity db = getTask(t.id);
-        if (StringUtils.hasText(t.title)) db.title = t.title.trim();
-        db.content = t.content;
-        if (StringUtils.hasText(t.priority)) db.priority = t.priority;
-        db.dueTime = t.dueTime;
-        db.remindTime = t.remindTime;
-        if (t.remindTime != null) db.remindSent = "0"; // 改提醒时间重置推送标记
-        db.tags = t.tags;
-        db.remark = t.remark;
+    private static Instant parseInstant(Object val) {
+        if (val == null || !StringUtils.hasText(String.valueOf(val))) return null;
+        String s = String.valueOf(val).trim();
+        try {
+            return Instant.parse(s);
+        } catch (Exception ignored) {
+        }
+        try {
+            return java.time.LocalDateTime.parse(s).atZone(java.time.ZoneId.systemDefault()).toInstant();
+        } catch (Exception e) {
+            throw new ServiceException("时间格式不正确: " + s);
+        }
+    }
+
+    public void updateTask(Map<String, Object> body) {
+        Object idObj = body.get("id");
+        if (idObj == null || !StringUtils.hasText(String.valueOf(idObj))) throw new ServiceException("id 必填");
+        TaskEntity db = getTask(Long.valueOf(String.valueOf(idObj)));
+        if (body.containsKey("title")) {
+            String title = body.get("title") == null ? "" : String.valueOf(body.get("title")).trim();
+            if (!StringUtils.hasText(title)) throw new ServiceException("任务标题不能为空");
+            db.title = title;
+        }
+        if (body.containsKey("content")) db.content = body.get("content") == null ? null : String.valueOf(body.get("content"));
+        if (body.containsKey("priority") && body.get("priority") != null) {
+            String p = String.valueOf(body.get("priority"));
+            if (!"0".equals(p) && !"1".equals(p) && !"2".equals(p)) throw new ServiceException("优先级只能是 0、1 或 2");
+            db.priority = p;
+        }
+        if (body.containsKey("status") && body.get("status") != null) {
+            String status = String.valueOf(body.get("status"));
+            if (!"0".equals(status) && !"1".equals(status) && !"2".equals(status)) {
+                throw new ServiceException("状态只能是 0、1 或 2");
+            }
+            db.status = status;
+            db.completedTime = "2".equals(status)
+                    ? (db.completedTime != null ? db.completedTime : Instant.now())
+                    : null;
+        }
+        if (body.containsKey("dueTime")) db.dueTime = parseInstant(body.get("dueTime"));
+        if (body.containsKey("remindTime")) db.remindTime = parseInstant(body.get("remindTime"));
+        if (body.containsKey("dueTime") || body.containsKey("remindTime")) db.remindSent = "0";
+        if (body.containsKey("tags")) db.tags = body.get("tags") == null ? "" : String.valueOf(body.get("tags"));
+        if (body.containsKey("remark")) db.remark = body.get("remark") == null ? null : String.valueOf(body.get("remark"));
         db.updateTime = Instant.now();
         try { db.updateBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
         tasks.save(db);
@@ -138,10 +207,12 @@ public class M4ContentService {
 
     @Transactional
     public void changeTaskStatus(Long id, String status) {
-        if (!"0".equals(status) && !"1".equals(status)) throw new ServiceException("状态只能是 0 或 1");
+        if (!"0".equals(status) && !"1".equals(status) && !"2".equals(status)) {
+            throw new ServiceException("状态只能是 0、1 或 2");
+        }
         TaskEntity db = getTask(id);
         db.status = status;
-        if ("1".equals(status)) {
+        if ("2".equals(status)) {
             db.completedTime = Instant.now();
         } else {
             db.completedTime = null;
@@ -203,7 +274,7 @@ public class M4ContentService {
      */
     @Scheduled(fixedDelay = 60_000, initialDelay = 30_000)
     public void scanDueReminders() {
-        List<TaskEntity> due = tasks.findByStatusAndRemindSentAndRemindTimeLessThanEqual("0", "0", Instant.now());
+        List<TaskEntity> due = tasks.findDueReminders(Instant.now());
         for (TaskEntity t : due) {
             if (t.userId == null) continue;
             TaskReminderEntity r = new TaskReminderEntity();

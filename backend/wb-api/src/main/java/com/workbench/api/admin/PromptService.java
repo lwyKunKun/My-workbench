@@ -11,6 +11,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.Instant;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.*;
 
 /** 提示词管理：分类 + 提示词（含图片/链接子表，移植 personal-work prompt 模块）。 */
@@ -54,15 +57,18 @@ public class PromptService {
     }
 
     @Transactional
-    public void updateCategory(PromptCategoryEntity c) {
-        if (c.id == null) throw new ServiceException("id 必填");
-        PromptCategoryEntity db = getCategory(c.id);
-        if (StringUtils.hasText(c.name)) db.name = c.name.trim();
-        db.icon = c.icon;
-        db.description = c.description;
-        if (c.sort != null) db.sort = c.sort;
-        if (StringUtils.hasText(c.status)) db.status = c.status;
-        db.remark = c.remark;
+    public void updateCategory(Map<String, Object> body) {
+        Object idObj = body.get("id");
+        if (idObj == null) throw new ServiceException("id 必填");
+        PromptCategoryEntity db = getCategory(Long.valueOf(String.valueOf(idObj)));
+        if (body.containsKey("name") && body.get("name") != null && StringUtils.hasText(String.valueOf(body.get("name")))) {
+            db.name = String.valueOf(body.get("name")).trim();
+        }
+        if (body.containsKey("icon")) db.icon = body.get("icon") == null ? null : String.valueOf(body.get("icon"));
+        if (body.containsKey("description")) db.description = body.get("description") == null ? null : String.valueOf(body.get("description"));
+        if (body.containsKey("sort") && body.get("sort") instanceof Number n) db.sort = n.intValue();
+        if (body.containsKey("status") && body.get("status") != null) db.status = String.valueOf(body.get("status"));
+        if (body.containsKey("remark")) db.remark = body.get("remark") == null ? null : String.valueOf(body.get("remark"));
         db.updateTime = Instant.now();
         try { db.updateBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
         categories.save(db);
@@ -87,6 +93,10 @@ public class PromptService {
         Page<PromptInfoEntity> page = prompts.search(n(title), categoryId, n(promptType), n(status), n(isPublic),
                 PageRequest.of(pn - 1, ps));
         List<PromptInfoEntity> rows = page.getContent();
+        for (PromptInfoEntity r : rows) {
+            if (r.images == null) r.images = List.of();
+            if (r.links == null) r.links = List.of();
+        }
         backfillCategoryNames(rows);
         return TableDataInfo.of(rows, page.getTotalElements());
     }
@@ -116,28 +126,56 @@ public class PromptService {
     }
 
     @Transactional
-    public void updatePrompt(PromptInfoEntity p) {
-        if (p.id == null) throw new ServiceException("id 必填");
-        PromptInfoEntity db = prompts.findById(p.id).orElseThrow(() -> new ServiceException("提示词不存在"));
-        if (StringUtils.hasText(p.title)) db.title = p.title.trim();
-        db.description = p.description;
-        if (StringUtils.hasText(p.content)) db.content = p.content;
-        db.negativeContent = p.negativeContent;
-        db.categoryId = p.categoryId;
-        if (StringUtils.hasText(p.promptType)) db.promptType = p.promptType;
-        if (StringUtils.hasText(p.source)) db.source = p.source;
-        if (StringUtils.hasText(p.isPublic)) db.isPublic = p.isPublic;
-        if (StringUtils.hasText(p.status)) db.status = p.status;
-        if (p.sort != null) db.sort = p.sort;
-        if (p.usageCount != null) db.usageCount = p.usageCount;
-        db.remark = p.remark;
+    public void updatePrompt(Map<String, Object> body) {
+        Object idObj = body.get("id");
+        if (idObj == null) throw new ServiceException("id 必填");
+        Long pid = Long.valueOf(String.valueOf(idObj));
+        PromptInfoEntity db = prompts.findById(pid).orElseThrow(() -> new ServiceException("提示词不存在"));
+        if (body.containsKey("title") && body.get("title") != null && StringUtils.hasText(String.valueOf(body.get("title")))) {
+            db.title = String.valueOf(body.get("title")).trim();
+        }
+        if (body.containsKey("description")) db.description = body.get("description") == null ? null : String.valueOf(body.get("description"));
+        if (body.containsKey("content") && body.get("content") != null && StringUtils.hasText(String.valueOf(body.get("content")))) {
+            db.content = String.valueOf(body.get("content"));
+        }
+        if (body.containsKey("negativeContent")) db.negativeContent = body.get("negativeContent") == null ? null : String.valueOf(body.get("negativeContent"));
+        if (body.containsKey("categoryId")) {
+            Object cv = body.get("categoryId");
+            db.categoryId = (cv == null || String.valueOf(cv).isBlank()) ? null : Long.valueOf(String.valueOf(cv));
+        }
+        if (body.containsKey("promptType") && body.get("promptType") != null) db.promptType = String.valueOf(body.get("promptType"));
+        if (body.containsKey("source") && body.get("source") != null) db.source = String.valueOf(body.get("source"));
+        if (body.containsKey("isPublic") && body.get("isPublic") != null) db.isPublic = String.valueOf(body.get("isPublic"));
+        if (body.containsKey("status") && body.get("status") != null) db.status = String.valueOf(body.get("status"));
+        if (body.containsKey("sort") && body.get("sort") instanceof Number n) db.sort = n.intValue();
+        if (body.get("usageCount") instanceof Number n) db.usageCount = n.intValue();
+        if (body.containsKey("remark")) db.remark = body.get("remark") == null ? null : String.valueOf(body.get("remark"));
         db.updateTime = Instant.now();
         try { db.updateBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
         prompts.save(db);
-        // 图片/链接整体重建
-        db.images = p.images == null ? List.of() : p.images;
-        db.links = p.links == null ? List.of() : p.links;
-        saveChildren(db);
+        // 图片/链接仅在请求显式携带时重建对应子表，未携带则保留原有数据
+        if (body.containsKey("images")) saveImages(pid, toListOfMaps(body.get("images")).stream().map(m -> {
+            m.remove("createTime"); m.remove("updateTime");
+            return mapper().convertValue(m, PromptImageEntity.class);
+        }).toList());
+        if (body.containsKey("links")) saveLinks(pid, toListOfMaps(body.get("links")).stream().map(m -> {
+            m.remove("createTime"); m.remove("updateTime");
+            return mapper().convertValue(m, PromptLinkEntity.class);
+        }).toList());
+    }
+
+    private static com.fasterxml.jackson.databind.ObjectMapper mapper() {
+        return new com.fasterxml.jackson.databind.ObjectMapper();
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Map<String, Object>> toListOfMaps(Object val) {
+        if (!(val instanceof List<?> list)) return List.of();
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Object item : list) {
+            if (item instanceof Map<?, ?> m) out.add(new java.util.LinkedHashMap<>((Map<String, Object>) m));
+        }
+        return out;
     }
 
     @Transactional
@@ -151,36 +189,43 @@ public class PromptService {
 
     /** 图片/链接随主表整体重建（对齐 personal-work：以提交内容为准） */
     private void saveChildren(PromptInfoEntity p) {
-        images.deleteByPromptId(p.id);
-        links.deleteByPromptId(p.id);
+        if (p.images != null) saveImages(p.id, p.images);
+        if (p.links != null) saveLinks(p.id, p.links);
+    }
+
+    private void saveImages(Long promptId, List<PromptImageEntity> imgs) {
+        images.deleteByPromptId(promptId);
         Instant now = Instant.now();
         String by;
         try { by = SecurityUtils.getLoginUser().getUsername(); } catch (Exception e) { by = ""; }
-        if (p.images != null) {
-            int sort = 0;
-            for (PromptImageEntity img : p.images) {
-                img.id = null;
-                img.promptId = p.id;
-                if (!StringUtils.hasText(img.imageUrl)) continue;
-                if (img.sort == null) img.sort = sort;
-                img.createBy = by;
-                img.createTime = now;
-                images.save(img);
-                sort++;
-            }
+        int sort = 0;
+        for (PromptImageEntity img : imgs) {
+            img.id = null;
+            img.promptId = promptId;
+            if (!StringUtils.hasText(img.imageUrl)) continue;
+            if (img.sort == null) img.sort = sort;
+            img.createBy = by;
+            img.createTime = now;
+            images.save(img);
+            sort++;
         }
-        if (p.links != null) {
-            int sort = 0;
-            for (PromptLinkEntity link : p.links) {
-                link.id = null;
-                link.promptId = p.id;
-                if (!StringUtils.hasText(link.title) || !StringUtils.hasText(link.url)) continue;
-                if (link.sort == null) link.sort = sort;
-                link.createBy = by;
-                link.createTime = now;
-                links.save(link);
-                sort++;
-            }
+    }
+
+    private void saveLinks(Long promptId, List<PromptLinkEntity> ls) {
+        links.deleteByPromptId(promptId);
+        Instant now = Instant.now();
+        String by;
+        try { by = SecurityUtils.getLoginUser().getUsername(); } catch (Exception e) { by = ""; }
+        int sort = 0;
+        for (PromptLinkEntity link : ls) {
+            link.id = null;
+            link.promptId = promptId;
+            if (!StringUtils.hasText(link.title) || !StringUtils.hasText(link.url)) continue;
+            if (link.sort == null) link.sort = sort;
+            link.createBy = by;
+            link.createTime = now;
+            links.save(link);
+            sort++;
         }
     }
 

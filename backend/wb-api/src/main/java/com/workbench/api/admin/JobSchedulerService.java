@@ -112,6 +112,7 @@ public class JobSchedulerService {
         db.jobGroup = StringUtils.hasText(j.jobGroup) ? j.jobGroup : "DEFAULT";
         db.invokeTarget = j.invokeTarget.trim();
         db.cronExpression = j.cronExpression.trim();
+        if (StringUtils.hasText(j.misfirePolicy)) db.misfirePolicy = j.misfirePolicy.trim();
         if (StringUtils.hasText(j.concurrent)) db.concurrent = j.concurrent;
         if (StringUtils.hasText(j.status)) db.status = j.status;
         if (j.remark != null) db.remark = j.remark;

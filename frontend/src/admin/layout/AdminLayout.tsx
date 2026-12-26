@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Outlet, useNavigate } from 'react-router-dom'
 import { SidebarInset, SidebarProvider } from '@/admin/components/ui/sidebar'
 import { TooltipProvider } from '@/admin/components/ui/tooltip'
 import { Toaster } from '@/admin/components/ui/sonner'
 import { AppSidebar } from '@/admin/components/layout/app-sidebar'
-import { menuIcon } from '@/admin/components/layout/menu-icons'
+import { SearchProvider } from '@/admin/context/search-provider'
+import { useSessionBootstrap } from '@/admin/hooks/use-session-bootstrap'
 import { useWebSocket } from '@/admin/hooks/use-websocket'
 import {
   adminGetInfo,
@@ -12,75 +14,10 @@ import {
   getAdminToken,
   type RouterVo,
 } from '@/admin/api/client'
-import type { NavGroup, NavItem, SidebarData } from '@/admin/components/layout/types'
+import { routersToNavGroups } from '@/admin/components/layout/data/sidebar-data'
+import { cn } from '@/admin/pw-lib/utils'
+import type { SidebarData } from '@/admin/components/layout/types'
 import '../styles/admin.css'
-
-function joinAdminPath(parent: string, child: string): string {
-  if (!child) return parent
-  if (child.startsWith('/')) {
-    return child.startsWith('/admin') ? child : `/admin${child}`.replace(/\/+/g, '/')
-  }
-  const base = parent.replace(/\/$/, '')
-  return `${base}/${child}`.replace(/\/+/g, '/')
-}
-
-/** getRouters → shadcn 侧栏 NavGroup */
-function routersToNavGroups(routers: RouterVo[]): NavGroup[] {
-  const groups: NavGroup[] = []
-
-  function toItems(nodes: RouterVo[], parentPath: string): NavItem[] {
-    const items: NavItem[] = []
-    for (const n of nodes) {
-      if (n.hidden) continue
-      const title = n.meta?.title || n.name || n.path
-      const path = joinAdminPath(parentPath, n.path || '')
-      const icon = menuIcon(n.meta?.icon, title)
-      if (n.children && n.children.length > 0) {
-        // 若子级还有 children（三级），压成叶子
-        const leaves: { title: string; url: string; icon?: NavItem['icon'] }[] = []
-        const walk = (list: RouterVo[], base: string) => {
-          for (const c of list) {
-            if (c.hidden) continue
-            const t = c.meta?.title || c.name || c.path
-            const p = joinAdminPath(base, c.path || '')
-            if (c.children?.length) walk(c.children, p)
-            else
-              leaves.push({
-                title: t,
-                url: p.startsWith('/admin') ? p : joinAdminPath('/admin', p),
-                icon: menuIcon(c.meta?.icon, t),
-              })
-          }
-        }
-        walk(n.children, path)
-        if (leaves.length === 1 && leaves[0].title === title) {
-          items.push({ title, url: leaves[0].url, icon })
-        } else if (leaves.length > 0) {
-          items.push({
-            title,
-            icon,
-            items: leaves.map((l) => ({ title: l.title, url: l.url, icon: l.icon })),
-          })
-        }
-      } else {
-        const url = path.startsWith('/admin') ? path : joinAdminPath('/admin', path)
-        items.push({ title, url, icon })
-      }
-    }
-    return items
-  }
-
-  for (const r of routers) {
-    if (r.hidden) continue
-    const title = r.meta?.title || r.name || r.path
-    const base = joinAdminPath('/admin', r.path || '')
-    const items = r.children?.length
-      ? toItems(r.children, base)
-      : [{ title, url: base, icon: menuIcon(r.meta?.icon, title) }]
-    groups.push({ title, items })
-  }
-  return groups
-}
 
 /**
  * 管理后台布局 —— 对齐 personal-work / shadcn-admin：
@@ -90,27 +27,39 @@ export default function AdminLayout() {
   const nav = useNavigate()
   // 站内信 WebSocket：登录后连接，公告推送弹 toast + 铃铛未读
   useWebSocket()
+  // 刷新后恢复登录用户信息（pw /getInfo 注水 auth-store + 未读提醒）
+  useSessionBootstrap()
   const [userName, setUserName] = useState('管理员')
-  const [routers, setRouters] = useState<RouterVo[]>([])
+  const [infoReady, setInfoReady] = useState(false)
   const [err, setErr] = useState('')
-  const [ready, setReady] = useState(false)
+  const routersQuery = useQuery({
+    queryKey: ['routers'],
+    queryFn: adminGetRouters,
+    enabled: !!getAdminToken(),
+  })
+  const routers: RouterVo[] = useMemo(() => routersQuery.data ?? [], [routersQuery.data])
 
   useEffect(() => {
     if (!getAdminToken()) {
       nav('/admin/login', { replace: true })
       return
     }
-    Promise.all([adminGetInfo(), adminGetRouters()])
-      .then(([info, rts]) => {
+    adminGetInfo()
+      .then((info) => {
         setUserName(info.user.nickname || info.user.username)
-        setRouters(rts)
-        setReady(true)
+        setInfoReady(true)
       })
       .catch((e) => {
         setErr(String(e))
-        setReady(true)
+        setInfoReady(true)
       })
   }, [nav])
+
+  useEffect(() => {
+    if (routersQuery.error) setErr(String(routersQuery.error))
+  }, [routersQuery.error])
+
+  const ready = infoReady && (routersQuery.isSuccess || routersQuery.isError)
 
   const sidebarData: SidebarData = useMemo(
     () => ({
@@ -119,6 +68,7 @@ export default function AdminLayout() {
     }),
     [userName, routers]
   )
+
 
   if (!ready) {
     return (
@@ -131,23 +81,29 @@ export default function AdminLayout() {
   return (
     <div className="admin-root">
       <TooltipProvider delayDuration={0}>
+      <SearchProvider>
       <SidebarProvider
         defaultOpen
         style={{ '--sidebar-width': '16rem' } as React.CSSProperties}
       >
         <AppSidebar data={sidebarData} />
-        <SidebarInset className="min-h-svh min-w-0 flex-1 @container/content">
+        <SidebarInset
+          className={cn(
+            '@container/content',
+            'has-data-[layout=fixed]:h-svh',
+            'peer-data-[variant=inset]:has-data-[layout=fixed]:h-[calc(100svh-(var(--spacing)*4))]'
+          )}
+        >
           {err && (
             <div className="m-4 rounded-lg border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">
               {err}
             </div>
           )}
-          <div className="flex min-h-0 flex-1 flex-col text-foreground">
-            <Outlet />
-          </div>
+          <Outlet />
         </SidebarInset>
       </SidebarProvider>
       <Toaster richColors position="bottom-right" duration={5000} />
+      </SearchProvider>
       </TooltipProvider>
     </div>
   )

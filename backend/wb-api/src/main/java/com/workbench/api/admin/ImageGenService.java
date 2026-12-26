@@ -41,16 +41,19 @@ public class ImageGenService {
     private final AiModelJpa models;
     private final AiProviderJpa providers;
     private final OssFileService oss;
+    private final com.workbench.infra.sys.SysOssJpa ossRepo;
 
     private final HttpClient http = HttpClient.newBuilder()
             .connectTimeout(Duration.ofSeconds(20))
             .build();
 
-    public ImageGenService(ImageTaskJpa tasks, AiModelJpa models, AiProviderJpa providers, OssFileService oss) {
+    public ImageGenService(ImageTaskJpa tasks, AiModelJpa models, AiProviderJpa providers, OssFileService oss,
+                           com.workbench.infra.sys.SysOssJpa ossRepo) {
         this.tasks = tasks;
         this.models = models;
         this.providers = providers;
         this.oss = oss;
+        this.ossRepo = ossRepo;
     }
 
     /** 工作台模型下拉：image 类型启用模型 + spec 解析（sizes/defaultSize/maxCount） */
@@ -128,21 +131,50 @@ public class ImageGenService {
         return created;
     }
 
-    public TableDataInfo<ImageTaskEntity> page(Long userId, String status, int pageNum, int pageSize) {
+    public TableDataInfo<Map<String, Object>> page(Long userId, String status, String batchNo, String prompt,
+                                                   int pageNum, int pageSize) {
         int pn = Math.max(pageNum, 1);
         int ps = Math.min(Math.max(pageSize, 1), 60);
-        Page<ImageTaskEntity> page = tasks.search(userId, n(status), PageRequest.of(pn - 1, ps));
-        // 私有云桶预签名 URL 会过期：画廊每次拉取时按 ossId 刷新展示链接
+        // 前端 success ↔ 库内 completed 状态映射
+        String dbStatus = "success".equals(status) ? "completed" : n(status);
+        Page<ImageTaskEntity> page = tasks.search(userId, dbStatus, n(batchNo), n(prompt), PageRequest.of(pn - 1, ps));
+        List<Map<String, Object>> rows = new ArrayList<>();
         for (ImageTaskEntity t : page.getContent()) {
+            String freshUrl = t.ossUrl;
+            String ossKey = "";
             if (t.ossId != null) {
                 try {
                     String fresh = oss.freshUrl(t.ossId);
-                    if (StringUtils.hasText(fresh)) t.ossUrl = fresh;
+                    if (StringUtils.hasText(fresh)) freshUrl = fresh;
+                    var ossEntity = ossRepo.findById(t.ossId).orElse(null);
+                    if (ossEntity != null && StringUtils.hasText(ossEntity.fileName)) {
+                        ossKey = ossEntity.fileName;
+                    }
                 } catch (Exception ignored) {
                 }
             }
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("id", t.id);
+            m.put("userId", t.userId);
+            m.put("batchNo", t.batchNo);
+            m.put("modelConfigId", t.modelId);
+            m.put("modelId", t.modelId);
+            m.put("providerCode", t.providerCode);
+            m.put("modelKey", t.modelKey);
+            m.put("prompt", t.prompt);
+            m.put("size", t.size);
+            m.put("status", "completed".equals(t.status) ? "success" : t.status);
+            m.put("ossId", t.ossId);
+            m.put("ossUrl", freshUrl);
+            m.put("ossKey", ossKey);
+            m.put("remoteUrl", t.remoteUrl);
+            m.put("errorMsg", t.errorMsg);
+            m.put("elapsedMs", t.elapsedMs);
+            m.put("createTime", t.createTime);
+            m.put("updateTime", t.updateTime);
+            rows.add(m);
         }
-        return TableDataInfo.of(page.getContent(), page.getTotalElements());
+        return TableDataInfo.of(rows, page.getTotalElements());
     }
 
     @Transactional

@@ -1,4 +1,4 @@
-import { cn } from '@/lib/utils'
+import { cn } from '@/admin/pw-lib/utils'
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -10,52 +10,60 @@ import {
 } from '@/admin/components/ui/alert-dialog'
 import { Button } from '@/admin/components/ui/button'
 
-export type ConfirmDialogProps = {
+type ConfirmDialogProps = {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: React.ReactNode
-  description?: React.ReactNode
-  cancelText?: string
-  confirmText?: string
+  disabled?: boolean
+  desc: React.JSX.Element | string
+  cancelBtnText?: string
+  confirmText?: React.ReactNode
   destructive?: boolean
-  loading?: boolean
+  isLoading?: boolean
   className?: string
-  onConfirm: () => void | Promise<void>
-}
+  children?: React.ReactNode
+} & (
+  | { form: string; handleConfirm?: undefined }
+  | { form?: undefined; handleConfirm: () => void }
+)
 
-/** 管理后台统一确认弹窗（对齐 personal-work ConfirmDialog） */
-export function ConfirmDialog({
-  open,
-  onOpenChange,
-  title,
-  description,
-  cancelText = '取消',
-  confirmText = '确定',
-  destructive = false,
-  loading = false,
-  className,
-  onConfirm,
-}: ConfirmDialogProps) {
+export function ConfirmDialog(props: ConfirmDialogProps) {
+  const {
+    title,
+    desc,
+    children,
+    className,
+    confirmText,
+    cancelBtnText,
+    destructive,
+    isLoading,
+    disabled = false,
+    form,
+    handleConfirm,
+    ...actions
+  } = props
   return (
-    <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent className={cn(className)}>
-        <AlertDialogHeader className="text-start">
+    <AlertDialog {...actions}>
+      <AlertDialogContent className={cn(className && className)}>
+        <AlertDialogHeader className='text-start'>
           <AlertDialogTitle>{title}</AlertDialogTitle>
-          {description != null && description !== '' && (
-            <AlertDialogDescription asChild>
-              <div className="text-sm text-muted-foreground">{description}</div>
-            </AlertDialogDescription>
-          )}
+          <AlertDialogDescription asChild>
+            <div>{desc}</div>
+          </AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={loading}>{cancelText}</AlertDialogCancel>
+          <AlertDialogCancel disabled={isLoading}>
+            {cancelBtnText ?? 'Cancel'}
+          </AlertDialogCancel>
           <Button
-            type="button"
+            type={form ? 'submit' : 'button'}
+            form={form}
+            onClick={handleConfirm}
             variant={destructive ? 'destructive' : 'default'}
-            disabled={loading}
-            onClick={() => void onConfirm()}
+            disabled={disabled || isLoading}
           >
-            {loading ? '处理中…' : confirmText}
+            {confirmText ?? 'Continue'}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

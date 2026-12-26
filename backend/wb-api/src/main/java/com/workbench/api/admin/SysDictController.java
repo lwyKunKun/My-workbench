@@ -25,6 +25,22 @@ public class SysDictController {
         return R.ok(dicts.listTypes(dictName, status));
     }
 
+    @GetMapping("/type/optionselect")
+    public R<List<SysDictTypeEntity>> typeOptionselect(
+            @RequestParam(required = false) String dictName,
+            @RequestParam(required = false) String status) {
+        return typeList(dictName, status);
+    }
+
+    @GetMapping("/data/list")
+    public TableDataInfo<SysDictDataEntity> dataList(
+            @RequestParam(required = false) String dictType,
+            @RequestParam(defaultValue = "1") int pageNum,
+            @RequestParam(defaultValue = "10") int pageSize) {
+        SecurityUtils.getLoginUser();
+        return dicts.pageData(dictType, pageNum, pageSize);
+    }
+
     @GetMapping("/type/page")
     public TableDataInfo<SysDictTypeEntity> typePage(
             @RequestParam(required = false) String dictName,

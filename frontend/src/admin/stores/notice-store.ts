@@ -20,6 +20,10 @@ interface NoticeState {
     /** WebSocket 在线连接数（welcome 消息携带） */
     online: number
     push: (msg: WsNoticeMessage) => void
+    /** 启动注水：合并服务端未读提醒（按 sourceId 去重，不改变 unread 计数） */
+    hydrate: (msgs: WsNoticeMessage[]) => void
+    /** 用服务端未读数叠加校准 unread */
+    addUnread: (count: number) => void
     setOnline: (online: number) => void
     markAllRead: () => void
     clear: () => void
@@ -50,6 +54,29 @@ export const useNoticeStore = create<NoticeState>()((set) => ({
           },
         }
       }),
+    hydrate: (msgs) =>
+      set((state) => {
+        const existing = new Set(
+          state.notice.items
+            .map((item) => item.sourceId)
+            .filter((v) => v != null)
+        )
+        const additions = msgs
+          .filter((m) => m.sourceId == null || !existing.has(m.sourceId))
+          .map((m) => ({ ...m, id: ++seq }))
+        if (additions.length === 0) return state
+        // 服务端按 id 倒序返回，反转后前置保持新→旧
+        return {
+          notice: {
+            ...state.notice,
+            items: [...additions.reverse(), ...state.notice.items].slice(0, 50),
+          },
+        }
+      }),
+    addUnread: (count) =>
+      set((state) => ({
+        notice: { ...state.notice, unread: state.notice.unread + count },
+      })),
     setOnline: (online) => set((state) => ({ notice: { ...state.notice, online } })),
     markAllRead: () => set((state) => ({ notice: { ...state.notice, unread: 0 } })),
     clear: () => set((state) => ({ notice: { ...state.notice, items: [], unread: 0 } })),

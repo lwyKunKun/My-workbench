@@ -82,6 +82,12 @@ public class SysUserService {
     @Transactional
     public void insert(String userName, String nickName, String phonenumber, String password,
                        String status, String remark) {
+        insert(userName, nickName, phonenumber, password, status, remark, "", "0");
+    }
+
+    @Transactional
+    public void insert(String userName, String nickName, String phonenumber, String password,
+                       String status, String remark, String email, String sex) {
         if (!StringUtils.hasText(userName) || !userName.matches("[A-Za-z0-9_-]{2,30}")) {
             throw new ServiceException("用户名须为 2-30 位字母/数字/_/-");
         }
@@ -108,6 +114,8 @@ public class SysUserService {
         e.userName = userName.trim();
         e.nickName = StringUtils.hasText(nickName) ? nickName.trim() : e.userName;
         e.phonenumber = phone;
+        e.email = cleanEmail(email);
+        e.sex = cleanSex(sex);
         e.password = hash;
         e.status = StringUtils.hasText(status) ? status : Constants.NORMAL;
         e.delFlag = "0";
@@ -121,29 +129,79 @@ public class SysUserService {
         }
     }
 
+    /**
+     * 编辑用户：按请求体出现的字段精确更新（区分「未传」与「传空串清空」）。
+     * userName 作为登录账号创建后不可改。
+     */
     @Transactional
-    public void update(Long userId, String nickName, String phonenumber, String status, String remark) {
+    public void updateByBody(Long userId, Map<String, Object> body) {
         SysUserEntity e = requireById(userId);
-        if (StringUtils.hasText(nickName)) e.nickName = nickName.trim();
-        if (phonenumber != null) {
-            String phone = normalizePhone(phonenumber);
-            if (!StringUtils.hasText(phone)) {
+
+        if (body.containsKey("nickName")) {
+            String nick = strObj(body.get("nickName"));
+            if (!StringUtils.hasText(nick)) throw new ServiceException("用户昵称不能为空");
+            if (nick.trim().length() > 30) throw new ServiceException("昵称长度不能超过 30");
+            e.nickName = nick.trim();
+        }
+        if (body.containsKey("phonenumber") && body.get("phonenumber") != null) {
+            String phone = normalizePhone(String.valueOf(body.get("phonenumber")));
+            if (StringUtils.hasText(phone)) {
+                if (!isPhone(phone)) throw new ServiceException("手机号须为 11 位且以 1 开头");
+                if (users.existsOtherByPhonenumber(phone, userId)) throw new ServiceException("手机号已被占用");
+                e.phonenumber = phone;
+            } else if (StringUtils.hasText(e.phonenumber)) {
                 throw new ServiceException("手机号不能为空");
             }
-            if (!isPhone(phone)) {
-                throw new ServiceException("手机号须为 11 位且以 1 开头");
-            }
-            if (users.existsOtherByPhonenumber(phone, userId)) {
-                throw new ServiceException("手机号已被占用");
-            }
-            e.phonenumber = phone;
         }
-        if (StringUtils.hasText(status)) e.status = status;
-        if (remark != null) e.remark = remark;
+        if (body.containsKey("email")) {
+            e.email = cleanEmail(body.get("email") == null ? null : String.valueOf(body.get("email")));
+        }
+        if (body.containsKey("sex") && body.get("sex") != null) {
+            String sex = String.valueOf(body.get("sex"));
+            if ("0".equals(sex) || "1".equals(sex) || "2".equals(sex)) e.sex = sex;
+        }
+        if (body.containsKey("status") && StringUtils.hasText(strObj(body.get("status")))) {
+            String status = strObj(body.get("status"));
+            if (!Constants.NORMAL.equals(status) && !Constants.DISABLE.equals(status)) {
+                throw new ServiceException("状态只能是 0 或 1");
+            }
+            if (Constants.DISABLE.equals(status)) {
+                Long self = null;
+                try { self = SecurityUtils.getLoginUser().getUserId(); } catch (Exception ignored) {}
+                if (self != null && self.equals(userId)) throw new ServiceException("不能停用当前登录用户");
+            }
+            e.status = status;
+        }
+        if (body.containsKey("remark")) {
+            String remark = strObj(body.get("remark"));
+            if (remark != null && remark.length() > 500) throw new ServiceException("备注长度不能超过 500");
+            e.remark = remark;
+        }
+        e.updateTime = Instant.now();
         users.save(e);
         sceneUsers.findByUsername(e.userName).ifPresent(su ->
                 sceneUsers.save(new User(su.id(), su.username(), su.passwordHash(), su.role(),
                         e.nickName, su.createdAt())));
+    }
+
+    private static String strObj(Object o) {
+        return o == null ? null : String.valueOf(o);
+    }
+
+    private static String cleanEmail(String email) {
+        if (email == null) return "";
+        String v = email.trim();
+        if (v.isEmpty()) return "";
+        if (v.length() > 50 || !v.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")) {
+            throw new ServiceException("邮箱格式不正确");
+        }
+        return v;
+    }
+
+    private static String cleanSex(String sex) {
+        if (sex == null) return "0";
+        String v = sex.trim();
+        return ("1".equals(v) || "2".equals(v)) ? v : "0";
     }
 
     @Transactional
@@ -226,10 +284,13 @@ public class SysUserService {
         m.put("userId", u.userId);
         m.put("userName", u.userName);
         m.put("nickName", u.nickName);
-        m.put("phonenumber", u.phonenumber == null ? "" : u.phonenumber);
-        m.put("status", u.status);
-        m.put("remark", u.remark);
+        m.put("email", u.email == null ? "" : u.email.trim());
+        m.put("phonenumber", u.phonenumber == null ? "" : u.phonenumber.trim());
+        m.put("sex", u.sex == null || u.sex.isBlank() ? "0" : u.sex.trim());
+        m.put("status", u.status == null ? "0" : u.status.trim());
+        m.put("remark", u.remark == null ? "" : u.remark);
         m.put("createTime", u.createTime);
+        m.put("updateTime", u.updateTime);
         m.put("admin", "admin".equalsIgnoreCase(u.userName)
                 || (u.remark != null && u.remark.toLowerCase().contains("admin")));
         return m;

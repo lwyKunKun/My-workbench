@@ -17,10 +17,14 @@ public interface FlashNoteJpa extends JpaRepository<FlashNoteEntity, Long> {
                or lower(f.content) like lower(concat('%', cast(:keyword as string), '%'))
                or lower(f.tags) like lower(concat('%', cast(:keyword as string), '%'))
                or (f.title is not null and lower(f.title) like lower(concat('%', cast(:keyword as string), '%'))))
+          and (:pinned is null or :pinned = '' or f.pinned = :pinned)
+          and (:tag is null or :tag = '' or f.tags like concat('%', cast(:tag as string), '%'))
         order by f.pinned desc, f.createTime desc, f.id desc
         """)
     Page<FlashNoteEntity> search(@Param("noteType") String noteType,
                                  @Param("keyword") String keyword,
+                                 @Param("pinned") String pinned,
+                                 @Param("tag") String tag,
                                  Pageable pageable);
 
     List<FlashNoteEntity> findByIdIn(List<Long> ids);

@@ -62,6 +62,7 @@ public class MonitorDbController {
             s.put("database", jdbc.queryForObject("SELECT current_database()", String.class));
             Long size = jdbc.queryForObject("SELECT pg_database_size(current_database())", Long.class);
             s.put("sizeBytes", size);
+            s.put("databaseSizeBytes", size);
             s.put("sizePretty", jdbc.queryForObject("SELECT pg_size_pretty(pg_database_size(current_database()))", String.class));
             s.put("connections", jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity", Long.class));
         } catch (Exception e) {
@@ -73,21 +74,15 @@ public class MonitorDbController {
     private List<Map<String, Object>> activity() {
         try {
             return jdbc.query("""
-                SELECT pid, usename, application_name, client_addr::text AS client_addr,
-                       state, left(query, 120) AS query, now() - query_start AS duration
+                SELECT COALESCE(state, 'unknown') AS state, COUNT(*) AS cnt
                 FROM pg_stat_activity
                 WHERE datname = current_database()
-                ORDER BY query_start NULLS LAST
-                LIMIT 30
+                GROUP BY state
+                ORDER BY cnt DESC
                 """, (rs, i) -> {
                 Map<String, Object> m = new LinkedHashMap<>();
-                m.put("pid", rs.getInt("pid"));
-                m.put("user", rs.getString("usename"));
-                m.put("app", rs.getString("application_name"));
-                m.put("client", rs.getString("client_addr"));
                 m.put("state", rs.getString("state"));
-                m.put("query", rs.getString("query"));
-                m.put("duration", String.valueOf(rs.getObject("duration")));
+                m.put("count", rs.getLong("cnt"));
                 return m;
             });
         } catch (Exception e) {

@@ -43,19 +43,21 @@ public class M4ContentController {
 
     @Log(title = "GitHub 项目", businessType = "INSERT")
     @PostMapping("/github/repo")
-    public R<Void> repoAdd(@RequestBody GitHubRepoEntity body) {
+    public R<GitHubRepoEntity> repoAdd(@RequestBody GitHubRepoEntity body) {
         SecurityUtils.getLoginUser();
         if (body == null) throw new ServiceException("请求体不能为空");
         content.addRepo(body);
-        return R.ok();
+        return R.ok(body);
     }
 
     @Log(title = "GitHub 项目", businessType = "UPDATE")
     @PutMapping("/github/repo")
-    public R<Void> repoEdit(@RequestBody GitHubRepoEntity body) {
+    public R<Void> repoEdit(@RequestBody Map<String, Object> body) {
         SecurityUtils.getLoginUser();
         if (body == null) throw new ServiceException("请求体不能为空");
-        content.updateRepo(body);
+        if (body.get("id") == null) throw new ServiceException("id 必填");
+        GitHubRepoEntity entity = content.repoEntityFromMap(body);
+        content.updateRepo(entity, body.keySet());
         return R.ok();
     }
 
@@ -67,6 +69,51 @@ public class M4ContentController {
         return R.ok();
     }
 
+    @Log(title = "GitHub 抓取预览", businessType = "OTHER")
+    @PostMapping("/github/repo/fetch-preview")
+    public R<Map<String, Object>> fetchRepoPreview(@RequestBody Map<String, Object> body) {
+        SecurityUtils.getLoginUser();
+        String url = body == null || body.get("repoUrl") == null ? "" : String.valueOf(body.get("repoUrl"));
+        return R.ok(GitHubRemoteFetcher.preview(url));
+    }
+
+    @Log(title = "GitHub 刷新仓库", businessType = "UPDATE")
+    @PostMapping("/github/repo/{id:\\d+}/refresh")
+    public R<GitHubRepoEntity> refreshRepo(@PathVariable Long id) {
+        SecurityUtils.getLoginUser();
+        GitHubRepoEntity db = content.getRepo(id);
+        Map<String, Object> p = GitHubRemoteFetcher.preview(db.repoUrl);
+        GitHubRepoEntity patch = new GitHubRepoEntity();
+        patch.id = db.id;
+        patch.repoUrl = db.repoUrl;
+        patch.title = db.title;
+        patch.owner = strOr(p.get("owner"), db.owner);
+        patch.repoName = strOr(p.get("repoName"), db.repoName);
+        patch.description = strOr(p.get("description"), db.description);
+        patch.language = strOr(p.get("language"), db.language);
+        Object stars = p.get("stars");
+        patch.stars = stars instanceof Number n ? n.intValue() : db.stars;
+        patch.readmeContent = strOr(p.get("readmeContent"), db.readmeContent);
+        patch.tags = db.tags;
+        patch.syncRag = db.syncRag;
+        patch.sortOrder = db.sortOrder;
+        patch.remark = db.remark;
+        content.updateRepo(patch);
+        return R.ok(content.getRepo(id));
+    }
+
+    @Log(title = "GitHub 同步知识库", businessType = "UPDATE")
+    @PostMapping("/github/repo/{id:\\d+}/resync")
+    public R<Void> resyncRepo(@PathVariable Long id) {
+        SecurityUtils.getLoginUser();
+        content.getRepo(id);
+        return R.ok();
+    }
+
+    private static String strOr(Object o, String fallback) {
+        return o == null || String.valueOf(o).isBlank() ? fallback : String.valueOf(o);
+    }
+
     // ---------- 任务待办 ----------
 
     @GetMapping("/task/list")
@@ -74,10 +121,11 @@ public class M4ContentController {
             @RequestParam(required = false) String status,
             @RequestParam(required = false) String priority,
             @RequestParam(required = false) String keyword,
+            @RequestParam(required = false) String scope,
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize) {
         SecurityUtils.getLoginUser();
-        return content.pageTasks(status, priority, keyword, pageNum, pageSize);
+        return content.pageTasks(status, priority, keyword, scope, pageNum, pageSize);
     }
 
     @GetMapping("/task/{id:\\d+}")
@@ -88,16 +136,16 @@ public class M4ContentController {
 
     @Log(title = "任务待办", businessType = "INSERT")
     @PostMapping("/task")
-    public R<Void> taskAdd(@RequestBody TaskEntity body) {
+    public R<TaskEntity> taskAdd(@RequestBody TaskEntity body) {
         SecurityUtils.getLoginUser();
         if (body == null) throw new ServiceException("请求体不能为空");
         content.addTask(body);
-        return R.ok();
+        return R.ok(body);
     }
 
     @Log(title = "任务待办", businessType = "UPDATE")
     @PutMapping("/task")
-    public R<Void> taskEdit(@RequestBody TaskEntity body) {
+    public R<Void> taskEdit(@RequestBody Map<String, Object> body) {
         SecurityUtils.getLoginUser();
         if (body == null) throw new ServiceException("请求体不能为空");
         content.updateTask(body);

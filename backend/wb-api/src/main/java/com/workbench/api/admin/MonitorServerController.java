@@ -57,9 +57,9 @@ public class MonitorServerController {
         long avail = hal.getMemory().getAvailable();
         long used = total - avail;
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("total", gb(total));
-        m.put("used", gb(used));
-        m.put("free", gb(avail));
+        m.put("total", fmtSize(total));
+        m.put("used", fmtSize(used));
+        m.put("free", fmtSize(avail));
         m.put("usageRate", round(used * 100.0 / total));
         return m;
     }
@@ -72,16 +72,19 @@ public class MonitorServerController {
         long used = total - free;
         var mx = ManagementFactory.getRuntimeMXBean();
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("total", mb(total));
-        m.put("used", mb(used));
-        m.put("free", mb(free));
-        m.put("max", mb(max));
+        m.put("total", fmtSize(total));
+        m.put("used", fmtSize(used));
+        m.put("free", fmtSize(free));
+        m.put("max", fmtSize(max));
         m.put("usageRate", round(used * 100.0 / total));
         m.put("name", System.getProperty("java.vm.name"));
         m.put("version", System.getProperty("java.version"));
         m.put("home", System.getProperty("java.home"));
         m.put("startTime", mx.getStartTime());
         m.put("runTime", formatDuration(Duration.ofMillis(mx.getUptime())));
+        m.put("javaVersion", System.getProperty("java.version"));
+        m.put("javaHome", System.getProperty("java.home"));
+        m.put("runDuration", formatDuration(Duration.ofMillis(mx.getUptime())));
         m.put("inputArgs", String.join(" ", mx.getInputArguments()));
         return m;
     }
@@ -111,10 +114,11 @@ public class MonitorServerController {
             m.put("dirName", fs.getMount());
             m.put("sysTypeName", fs.getType());
             m.put("typeName", fs.getName());
-            m.put("total", gb(total));
-            m.put("free", gb(free));
-            m.put("used", gb(used));
+            m.put("total", fmtSize(total));
+            m.put("free", fmtSize(free));
+            m.put("used", fmtSize(used));
             m.put("usage", round(used * 100.0 / total));
+            m.put("usageRate", round(used * 100.0 / total));
             list.add(m);
         }
         return list;
@@ -126,6 +130,13 @@ public class MonitorServerController {
     private static double round(double v) { return Math.round(v * 100.0) / 100.0; }
     private static double gb(long b) { return round(b / 1024.0 / 1024.0 / 1024.0); }
     private static double mb(long b) { return round(b / 1024.0 / 1024.0); }
+    private static String fmtSize(long b) {
+        double kb = b / 1024.0;
+        if (kb < 1024) return round(kb) + " KB";
+        double m = kb / 1024.0;
+        if (m < 1024) return round(m) + " MB";
+        return round(m / 1024.0) + " GB";
+    }
     private static String formatDuration(Duration d) {
         long s = d.getSeconds();
         return (s / 86400) + "天" + ((s % 86400) / 3600) + "小时" + ((s % 3600) / 60) + "分钟";

@@ -48,7 +48,7 @@ public class PromptController {
 
     @Log(title = "提示词分类", businessType = "UPDATE")
     @PutMapping("/prompt/category")
-    public R<Void> categoryEdit(@RequestBody PromptCategoryEntity body) {
+    public R<Void> categoryEdit(@RequestBody java.util.Map<String, Object> body) {
         SecurityUtils.getLoginUser();
         if (body == null) throw new ServiceException("请求体不能为空");
         prompts.updateCategory(body);
@@ -96,7 +96,7 @@ public class PromptController {
 
     @Log(title = "提示词", businessType = "UPDATE")
     @PutMapping("/prompt/info")
-    public R<Void> edit(@RequestBody PromptInfoEntity body) {
+    public R<Void> edit(@RequestBody java.util.Map<String, Object> body) {
         SecurityUtils.getLoginUser();
         if (body == null) throw new ServiceException("请求体不能为空");
         prompts.updatePrompt(body);

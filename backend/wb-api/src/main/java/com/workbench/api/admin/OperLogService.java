@@ -43,24 +43,34 @@ public class OperLogService {
                 PageRequest.of(Math.max(pageNum, 1) - 1, clamp(pageSize)));
         List<Map<String, Object>> rows = new ArrayList<>();
         for (SysOperLogEntity o : p.getContent()) {
-            Map<String, Object> m = new LinkedHashMap<>();
-            m.put("operId", o.operId);
-            m.put("title", o.title);
-            m.put("businessType", o.businessType);
-            m.put("method", o.method);
-            m.put("requestMethod", o.requestMethod);
-            m.put("operName", o.operName);
-            m.put("operUrl", o.operUrl);
-            m.put("operIp", o.operIp);
-            m.put("operParam", o.operParam);
-            m.put("jsonResult", o.jsonResult);
-            m.put("status", o.status);
-            m.put("errorMsg", o.errorMsg);
-            m.put("costTime", o.costTime);
-            m.put("operTime", o.operTime);
-            rows.add(m);
+            rows.add(toOperMap(o));
         }
         return TableDataInfo.of(rows, p.getTotalElements());
+    }
+
+    public Map<String, Object> operDetail(Long operId) {
+        SysOperLogEntity o = operLogs.findById(operId)
+                .orElseThrow(() -> new com.workbench.common.exception.ServiceException("操作日志不存在"));
+        return toOperMap(o);
+    }
+
+    private static Map<String, Object> toOperMap(SysOperLogEntity o) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("operId", o.operId);
+        m.put("title", o.title);
+        m.put("businessType", o.businessType);
+        m.put("method", o.method);
+        m.put("requestMethod", o.requestMethod);
+        m.put("operName", o.operName);
+        m.put("operUrl", o.operUrl);
+        m.put("operIp", o.operIp);
+        m.put("operParam", o.operParam);
+        m.put("jsonResult", o.jsonResult);
+        m.put("status", o.status);
+        m.put("errorMsg", o.errorMsg);
+        m.put("costTime", o.costTime);
+        m.put("operTime", o.operTime);
+        return m;
     }
 
     public TableDataInfo<Map<String, Object>> pageLogin(String userName, String status, int pageNum, int pageSize) {

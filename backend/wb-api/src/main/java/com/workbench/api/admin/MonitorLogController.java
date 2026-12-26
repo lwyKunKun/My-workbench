@@ -36,6 +36,12 @@ public class MonitorLogController {
     }
 
     @Log(title = "操作日志", businessType = "DELETE")
+    @GetMapping("/operlog/{operId:\\d+}")
+    public R<Map<String, Object>> operDetail(@PathVariable Long operId) {
+        SecurityUtils.getLoginUser();
+        return R.ok(logs.operDetail(operId));
+    }
+
     @DeleteMapping("/operlog/{ids}")
     public R<Void> operRemove(@PathVariable String ids) {
         SecurityUtils.getLoginUser();

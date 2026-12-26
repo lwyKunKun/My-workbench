@@ -1,64 +1,69 @@
-import { cn } from '@/lib/utils'
+import { cn } from '@/admin/pw-lib/utils'
 import { Header } from '@/admin/components/layout/header'
 import { Main } from '@/admin/components/layout/main'
 import { NoticeBell } from '@/admin/components/layout/notice-bell'
-import { Button } from '@/admin/components/ui/button'
-import { Moon, Sun } from 'lucide-react'
-import { useEffect, useState } from 'react'
+import { Search } from '@/admin/components/search'
+import { ThemeSwitch } from '@/admin/components/theme-switch'
 
 type PageShellProps = {
   title: string
   description?: string
+  /** 标题右侧的操作区(如"新增"按钮) */
   actions?: React.ReactNode
+  /** 释放 Main 的 max-w-7xl 居中限宽,内容流式全宽(画廊/看板类页面用) */
   fluid?: boolean
+  /** 标题区与 children 共用的限宽容器类名(如 max-w-5xl),用于让标题和内容边界对齐 */
+  contentClassName?: string
   children: React.ReactNode
 }
 
-function ThemeToggle() {
-  const [dark, setDark] = useState(() =>
-    typeof document !== 'undefined' ? document.documentElement.classList.contains('dark') : false
-  )
-  useEffect(() => {
-    document.documentElement.classList.toggle('dark', dark)
-    document.querySelector('.admin-root')?.classList.toggle('dark', dark)
-  }, [dark])
-  return (
-    <Button
-      variant="ghost"
-      size="icon"
-      className="size-8"
-      onClick={() => setDark((v) => !v)}
-      aria-label="切换主题"
-      type="button"
-    >
-      {dark ? <Sun className="size-4" /> : <Moon className="size-4" />}
-    </Button>
-  )
-}
-
 /**
- * 标准页面骨架（对齐 personal-work PageShell）：顶栏 + 标题区 + 内容。
+ * 标准页面骨架:顶部工具栏(搜索/站内信/主题) + 标题区 + 内容。
+ * 用户入口统一放在侧边栏底部,避免与顶部重复。
  */
-export function PageShell({ title, description, actions, fluid = false, children }: PageShellProps) {
+export function PageShell({
+  title,
+  description,
+  actions,
+  fluid = false,
+  contentClassName,
+  children,
+}: PageShellProps) {
+  const header = (
+    <div className='flex flex-wrap items-end justify-between gap-2'>
+      <div>
+        <h2 className='text-2xl font-bold tracking-tight'>{title}</h2>
+        {description && <p className='text-muted-foreground'>{description}</p>}
+      </div>
+      {actions}
+    </div>
+  )
+
   return (
     <>
       <Header fixed>
-        <div className="ms-auto flex items-center gap-1">
-          <NoticeBell />
-          <ThemeToggle />
-        </div>
+        <Search className='me-auto' />
+        <NoticeBell />
+        <ThemeSwitch />
       </Header>
-      <Main fluid={fluid} className="flex flex-1 flex-col gap-4 text-foreground sm:gap-6">
-        <div className={cn('flex flex-wrap items-end justify-between gap-2')}>
-          <div className="space-y-1">
-            <h2 className="text-2xl font-bold tracking-tight text-foreground">{title}</h2>
-            {description ? (
-              <p className="text-sm text-muted-foreground">{description}</p>
-            ) : null}
+
+      <Main fluid={fluid} className='flex flex-1 flex-col gap-4 sm:gap-6'>
+        {contentClassName ? (
+          <div
+            className={cn(
+              'mx-auto flex w-full flex-1 flex-col gap-4 sm:gap-6',
+              contentClassName
+            )}
+          >
+            {header}
+            {children}
           </div>
-          {actions}
-        </div>
-        <div className="min-h-0 flex-1 text-foreground">{children}</div>
+        ) : (
+          <>
+            {header}
+            {children}
+          </>
+        )}
       </Main>
     </>
   )

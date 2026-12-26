@@ -149,6 +149,9 @@ html.dark .admin-root {
  * utility 不会生成，侧栏与正文会「白屏只剩按钮」。
  */
 @theme inline {
+  --font-inter: 'Inter', 'Inter Placeholder', 'PingFang SC', -apple-system, sans-serif;
+  --font-manrope: 'Manrope', 'Manrope Placeholder', 'PingFang SC', -apple-system, sans-serif;
+
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);

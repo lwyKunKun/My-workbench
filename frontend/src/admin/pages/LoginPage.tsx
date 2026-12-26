@@ -6,6 +6,7 @@ import { Input } from '@/admin/components/ui/input'
 import { Label } from '@/admin/components/ui/label'
 import { ClickCaptcha } from '@/admin/components/captcha/click-captcha'
 import { adminGetInfo, adminLogin, getAdminToken, setAdminToken } from '@/admin/api/client'
+import { useAuthStore } from '@/admin/compat/auth-store'
 import '../styles/admin.css'
 
 /** 管理后台登录 —— 视觉对齐 personal-work sign-in 卡片；文字点选验证码。 */
@@ -47,6 +48,19 @@ export default function AdminLoginPage() {
     try {
       const { token } = await adminLogin(username.trim(), password, captchaId, captchaCode)
       setAdminToken(token)
+      // 同步 friend auth-store，供 ⌘K/铃铛/知识问答展示昵称
+      useAuthStore.getState().auth.setToken(token)
+      try {
+        const info = await adminGetInfo()
+        useAuthStore.getState().auth.setUser({
+          userId: info.user.userId,
+          username: info.user.username,
+          nickname: info.user.nickname,
+        })
+        useAuthStore.getState().auth.setPermissions(info.permissions ?? [])
+      } catch {
+        // 用户信息拉取失败不阻断进入后台
+      }
       nav('/admin', { replace: true })
     } catch (ex) {
       setErr(String(ex instanceof Error ? ex.message : ex))

@@ -22,6 +22,9 @@ public class AiSkillEntity {
     public Boolean enabled = true;
     @Column(name = "sort_order", nullable = false)
     public Integer sortOrder = 0;
+    /** 是否参与主对话自动触发目录；false 时仅供功能按钮按名称读取 */
+    @Column(name = "auto_trigger", nullable = false)
+    public Boolean autoTrigger = true;
     @Column(length = 500)
     public String remark;
     @Column(name = "create_by", length = 64)

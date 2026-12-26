@@ -55,11 +55,11 @@ public class DevResourceService {
         if (t.id == null) throw new ServiceException("id 必填");
         DevTemplateEntity db = templates.findById(t.id).orElseThrow(() -> new ServiceException("模板不存在"));
         if (StringUtils.hasText(t.title)) db.title = t.title.trim();
-        db.intro = t.intro;
+        if (t.intro != null) db.intro = t.intro;
         if (StringUtils.hasText(t.content)) db.content = t.content;
         if (StringUtils.hasText(t.status)) db.status = t.status;
         if (t.sort != null) db.sort = t.sort;
-        db.remark = t.remark;
+        if (t.remark != null) db.remark = t.remark;
         db.updateTime = Instant.now();
         try { db.updateBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
         templates.save(db);
@@ -102,11 +102,11 @@ public class DevResourceService {
         DevResourceEntity db = resources.findById(r.id).orElseThrow(() -> new ServiceException("资源不存在"));
         if (StringUtils.hasText(r.name)) db.name = r.name.trim();
         if (StringUtils.hasText(r.resourceType)) db.resourceType = r.resourceType;
-        db.intro = r.intro;
+        if (r.intro != null) db.intro = r.intro;
         if (StringUtils.hasText(r.address)) db.address = r.address.trim();
         if (StringUtils.hasText(r.status)) db.status = r.status;
         if (r.sort != null) db.sort = r.sort;
-        db.remark = r.remark;
+        if (r.remark != null) db.remark = r.remark;
         db.updateTime = Instant.now();
         try { db.updateBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
         resources.save(db);

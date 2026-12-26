@@ -290,9 +290,10 @@ public class ChatService {
     /** 启用 Skill 目录（name + description），空时返回空串 */
     private String skillDirectory() {
         var all = aiSkills.findByEnabledTrueOrderBySortOrderAscIdAsc();
-        if (all.isEmpty()) return "";
         StringBuilder sb = new StringBuilder();
         for (var s : all) {
+            // 仅 autoTrigger=true 的启用 Skill 进入主对话目录；关闭的仅供功能按钮按名称读取
+            if (!Boolean.TRUE.equals(s.autoTrigger)) continue;
             sb.append("- ").append(s.name).append("：").append(s.description).append('\n');
         }
         return sb.toString();

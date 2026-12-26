@@ -40,10 +40,11 @@ public class FlashNoteService {
         this.chatResolver = chatResolver;
     }
 
-    public TableDataInfo<FlashNoteEntity> page(String noteType, String keyword, int pageNum, int pageSize) {
+    public TableDataInfo<FlashNoteEntity> page(String noteType, String keyword, String pinned, String tag,
+                                               int pageNum, int pageSize) {
         int pn = Math.max(pageNum, 1);
         int ps = Math.min(Math.max(pageSize, 1), 100);
-        Page<FlashNoteEntity> page = notes.search(n(noteType), n(keyword), PageRequest.of(pn - 1, ps));
+        Page<FlashNoteEntity> page = notes.search(n(noteType), n(keyword), n(pinned), n(tag), PageRequest.of(pn - 1, ps));
         return TableDataInfo.of(page.getContent(), page.getTotalElements());
     }
 
@@ -81,21 +82,66 @@ public class FlashNoteService {
     }
 
     @Transactional
-    public FlashNoteEntity update(FlashNoteEntity f) {
-        if (f.id == null) throw new ServiceException("id 必填");
-        FlashNoteEntity db = get(f.id);
-        if (StringUtils.hasText(f.content)) db.content = f.content;
-        db.title = f.title;
-        if (StringUtils.hasText(f.noteType)) db.noteType = f.noteType;
-        db.tags = f.tags;
-        db.pinned = f.pinned != null ? f.pinned : db.pinned;
-        db.remark = f.remark;
+    public FlashNoteEntity update(Map<String, Object> body) {
+        Object idObj = body.get("id");
+        if (idObj == null || String.valueOf(idObj).isBlank()) throw new ServiceException("id 必填");
+        Long id = Long.valueOf(String.valueOf(idObj));
+        FlashNoteEntity db = get(id);
+        if (body.containsKey("content") && body.get("content") != null) {
+            db.content = String.valueOf(body.get("content"));
+        }
+        if (body.containsKey("title")) {
+            String t = body.get("title") == null ? null : String.valueOf(body.get("title")).trim();
+            if (t != null && t.length() > 200) throw new ServiceException("标题长度不能超过 200");
+            db.title = t;
+        }
+        if (body.containsKey("noteType") && body.get("noteType") != null) {
+            String nt = String.valueOf(body.get("noteType"));
+            if ("FLASH".equals(nt) || "NOTE".equals(nt)) db.noteType = nt;
+        }
+        // 仅在请求显式携带 tags 时才更新，未携带时保留原标签（实体默认 "" 不能作为判断依据）
+        if (body.containsKey("tags")) {
+            Object tv = body.get("tags");
+            if (tv instanceof java.util.Collection<?> col) {
+                java.util.List<String> parts = new ArrayList<>();
+                for (Object o : col) if (o != null && StringUtils.hasText(String.valueOf(o))) parts.add(String.valueOf(o).trim());
+                db.tags = String.join(",", parts);
+            } else {
+                db.tags = tv == null ? "" : String.valueOf(tv);
+            }
+        }
+        if (body.containsKey("pinned") && body.get("pinned") != null) {
+            String pin = String.valueOf(body.get("pinned"));
+            if ("0".equals(pin) || "1".equals(pin)) db.pinned = pin;
+        }
+        if (body.containsKey("ragSync") && body.get("ragSync") != null) {
+            String rs = String.valueOf(body.get("ragSync"));
+            if ("0".equals(rs) || "1".equals(rs)) db.ragSync = rs;
+        }
+        if (body.containsKey("remark")) {
+            String r = body.get("remark") == null ? null : String.valueOf(body.get("remark"));
+            if (r != null && r.length() > 500) throw new ServiceException("备注长度不能超过 500");
+            db.remark = r;
+        }
         db.updateTime = Instant.now();
         try { db.updateBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
         extractTags(db);
         notes.save(db);
         syncLinks(db);
         return db;
+    }
+
+    /** 指定置顶状态（幂等），pinned 非 0/1 时退化为反转 */
+    @Transactional
+    public void setPinned(Long id, String pinned) {
+        if ("0".equals(pinned) || "1".equals(pinned)) {
+            FlashNoteEntity db = get(id);
+            db.pinned = pinned;
+            db.updateTime = Instant.now();
+            notes.save(db);
+        } else {
+            togglePin(id);
+        }
     }
 
     @Transactional
@@ -131,6 +177,20 @@ public class FlashNoteService {
     }
 
     /** 双链：出链 + 入链（供前端展示关联） */
+    /** 批量解析双链目标标题与存在状态（对齐 personal-work NoteRef） */
+    public List<Map<String, Object>> refStatuses(List<Long> ids) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (Long id : ids) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("id", id);
+            var found = notes.findById(id);
+            m.put("exists", found.isPresent());
+            m.put("title", found.map(t -> StringUtils.hasText(t.title) ? t.title : snippet(t.content)).orElse(null));
+            out.add(m);
+        }
+        return out;
+    }
+
     public Map<String, Object> refs(Long id) {
         Map<String, Object> out = new LinkedHashMap<>();
         List<Map<String, Object>> outgoing = new ArrayList<>();
@@ -150,7 +210,7 @@ public class FlashNoteService {
 
     /** AI：多条闪念合并为一篇结构化笔记（flash_merge 绑定的模型） */
     @Transactional
-    public FlashNoteEntity merge(List<Long> ids) {
+    public Map<String, String> mergeDraft(List<Long> ids) {
         if (ids == null || ids.size() < 2) throw new ServiceException("请选择至少 2 条闪念");
         List<FlashNoteEntity> sources = notes.findByIdIn(ids);
         if (sources.size() < 2) throw new ServiceException("所选闪念不存在或不足 2 条");
@@ -162,33 +222,47 @@ public class FlashNoteService {
         String merged = callAi(AiFeature.FLASH_MERGE,
                 "把以下多条闪念整理成一篇结构清晰的 Markdown 笔记：合并重复内容、按主题分节、保留关键细节，直接输出笔记正文。\n\n"
                         + sb);
-        FlashNoteEntity note = new FlashNoteEntity();
-        note.title = "合并笔记 " + java.time.LocalDate.now();
-        note.content = merged;
-        note.noteType = "NOTE";
-        note.source = "merge";
-        note.sourceRef = "ids:" + ids;
-        note.tags = mergedTags(sources);
-        note.createTime = Instant.now();
-        try { note.createBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
-        notes.save(note);
-        return note;
+        String title = extractHeadingTitle(merged, "合并笔记 " + java.time.LocalDate.now());
+        Map<String, String> draft = new LinkedHashMap<>();
+        draft.put("title", title);
+        draft.put("content", stripLeadingHeading(merged));
+        return draft;
     }
 
     /** AI：单篇整理重写（flash_organize），原地更新正文 */
     @Transactional
-    public FlashNoteEntity organize(Long id) {
+    public Map<String, String> organizeDraft(Long id) {
         FlashNoteEntity db = get(id);
         String organized = callAi(AiFeature.FLASH_ORGANIZE,
                 "把以下笔记整理为结构清晰的 Markdown：修正口语表达、按逻辑分节、保留原意与关键细节，直接输出整理后的正文。\n\n"
                         + db.content);
-        db.content = organized;
-        db.updateTime = Instant.now();
-        try { db.updateBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
-        extractTags(db);
-        notes.save(db);
-        syncLinks(db);
-        return db;
+        Map<String, String> draft = new LinkedHashMap<>();
+        draft.put("title", StringUtils.hasText(db.title) ? db.title : extractHeadingTitle(organized, "整理笔记"));
+        draft.put("content", stripLeadingHeading(organized));
+        return draft;
+    }
+
+    private static String extractHeadingTitle(String md, String fallback) {
+        if (md != null) {
+            for (String line : md.split("\n")) {
+                String t = line.trim();
+                if (t.startsWith("#")) {
+                    String v = t.replaceFirst("^#+\s*", "").trim();
+                    if (!v.isEmpty()) return v.length() > 80 ? v.substring(0, 80) : v;
+                }
+            }
+        }
+        return fallback;
+    }
+
+    private static String stripLeadingHeading(String md) {
+        if (md == null) return "";
+        String trimmed = md.stripLeading();
+        if (trimmed.startsWith("# ")) {
+            int idx = trimmed.indexOf('\n');
+            return idx >= 0 ? trimmed.substring(idx + 1).stripLeading() : "";
+        }
+        return md;
     }
 
     private String callAi(AiFeature feature, String prompt) {

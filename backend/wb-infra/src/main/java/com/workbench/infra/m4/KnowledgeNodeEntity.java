@@ -33,6 +33,12 @@ public class KnowledgeNodeEntity {
     public Integer sortOrder = 0;
     @Column(columnDefinition = "bpchar(1)")
     public String highlighted = "0";
+    /** 节点内容模式：INLINE 手写 Markdown 正文 / LINK 关联已有笔记 */
+    @Column(name = "note_mode", length = 16)
+    public String noteMode = "INLINE";
+    /** 关联笔记 id（仅 LINK 模式有效） */
+    @Column(name = "linked_note_id")
+    public Long linkedNoteId;
     @Column(length = 500)
     public String remark;
     @Column(name = "create_by", length = 64)

@@ -89,6 +89,13 @@ public class DictService {
         }
     }
 
+    public TableDataInfo<SysDictDataEntity> pageData(String dictType, int pageNum, int pageSize) {
+        int pn = Math.max(pageNum, 1);
+        int ps = Math.min(Math.max(pageSize, 1), 100);
+        Page<SysDictDataEntity> p = data.search(n(dictType), PageRequest.of(pn - 1, ps));
+        return TableDataInfo.of(p.getContent(), p.getTotalElements());
+    }
+
     public List<SysDictDataEntity> listData(String dictType) {
         if (!StringUtils.hasText(dictType)) return List.of();
         return data.findByDictTypeOrderBySortAscIdAsc(dictType);

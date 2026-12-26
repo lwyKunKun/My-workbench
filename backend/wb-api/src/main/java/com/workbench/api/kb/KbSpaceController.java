@@ -6,6 +6,8 @@ import com.workbench.common.core.R;
 import com.workbench.common.exception.ServiceException;
 import com.workbench.infra.kb.KbSpaceEntity;
 import com.workbench.infra.kb.KbSpaceJpa;
+import com.workbench.infra.kb.KbDocumentJpa;
+import com.workbench.infra.kb.KbDocumentEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
@@ -17,15 +19,34 @@ import java.util.List;
 public class KbSpaceController {
 
     private final KbSpaceJpa spaces;
+    private final KbIngestService ingest;
+    private final KbDocumentJpa documents;
 
-    public KbSpaceController(KbSpaceJpa spaces) {
+    public KbSpaceController(KbSpaceJpa spaces, KbIngestService ingest, KbDocumentJpa documents) {
         this.spaces = spaces;
+        this.ingest = ingest;
+        this.documents = documents;
     }
 
     @GetMapping("/list")
-    public R<List<KbSpaceEntity>> list() {
+    public R<List<KbSpaceEntity>> list(@RequestParam(required = false) String status) {
         SecurityUtilsKb.login();
-        return R.ok(spaces.findAllByOrderByIdAsc());
+        List<KbSpaceEntity> all = spaces.findAllByOrderByIdAsc();
+        if (status != null && !status.isBlank()) {
+            return R.ok(all.stream().filter(s -> status.equals(s.status)).toList());
+        }
+        return R.ok(all);
+    }
+
+    @Log(title = "知识库重建索引", businessType = "UPDATE")
+    @PostMapping("/{id:\\d+}/rebuild")
+    public R<Void> rebuild(@PathVariable Long id) {
+        SecurityUtilsKb.login();
+        ingest.requireSpace(id);
+        for (KbDocumentEntity d : documents.findBySpaceIdOrderByIdAsc(id)) {
+            try { ingest.rebuildDocument(d.id); } catch (Exception ignored) {}
+        }
+        return R.ok();
     }
 
     @GetMapping("/{id:\\d+}")

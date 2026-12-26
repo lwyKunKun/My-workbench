@@ -27,11 +27,12 @@ public class SkillTools {
     @Tool(description = "列出当前可用的技能（skill）目录：名称与用途说明。需要扩展能力时先查这里")
     public String listSkills() {
         List<AiSkillEntity> all = skills.findByEnabledTrueOrderBySortOrderAscIdAsc();
-        if (all.isEmpty()) return "（当前没有可用技能）";
         StringBuilder sb = new StringBuilder();
         for (AiSkillEntity s : all) {
+            if (!Boolean.TRUE.equals(s.autoTrigger)) continue;
             sb.append("- ").append(s.name).append("：").append(s.description).append('\n');
         }
+        if (sb.length() == 0) return "（当前没有可用技能）";
         return sb.toString();
     }
 

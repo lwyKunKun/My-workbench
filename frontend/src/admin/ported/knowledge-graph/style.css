@@ -1,0 +1,101 @@
+/*
+ * 知识图谱画布样式:固定浅色,隔离 @xyflow/react 在全局 .dark 下的自动换肤。
+ * 必须覆盖定义在 .react-flow 自身上的变量,因此选择器写成 .kg-canvas-shell .react-flow。
+ */
+.kg-canvas-shell {
+  color-scheme: light;
+}
+
+.kg-canvas-shell .react-flow {
+  color-scheme: light;
+  background-color: #f8f9fa;
+
+  --xy-background-color: #f8f9fa;
+  --xy-background-color-default: #f8f9fa;
+  --xy-background-pattern-dots-color-default: #d4d8dd;
+  --xy-edge-stroke-default: #d4d4d8;
+  --xy-edge-stroke: #d4d4d8;
+  --xy-edge-stroke-selected-default: #d4d4d8;
+  --xy-edge-stroke-selected: #d4d4d8;
+  --xy-connectionline-stroke-default: #d4d4d8;
+
+  --xy-attribution-background-color-default: transparent;
+  --xy-attribution-background-color: transparent;
+
+  --xy-controls-button-background-color-default: #ffffff;
+  --xy-controls-button-background-color: #ffffff;
+  --xy-controls-button-background-color-hover-default: #f4f4f5;
+  --xy-controls-button-background-color-hover: #f4f4f5;
+  --xy-controls-button-color-default: #3f3f46;
+  --xy-controls-button-color: #3f3f46;
+  --xy-controls-button-color-hover-default: #18181b;
+  --xy-controls-button-color-hover: #18181b;
+  --xy-controls-button-border-color-default: #e4e4e7;
+  --xy-controls-button-border-color: #e4e4e7;
+  --xy-controls-box-shadow-default: 0 8px 24px -14px rgba(15, 23, 42, 0.3);
+}
+
+.kg-canvas-shell .react-flow__node {
+  font-family: inherit;
+  transition: transform 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.kg-canvas-shell .react-flow__node:focus-visible {
+  outline: 2px solid #10b981;
+  outline-offset: 4px;
+  border-radius: 12px;
+}
+
+.kg-canvas-shell .react-flow__handle.kg-handle {
+  width: 1px;
+  height: 1px;
+  min-width: 1px;
+  min-height: 1px;
+  border: 0;
+  opacity: 0;
+  background: transparent;
+  pointer-events: none;
+}
+
+.kg-canvas-shell .react-flow__controls {
+  overflow: hidden;
+  border: 1px solid #e4e4e7;
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 0 10px 28px -16px rgba(15, 23, 42, 0.28);
+}
+
+.kg-canvas-shell .react-flow__controls-button {
+  width: 30px;
+  height: 30px;
+  border-bottom-color: #e4e4e7;
+  background: #ffffff;
+  color: #3f3f46;
+  fill: currentColor;
+}
+
+.kg-canvas-shell .react-flow__controls-button:hover {
+  background: #f4f4f5;
+  color: #18181b;
+}
+
+.kg-canvas-shell .react-flow__controls-button:disabled {
+  color: #a1a1aa;
+  opacity: 0.6;
+}
+
+.kg-canvas-shell .react-flow__attribution {
+  background: transparent;
+  color: #a1a1aa;
+  font-size: 10px;
+}
+
+.kg-canvas-shell .react-flow__attribution a {
+  color: inherit;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kg-canvas-shell .react-flow__node {
+    transition: none;
+  }
+}

@@ -14,6 +14,7 @@ import org.springframework.util.StringUtils;
 
 import java.time.Instant;
 import java.util.*;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 /** AI 模型中心：供应商 / 模型库 / 功能绑定 / Skills（移植 personal-work 模型中心）。 */
 @Service
@@ -78,6 +79,194 @@ public class AiModelCenterService {
         providers.deleteById(id);
     }
 
+    private static final ObjectMapper JSON = new ObjectMapper();
+
+    private static final List<Map<String, String>> PROTOCOL_META = List.of(
+            Map.of("code", "openai-chat", "label", "OpenAI 兼容对话", "modelType", "chat"),
+            Map.of("code", "openai-image", "label", "OpenAI 绘画 (images/generations)", "modelType", "image"),
+            Map.of("code", "zhipu", "label", "智谱 AI", "modelType", "chat"),
+            Map.of("code", "volc", "label", "火山方舟", "modelType", "chat"),
+            Map.of("code", "minimax", "label", "MiniMax", "modelType", "chat"),
+            Map.of("code", "openrouter", "label", "OpenRouter", "modelType", "chat"));
+
+    public List<Map<String, Object>> providerVos(String status) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (AiProviderEntity p : listProviders(status)) out.add(providerVo(p));
+        return out;
+    }
+
+    public Map<String, Object> providerVoById(Long id) {
+        return providerVo(providers.findById(id).orElseThrow(() -> new ServiceException("供应商不存在")));
+    }
+
+    private Map<String, Object> providerVo(AiProviderEntity p) {
+        Map<String, Object> m = providerBaseVo(p);
+        String label = p.protocol;
+        String pType = "openai-image".equals(p.protocol) ? "image" : "chat";
+        for (Map<String, String> pr : PROTOCOL_META) {
+            if (Objects.equals(pr.get("code"), p.protocol)) {
+                label = pr.get("label");
+                pType = pr.get("modelType");
+            }
+        }
+        m.put("protocolLabel", label);
+        m.put("modelType", pType);
+        m.put("configured", isProviderConfigured(p));
+        m.put("modelCount", models.countByProviderCode(p.code));
+        return m;
+    }
+
+    private Map<String, Object> providerBaseVo(AiProviderEntity p) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("id", p.id);
+        m.put("code", p.code);
+        m.put("displayName", p.displayName);
+        m.put("protocol", p.protocol);
+        m.put("baseUrl", p.baseUrl);
+        m.put("credentialKey", p.credentialKey);
+        m.put("status", p.status);
+        m.put("sortOrder", p.sortOrder);
+        m.put("remark", p.remark);
+        m.put("createBy", p.createBy);
+        m.put("createTime", p.createTime == null ? null : p.createTime.toString());
+        m.put("updateBy", p.updateBy);
+        m.put("updateTime", p.updateTime == null ? null : p.updateTime.toString());
+        return m;
+    }
+
+    private boolean isProviderConfigured(AiProviderEntity p) {
+        if (p.baseUrl != null && !p.baseUrl.isBlank()) return true;
+        String ck = p.credentialKey;
+        if (ck == null || ck.isBlank()) return false;
+        if (ck.startsWith("env:")) {
+            String v = System.getenv(ck.substring(4));
+            return v != null && !v.isBlank();
+        }
+        return true;
+    }
+
+    public void changeProviderStatus(Long id, String status) {
+        if (!Constants.NORMAL.equals(status) && !Constants.DISABLE.equals(status)) {
+            throw new ServiceException("状态只能是 0 或 1");
+        }
+        AiProviderEntity p = providers.findById(id).orElseThrow(() -> new ServiceException("供应商不存在"));
+        p.status = status;
+        p.updateTime = Instant.now();
+        providers.save(p);
+    }
+
+    public AiModelEntity toModelEntity(Map<String, Object> body) {
+        AiModelEntity m = new AiModelEntity();
+        Object id = body.get("id");
+        if (id != null && !String.valueOf(id).isBlank()) m.id = Long.valueOf(String.valueOf(id));
+        if (body.get("modelType") != null) m.modelType = String.valueOf(body.get("modelType"));
+        if (body.get("providerCode") != null) m.providerCode = String.valueOf(body.get("providerCode"));
+        if (body.get("modelKey") != null) m.modelKey = String.valueOf(body.get("modelKey"));
+        if (body.get("displayName") != null) m.displayName = String.valueOf(body.get("displayName"));
+        if (body.get("status") != null) m.status = String.valueOf(body.get("status"));
+        if (body.get("sortOrder") != null) m.sortOrder = Integer.valueOf(String.valueOf(body.get("sortOrder")));
+        m.remark = body.get("remark") == null ? null : String.valueOf(body.get("remark"));
+        Map<String, Object> specMap = new LinkedHashMap<>();
+        Object spec = body.get("spec");
+        if (spec instanceof Map<?, ?> sm) {
+            for (Map.Entry<?, ?> e : sm.entrySet()) specMap.put(String.valueOf(e.getKey()), e.getValue());
+        } else if (spec instanceof String s && !s.isBlank()) {
+            try {
+                Map<?, ?> sm = JSON.readValue(s, Map.class);
+                for (Map.Entry<?, ?> e : sm.entrySet()) specMap.put(String.valueOf(e.getKey()), e.getValue());
+            } catch (Exception ignored) {}
+        }
+        if (body.containsKey("supportsToolCalling") && body.get("supportsToolCalling") != null) {
+            specMap.put("supportsToolCalling", Boolean.TRUE.equals(body.get("supportsToolCalling"))
+                    || "true".equals(String.valueOf(body.get("supportsToolCalling"))));
+        }
+        try { m.spec = JSON.writeValueAsString(specMap); } catch (Exception e) { m.spec = "{}"; }
+        return m;
+    }
+
+    public Map<String, Object> modelVo(AiModelEntity m) {
+        Map<String, Object> v = modelBaseVo(m);
+        Map<String, Object> spec = specMapOf(m);
+        v.put("spec", spec);
+        v.put("supportsToolCalling", Boolean.TRUE.equals(spec.get("supportsToolCalling")));
+        AiProviderEntity p = providers.findByCode(m.providerCode).orElse(null);
+        v.put("providerName", p != null ? p.displayName : m.providerCode);
+        v.put("providerConfigured", p != null && isProviderConfigured(p));
+        v.put("available", Constants.NORMAL.equals(m.status));
+        return v;
+    }
+
+    private Map<String, Object> modelBaseVo(AiModelEntity m) {
+        Map<String, Object> v = new LinkedHashMap<>();
+        v.put("id", m.id);
+        v.put("modelType", m.modelType);
+        v.put("providerCode", m.providerCode);
+        v.put("modelKey", m.modelKey);
+        v.put("displayName", m.displayName);
+        v.put("status", m.status);
+        v.put("sortOrder", m.sortOrder);
+        v.put("remark", m.remark);
+        v.put("createBy", m.createBy);
+        v.put("createTime", m.createTime == null ? null : m.createTime.toString());
+        v.put("updateBy", m.updateBy);
+        v.put("updateTime", m.updateTime == null ? null : m.updateTime.toString());
+        return v;
+    }
+
+    private Map<String, Object> specMapOf(AiModelEntity m) {
+        if (m.spec == null || m.spec.isBlank()) return new LinkedHashMap<>();
+        try { return JSON.readValue(m.spec, new com.fasterxml.jackson.core.type.TypeReference<Map<String, Object>>() {}); }
+        catch (Exception e) { return new LinkedHashMap<>(); }
+    }
+
+    public TableDataInfo<Map<String, Object>> pageModelVos(String modelType, String providerCode, String status,
+                                                          String keyword, int pageNum, int pageSize) {
+        Page<AiModelEntity> page = pageModelsEntity(modelType, providerCode, status, pageNum, pageSize);
+        List<Map<String, Object>> vos = new ArrayList<>(page.getContent().stream().map(this::modelVo).toList());
+        if (StringUtils.hasText(keyword)) {
+            String kw = keyword.trim().toLowerCase();
+            vos = vos.stream().filter(v -> String.valueOf(v.get("modelKey")).toLowerCase().contains(kw)
+                    || String.valueOf(v.get("displayName")).toLowerCase().contains(kw)).toList();
+        }
+        return TableDataInfo.of(vos, page.getTotalElements());
+    }
+
+    private Page<AiModelEntity> pageModelsEntity(String modelType, String providerCode, String status, int pageNum, int pageSize) {
+        int pn = Math.max(pageNum, 1);
+        int ps = Math.min(Math.max(pageSize, 1), 100);
+        return models.search(n(modelType), n(providerCode), n(status), PageRequest.of(pn - 1, ps));
+    }
+
+    public Map<String, Object> modelOptionVo(AiModelEntity m) {
+        AiProviderEntity p = providers.findByCode(m.providerCode).orElse(null);
+        Map<String, Object> o = new LinkedHashMap<>();
+        o.put("id", m.id);
+        o.put("displayName", m.displayName);
+        o.put("modelKey", m.modelKey);
+        o.put("providerCode", m.providerCode);
+        o.put("providerName", p != null ? p.displayName : m.providerCode);
+        o.put("spec", specMapOf(m));
+        o.put("supportsToolCalling", Boolean.TRUE.equals(specMapOf(m).get("supportsToolCalling")));
+        return o;
+    }
+
+    public Map<String, Object> runtimeOptions(String featureCode) {
+        AiFeature f = AiFeature.require(featureCode);
+        List<Map<String, Object>> modelsOut = models.findByModelTypeAndStatusOrderBySortOrderAscIdAsc(f.modelType.code, Constants.NORMAL)
+                .stream().map(this::modelOptionVo).toList();
+        Long defaultId = bindings.findByFeatureCode(f.code).map(b -> b.modelId).orElse(null);
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("featureCode", f.code);
+        m.put("featureLabel", f.label);
+        m.put("modelType", f.modelType.code);
+        m.put("allowOverride", f.allowOverride);
+        m.put("configured", defaultId != null || !modelsOut.isEmpty());
+        m.put("defaultModelId", defaultId != null ? defaultId : (modelsOut.isEmpty() ? null : modelsOut.get(0).get("id")));
+        m.put("message", modelsOut.isEmpty() ? "尚未配置可用模型，请先在模型库添加" : null);
+        m.put("models", modelsOut);
+        return m;
+    }
+
     // ---------- 模型库 ----------
 
     public TableDataInfo<AiModelEntity> pageModels(String modelType, String providerCode, String status,
@@ -123,8 +312,17 @@ public class AiModelCenterService {
         if (StringUtils.hasText(m.displayName)) db.displayName = m.displayName.trim();
         db.providerCode = m.providerCode != null ? m.providerCode : db.providerCode;
         if (StringUtils.hasText(m.spec)) {
-            validateSpec(db.modelType, m.spec);
-            db.spec = m.spec;
+            // 合并语义：保留未在表单展示的已有参数（如 supportsToolCalling），显式传 null 的键视为清空恢复默认
+            Map<String, Object> merged = new LinkedHashMap<>(specMapOf(db));
+            Map<String, Object> incoming = specMapOf(m);
+            for (Map.Entry<String, Object> e : incoming.entrySet()) {
+                if (e.getValue() == null) merged.remove(e.getKey());
+                else merged.put(e.getKey(), e.getValue());
+            }
+            String mergedJson;
+            try { mergedJson = JSON.writeValueAsString(merged); } catch (Exception e) { mergedJson = m.spec; }
+            validateSpec(db.modelType, mergedJson);
+            db.spec = mergedJson;
         }
         if (StringUtils.hasText(m.status)) db.status = m.status;
         if (m.sortOrder != null) db.sortOrder = m.sortOrder;
@@ -169,21 +367,25 @@ public class AiModelCenterService {
             m.put("label", f.label);
             m.put("description", f.description);
             m.put("modelType", f.modelType.code);
+            m.put("modelTypeLabel", f.modelType.label);
             m.put("allowOverride", f.allowOverride);
             var binding = bindings.findByFeatureCode(f.code).orElse(null);
+            AiModelEntity boundModel = binding != null && binding.modelId != null
+                    ? models.findById(binding.modelId).orElse(null) : null;
             if (binding != null) {
                 m.put("modelId", binding.modelId);
-                m.put("disableThinking", binding.disableThinking);
+                m.put("disableThinking", "1".equals(binding.disableThinking));
                 m.put("bound", true);
-                models.findById(binding.modelId).ifPresentOrElse(
-                        model -> m.put("modelName", model.displayName + "（" + model.providerCode + "）"),
-                        () -> m.put("modelName", "模型已删除"));
+                m.put("modelName", boundModel != null ? boundModel.displayName + "（" + boundModel.providerCode + "）" : "模型已删除");
             } else {
                 m.put("modelId", null);
-                m.put("disableThinking", "0");
+                m.put("disableThinking", false);
                 m.put("bound", false);
                 m.put("modelName", null);
             }
+            m.put("model", boundModel != null ? modelVo(boundModel) : null);
+            m.put("available", boundModel != null && Constants.NORMAL.equals(boundModel.status));
+            m.put("message", boundModel == null ? "未绑定模型" : (Constants.NORMAL.equals(boundModel.status) ? null : "绑定模型已停用"));
             out.add(m);
         }
         return out;
@@ -258,6 +460,7 @@ public class AiModelCenterService {
         if (skills.existsByName(s.name)) throw new ServiceException("Skill 名称已存在");
         if (s.sortOrder == null) s.sortOrder = 0;
         if (s.enabled == null) s.enabled = true;
+        if (s.autoTrigger == null) s.autoTrigger = true;
         s.createTime = Instant.now();
         try { s.createBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
         skills.save(s);
@@ -274,8 +477,9 @@ public class AiModelCenterService {
         if (s.description != null) db.description = s.description;
         if (StringUtils.hasText(s.content)) db.content = s.content;
         if (s.enabled != null) db.enabled = s.enabled;
+        if (s.autoTrigger != null) db.autoTrigger = s.autoTrigger;
         if (s.sortOrder != null) db.sortOrder = s.sortOrder;
-        db.remark = s.remark;
+        if (s.remark != null) db.remark = s.remark;
         db.updateTime = Instant.now();
         try { db.updateBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
         skills.save(db);

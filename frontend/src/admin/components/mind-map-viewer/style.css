@@ -1,0 +1,144 @@
+.pw-mind-map-shell {
+    --pw-canvas: #faf9f6;
+    --pw-node-fg: #41423c;
+    --pw-node-border: #e7e2d8;
+    --pw-root-bg: #2d3748;
+    --pw-root-fg: #fffdf8;
+    --pw-branch-bg: #f1eee6;
+    --pw-branch-fg: #41423c;
+    --pw-selected: #a68c65;
+    --pw-accent: #819477;
+    --pw-shadow: 0 4px 14px rgb(73 64 48 / 8%);
+    background-color: var(--pw-canvas);
+    transition: background-color 200ms ease, color 200ms ease;
+}
+
+.pw-mind-map {
+    background-color: var(--pw-canvas, #faf9f6);
+    transition: background-color 200ms ease, color 200ms ease;
+}
+
+.pw-mind-map-shell .map-container {
+    background-color: var(--pw-canvas) !important;
+    color: var(--pw-node-fg);
+    transition: background-color 200ms ease, color 200ms ease;
+}
+
+.pw-mind-map-shell .me-tpc {
+    color: var(--pw-node-fg);
+    font-family:
+        ui-sans-serif, system-ui, -apple-system, 'Segoe UI', 'PingFang SC',
+        'Microsoft YaHei', sans-serif;
+    font-size: 14px;
+    line-height: 1.55;
+    transition:
+        background-color 200ms ease,
+        border-color 200ms ease,
+        color 200ms ease,
+        box-shadow 200ms ease,
+        transform 160ms ease;
+}
+
+.pw-mind-map-shell .me-root .me-tpc {
+    background: var(--pw-root-bg) !important;
+    border: 1px solid var(--pw-root-bg) !important;
+    border-radius: 999px !important;
+    box-shadow: var(--pw-shadow);
+    color: var(--pw-root-fg) !important;
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: 0.01em;
+    padding: 11px 22px !important;
+}
+
+.pw-mind-map-shell .me-main>.me-wrapper>.me-parent>.me-tpc {
+    background-color: var(--pw-branch-bg) !important;
+    border: 1px solid var(--pw-node-border) !important;
+    border-radius: 13px !important;
+    box-shadow: var(--pw-shadow);
+    color: var(--pw-branch-fg) !important;
+    font-size: 14px;
+    font-weight: 650;
+    padding: 9px 15px !important;
+}
+
+.pw-mind-map-shell .me-wrapper .me-children .me-tpc {
+    background: transparent !important;
+    border: 1px solid transparent !important;
+    border-radius: 10px !important;
+    color: var(--pw-node-fg) !important;
+    padding: 7px 11px !important;
+}
+
+.pw-mind-map-shell .me-wrapper .me-children .me-tpc:hover {
+    background: color-mix(in srgb, var(--pw-accent) 9%, var(--pw-canvas)) !important;
+    border-color: color-mix(in srgb, var(--pw-accent) 22%, transparent) !important;
+}
+
+.pw-mind-map-shell .me-tpc.selected {
+    outline: 2px solid color-mix(in srgb, var(--pw-selected) 78%, transparent);
+    outline-offset: 2px;
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--pw-selected) 12%, transparent);
+}
+
+.pw-mind-map-shell .lines path,
+.pw-mind-map-shell .subLines path {
+    stroke: var(--pw-line);
+    transition: stroke 200ms ease;
+}
+
+.pw-mind-map-shell .me-tpc .icons {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-inline-start: 7px;
+    vertical-align: middle;
+}
+
+.pw-mind-map-shell .me-tpc .icons>span {
+    display: inline-flex;
+    min-width: 22px;
+    height: 22px;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid color-mix(in srgb, var(--pw-selected) 20%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--pw-selected) 11%, var(--pw-canvas));
+    font-size: 13px;
+}
+
+.pw-mind-map-shell .me-tpc .tags {
+    display: inline-flex;
+    flex-wrap: wrap;
+    gap: 5px;
+    margin: 6px 0 0 7px;
+    vertical-align: middle;
+}
+
+.pw-mind-map-shell .me-tpc .tags>span {
+    border: 1px solid color-mix(in srgb, var(--pw-accent) 22%, transparent);
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--pw-accent) 10%, var(--pw-canvas));
+    color: color-mix(in srgb, var(--pw-accent) 78%, var(--pw-node-fg));
+    font-size: 10px;
+    line-height: 1.5;
+    padding: 1px 7px;
+    transition: background-color 200ms ease, border-color 200ms ease, color 200ms ease;
+}
+
+.pw-mind-map-shell .context-menu {
+    font-family: inherit;
+}
+
+.pw-mind-map-toolbar button>svg {
+    width: 16px;
+    height: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    .pw-mind-map-shell *,
+    .pw-mind-map {
+        transition: none !important;
+    }
+}

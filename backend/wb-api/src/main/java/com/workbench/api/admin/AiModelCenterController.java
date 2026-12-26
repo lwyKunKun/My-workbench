@@ -30,28 +30,36 @@ public class AiModelCenterController {
     // ---------- 供应商 ----------
 
     @GetMapping("/ai/provider/list")
-    public R<List<AiProviderEntity>> providerList(
+    public R<List<Map<String, Object>>> providerList(
             @RequestParam(required = false) String status) {
         SecurityUtils.getLoginUser();
-        return R.ok(center.listProviders(status));
+        return R.ok(center.providerVos(status));
+    }
+
+    @Log(title = "AI 供应商状态", businessType = "UPDATE")
+    @PutMapping("/ai/provider/{id:\\d+}/status")
+    public R<Void> providerStatus(@PathVariable Long id, @RequestParam String status) {
+        SecurityUtils.getLoginUser();
+        center.changeProviderStatus(id, status);
+        return R.ok();
     }
 
     @Log(title = "AI 供应商", businessType = "INSERT")
     @PostMapping("/ai/provider")
-    public R<Void> providerAdd(@RequestBody AiProviderEntity body) {
+    public R<Map<String, Object>> providerAdd(@RequestBody AiProviderEntity body) {
         SecurityUtils.getLoginUser();
         if (body == null) throw new ServiceException("请求体不能为空");
         center.addProvider(body);
-        return R.ok();
+        return R.ok(center.providerVoById(body.id));
     }
 
     @Log(title = "AI 供应商", businessType = "UPDATE")
     @PutMapping("/ai/provider")
-    public R<Void> providerEdit(@RequestBody AiProviderEntity body) {
+    public R<Map<String, Object>> providerEdit(@RequestBody AiProviderEntity body) {
         SecurityUtils.getLoginUser();
         if (body == null) throw new ServiceException("请求体不能为空");
         center.updateProvider(body);
-        return R.ok();
+        return R.ok(center.providerVoById(body.id));
     }
 
     @Log(title = "AI 供应商", businessType = "DELETE")
@@ -65,28 +73,28 @@ public class AiModelCenterController {
     // ---------- 模型库 ----------
 
     @GetMapping("/ai/model/list")
-    public TableDataInfo<AiModelEntity> modelList(
+    public TableDataInfo<Map<String, Object>> modelList(
             @RequestParam(required = false) String modelType,
             @RequestParam(required = false) String providerCode,
             @RequestParam(required = false) String status,
+            @RequestParam(required = false) String keyword,
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize) {
         SecurityUtils.getLoginUser();
-        return center.pageModels(modelType, providerCode, status, pageNum, pageSize);
+        return center.pageModelVos(modelType, providerCode, status, keyword, pageNum, pageSize);
     }
 
     /** 供功能绑定/临时选模型的下拉（指定类型启用模型） */
     @GetMapping("/ai/model/options")
-    public R<List<Map<String, Object>>> modelOptions(@RequestParam String modelType) {
+    public R<Object> modelOptions(@RequestParam(required = false) String modelType,
+                                  @RequestParam(required = false) String feature) {
         SecurityUtils.getLoginUser();
+        if (feature != null && !feature.isBlank()) {
+            return R.ok(center.runtimeOptions(feature));
+        }
         List<Map<String, Object>> out = new ArrayList<>();
         for (AiModelEntity m : center.modelOptions(modelType)) {
-            Map<String, Object> o = new LinkedHashMap<>();
-            o.put("id", m.id);
-            o.put("displayName", m.displayName);
-            o.put("providerCode", m.providerCode);
-            o.put("modelKey", m.modelKey);
-            out.add(o);
+            out.add(center.modelOptionVo(m));
         }
         return R.ok(out);
     }
@@ -96,38 +104,48 @@ public class AiModelCenterController {
     public R<Map<String, Object>> meta() {
         SecurityUtils.getLoginUser();
         Map<String, Object> m = new LinkedHashMap<>();
-        m.put("protocols", AiCatalog.PROTOCOLS);
+        List<Map<String, String>> protocols = new ArrayList<>();
+        protocols.add(Map.of("code", "openai-chat", "label", "OpenAI 兼容对话", "modelType", "chat"));
+        protocols.add(Map.of("code", "openai-image", "label", "OpenAI 绘画 (images/generations)", "modelType", "image"));
+        protocols.add(Map.of("code", "zhipu", "label", "智谱 AI", "modelType", "chat"));
+        protocols.add(Map.of("code", "volc", "label", "火山方舟", "modelType", "chat"));
+        protocols.add(Map.of("code", "minimax", "label", "MiniMax", "modelType", "chat"));
+        protocols.add(Map.of("code", "openrouter", "label", "OpenRouter", "modelType", "chat"));
+        m.put("protocols", protocols);
         List<Map<String, Object>> types = new ArrayList<>();
         for (AiModelType t : AiModelType.values()) {
             types.add(Map.of("code", t.code, "label", t.label));
         }
         m.put("modelTypes", types);
+        m.put("types", types);
         m.put("features", center.listFeatures());
         return R.ok(m);
     }
 
     @GetMapping("/ai/model/{id:\\d+}")
-    public R<AiModelEntity> modelGet(@PathVariable Long id) {
+    public R<Map<String, Object>> modelGet(@PathVariable Long id) {
         SecurityUtils.getLoginUser();
-        return R.ok(center.getModel(id));
+        return R.ok(center.modelVo(center.getModel(id)));
     }
 
     @Log(title = "AI 模型", businessType = "INSERT")
     @PostMapping("/ai/model")
-    public R<Void> modelAdd(@RequestBody AiModelEntity body) {
+    public R<Map<String, Object>> modelAdd(@RequestBody Map<String, Object> body) {
         SecurityUtils.getLoginUser();
         if (body == null) throw new ServiceException("请求体不能为空");
-        center.addModel(body);
-        return R.ok();
+        AiModelEntity m = center.toModelEntity(body);
+        center.addModel(m);
+        return R.ok(center.modelVo(m));
     }
 
     @Log(title = "AI 模型", businessType = "UPDATE")
     @PutMapping("/ai/model")
-    public R<Void> modelEdit(@RequestBody AiModelEntity body) {
+    public R<Map<String, Object>> modelEdit(@RequestBody Map<String, Object> body) {
         SecurityUtils.getLoginUser();
         if (body == null) throw new ServiceException("请求体不能为空");
-        center.updateModel(body);
-        return R.ok();
+        AiModelEntity m = center.toModelEntity(body);
+        center.updateModel(m);
+        return R.ok(center.modelVo(center.getModel(m.id)));
     }
 
     @Log(title = "AI 模型", businessType = "UPDATE")
@@ -188,20 +206,30 @@ public class AiModelCenterController {
 
     @Log(title = "AI Skill", businessType = "INSERT")
     @PostMapping("/ai/skill")
-    public R<Void> skillAdd(@RequestBody AiSkillEntity body) {
+    public R<AiSkillEntity> skillAdd(@RequestBody AiSkillEntity body) {
         SecurityUtils.getLoginUser();
         if (body == null) throw new ServiceException("请求体不能为空");
         center.addSkill(body);
-        return R.ok();
+        return R.ok(center.getSkill(body.id));
+    }
+
+    @Log(title = "AI Skill", businessType = "UPDATE")
+    @PutMapping("/ai/skill/{id:\\d+}")
+    public R<AiSkillEntity> skillEditById(@PathVariable Long id, @RequestBody AiSkillEntity body) {
+        SecurityUtils.getLoginUser();
+        if (body == null) throw new ServiceException("请求体不能为空");
+        body.id = id;
+        center.updateSkill(body);
+        return R.ok(center.getSkill(id));
     }
 
     @Log(title = "AI Skill", businessType = "UPDATE")
     @PutMapping("/ai/skill")
-    public R<Void> skillEdit(@RequestBody AiSkillEntity body) {
+    public R<AiSkillEntity> skillEdit(@RequestBody AiSkillEntity body) {
         SecurityUtils.getLoginUser();
         if (body == null) throw new ServiceException("请求体不能为空");
         center.updateSkill(body);
-        return R.ok();
+        return R.ok(center.getSkill(body.id));
     }
 
     @Log(title = "AI Skill", businessType = "UPDATE")

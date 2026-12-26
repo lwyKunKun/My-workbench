@@ -13,7 +13,7 @@ public interface KbDocumentJpa extends JpaRepository<KbDocumentEntity, Long> {
 
     @Query("""
         select d from KbDocumentEntity d
-        where d.spaceId = :spaceId
+        where (:spaceId is null or d.spaceId = :spaceId)
           and (:fileName is null or :fileName = ''
                or lower(d.fileName) like lower(concat('%', cast(:fileName as string), '%')))
           and (:ingestStatus is null or :ingestStatus = '' or d.ingestStatus = :ingestStatus)
@@ -25,6 +25,10 @@ public interface KbDocumentJpa extends JpaRepository<KbDocumentEntity, Long> {
                                   Pageable pageable);
 
     Optional<KbDocumentEntity> findBySpaceIdAndFileHash(Long spaceId, String fileHash);
+
+    List<KbDocumentEntity> findBySpaceIdOrderByIdAsc(Long spaceId);
+
+    List<KbDocumentEntity> findBySpaceIdAndFileName(Long spaceId, String fileName);
 
     List<KbDocumentEntity> findByIdIn(List<Long> ids);
 }

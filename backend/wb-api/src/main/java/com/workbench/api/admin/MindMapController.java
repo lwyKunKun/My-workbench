@@ -11,6 +11,7 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
+import java.util.Map;
 
 /** 思维导图（对齐 personal-work /mindmap；map_data 为 mind-elixir JSON）。 */
 @RestController
@@ -62,22 +63,62 @@ public class MindMapController {
 
     @Log(title = "思维导图", businessType = "UPDATE")
     @PutMapping
-    public R<MindMapEntity> edit(@RequestBody MindMapEntity body) {
+    public R<MindMapEntity> edit(@RequestBody Map<String, Object> body) {
         SecurityUtils.getLoginUser();
-        if (body == null || body.id == null) throw new ServiceException("id 必填");
-        MindMapEntity db = maps.findById(body.id).orElseThrow(() -> new ServiceException("导图不存在"));
-        if (org.springframework.util.StringUtils.hasText(body.title)) db.title = body.title.trim();
-        db.summary = body.summary == null ? "" : body.summary;
-        db.tags = body.tags == null ? "" : body.tags;
-        if (org.springframework.util.StringUtils.hasText(body.mapData)) db.mapData = body.mapData;
-        if (body.nodeCount != null) db.nodeCount = body.nodeCount;
-        if (org.springframework.util.StringUtils.hasText(body.syncRag)) db.syncRag = body.syncRag;
-        if (body.sortOrder != null) db.sortOrder = body.sortOrder;
-        db.remark = body.remark;
+        if (body == null || body.get("id") == null) throw new ServiceException("id 必填");
+        Long id = Long.valueOf(String.valueOf(body.get("id")));
+        MindMapEntity db = maps.findById(id).orElseThrow(() -> new ServiceException("导图不存在"));
+        if (body.containsKey("title") && org.springframework.util.StringUtils.hasText(String.valueOf(body.get("title")))) {
+            db.title = String.valueOf(body.get("title")).trim();
+        }
+        if (body.containsKey("summary")) db.summary = body.get("summary") == null ? "" : String.valueOf(body.get("summary"));
+        if (body.containsKey("tags")) {
+            Object tv = body.get("tags");
+            if (tv instanceof java.util.Collection<?> col) {
+                java.util.List<String> parts = new java.util.ArrayList<>();
+                for (Object o : col) if (o != null) parts.add(String.valueOf(o));
+                db.tags = String.join(",", parts);
+            } else {
+                db.tags = tv == null ? "" : String.valueOf(tv);
+            }
+        }
+        if (body.containsKey("mapData") && org.springframework.util.StringUtils.hasText(String.valueOf(body.get("mapData")))) {
+            db.mapData = String.valueOf(body.get("mapData"));
+        }
+        if (body.containsKey("nodeCount") && body.get("nodeCount") instanceof Number n) db.nodeCount = n.intValue();
+        if (body.containsKey("syncRag") && org.springframework.util.StringUtils.hasText(String.valueOf(body.get("syncRag")))) {
+            db.syncRag = String.valueOf(body.get("syncRag"));
+        }
+        if (body.containsKey("sortOrder") && body.get("sortOrder") instanceof Number n) db.sortOrder = n.intValue();
+        if (body.containsKey("remark")) db.remark = body.get("remark") == null ? null : String.valueOf(body.get("remark"));
         db.updateTime = Instant.now();
         try { db.updateBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
         maps.save(db);
         return R.ok(db);
+    }
+
+    @RequestMapping(value = "/autosave", method = {RequestMethod.POST, RequestMethod.PUT})
+    public R<MindMapEntity> autosave(@RequestBody Map<String, Object> body) {
+        SecurityUtils.getLoginUser();
+        if (body == null) throw new ServiceException("请求体不能为空");
+        if (body.get("id") != null) return edit(body);
+        MindMapEntity addBody = new MindMapEntity();
+        if (body.get("title") != null) addBody.title = String.valueOf(body.get("title"));
+        if (body.get("summary") != null) addBody.summary = String.valueOf(body.get("summary"));
+        if (body.get("tags") != null) addBody.tags = String.valueOf(body.get("tags"));
+        if (body.get("mapData") != null) addBody.mapData = String.valueOf(body.get("mapData"));
+        if (body.get("nodeCount") instanceof Number n) addBody.nodeCount = n.intValue();
+        if (body.get("sortOrder") instanceof Number n) addBody.sortOrder = n.intValue();
+        if (body.get("syncRag") != null) addBody.syncRag = String.valueOf(body.get("syncRag"));
+        return add(addBody);
+    }
+
+    @Log(title = "思维导图同步", businessType = "UPDATE")
+    @PostMapping("/{id:\\d+}/resync")
+    public R<Void> resync(@PathVariable Long id) {
+        SecurityUtils.getLoginUser();
+        maps.findById(id).orElseThrow(() -> new ServiceException("导图不存在"));
+        return R.ok();
     }
 
     @Log(title = "思维导图", businessType = "DELETE")

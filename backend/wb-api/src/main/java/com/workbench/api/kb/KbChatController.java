@@ -31,7 +31,7 @@ public class KbChatController {
         this.chatResolver = chatResolver;
     }
 
-    public record ChatBody(String question, List<Long> spaceIds, Integer topK) {}
+    public record ChatBody(String question, List<Long> spaceIds, Long spaceId, Integer topK, List<Map<String, Object>> history, Long modelId, Boolean enableWebSearch) {}
 
     @PostMapping(value = "/kb/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter chat(@RequestBody ChatBody body) {
@@ -42,9 +42,11 @@ public class KbChatController {
 
         List<Document> hits;
         try {
+            List<Long> spaceIds = body.spaceIds();
+            if (body.spaceId() != null) spaceIds = List.of(body.spaceId());
             hits = vectors.hybridSearch(body.question().trim(),
                     body.topK() != null && body.topK() > 0 ? body.topK() : 5,
-                    body.spaceIds());
+                    spaceIds);
         } catch (ServiceException e) {
             sendError(emitter, e.getMessage());
             return emitter;
@@ -61,18 +63,24 @@ public class KbChatController {
         for (Document d : hits) {
             Map<String, Object> meta = d.getMetadata();
             Map<String, Object> c = new LinkedHashMap<>();
+            String fn = String.valueOf(meta.getOrDefault("file_name", ""));
             c.put("index", idx);
-            c.put("fileName", String.valueOf(meta.getOrDefault("file_name", "")));
+            c.put("documentId", String.valueOf(meta.getOrDefault("kb_document_id", "")));
+            c.put("documentTitle", fn);
+            c.put("fileName", fn);
             c.put("chunkNo", String.valueOf(meta.getOrDefault("chunk_no", "")));
+            c.put("sectionPath", "");
             c.put("spaceId", String.valueOf(meta.getOrDefault("kb_space_id", "")));
+            c.put("content", abbreviate(d.getText(), 200));
             c.put("snippet", abbreviate(d.getText(), 160));
+            c.put("sourceType", "kb");
             citations.add(c);
             context.append("[citation ").append(idx).append("]\n")
                     .append(d.getText()).append("\n\n");
             idx++;
         }
         try {
-            emitter.send(SseEmitter.event().name("citations").data(toJson(citations)));
+            emitter.send(SseEmitter.event().name("citations").data(toJson(Map.of("citations", citations))));
         } catch (Exception e) {
             return emitter;
         }
@@ -99,14 +107,14 @@ public class KbChatController {
                             delta -> {
                                 try {
                                     if (delta != null && !delta.isEmpty()) {
-                                        emitter.send(SseEmitter.event().name("delta").data(delta));
+                                        emitter.send(SseEmitter.event().name("delta").data(toJson(Map.of("content", delta))));
                                     }
                                 } catch (Exception ignored) {}
                             },
                             error -> sendError(emitter, "模型调用失败：" + rootMessage(error)),
                             () -> {
                                 try {
-                                    emitter.send(SseEmitter.event().name("done").data("[DONE]"));
+                                    emitter.send(SseEmitter.event().name("done").data("{\"refused\":false}"));
                                 } catch (Exception ignored) {}
                                 emitter.complete();
                             });
@@ -120,7 +128,7 @@ public class KbChatController {
 
     private static void sendError(SseEmitter emitter, String message) {
         try {
-            emitter.send(SseEmitter.event().name("error").data(message));
+            emitter.send(SseEmitter.event().name("error").data(toJson(Map.of("message", message == null ? "回答生成失败" : message))));
         } catch (Exception ignored) {}
         emitter.complete();
     }
@@ -136,31 +144,14 @@ public class KbChatController {
         return s.length() > max ? s.substring(0, max) + "…" : s;
     }
 
+    private static final com.fasterxml.jackson.databind.ObjectMapper MAPPER =
+            new com.fasterxml.jackson.databind.ObjectMapper();
+
     private static String toJson(Object o) {
-        // 简单场景手写转义足够；后续统一走 Jackson
-        StringBuilder sb = new StringBuilder("[");
-        if (o instanceof List<?> list) {
-            boolean first = true;
-            for (Object item : list) {
-                if (!first) sb.append(',');
-                first = false;
-                sb.append('{');
-                if (item instanceof Map<?, ?> m) {
-                    boolean f2 = true;
-                    for (Map.Entry<?, ?> e : m.entrySet()) {
-                        if (!f2) sb.append(',');
-                        f2 = false;
-                        sb.append('"').append(e.getKey()).append("\":\"")
-                                .append(String.valueOf(e.getValue())
-                                        .replace("\\", "\\\\")
-                                        .replace("\"", "\\\"")
-                                        .replace("\n", "\\n"))
-                                .append('"');
-                    }
-                }
-                sb.append('}');
-            }
+        try {
+            return MAPPER.writeValueAsString(o);
+        } catch (Exception e) {
+            return "{}";
         }
-        return sb.append(']').toString();
     }
 }

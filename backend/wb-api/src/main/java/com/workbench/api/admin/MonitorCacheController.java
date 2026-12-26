@@ -31,23 +31,27 @@ public class MonitorCacheController {
         return R.ok(data);
     }
 
-    @GetMapping("/getNames")
+    @GetMapping({"/getNames", "/names"})
     public R<Map<String, String>> names() {
         SecurityUtils.getLoginUser();
+        return R.ok(namePrefixes());
+    }
+
+    private Map<String, String> namePrefixes() {
         Map<String, String> names = new LinkedHashMap<>();
         names.put("登录令牌", "Authorization:login:token:");
         names.put("用户会话", "Authorization:login:session:");
-        names.put("全部键", "");
-        return R.ok(names);
+        names.put("Sa-Token令牌", "satoken:login:token:");
+        names.put("验证码", "captcha:");
+        return names;
     }
 
     @GetMapping("/getKeys/{cacheName}")
     public R<List<String>> keys(@PathVariable String cacheName) {
         SecurityUtils.getLoginUser();
-        String pattern = (cacheName == null || "全部键".equals(cacheName) || cacheName.isBlank())
-                ? "*" : cacheName + "*";
-        // path variable may be the prefix itself
-        if (cacheName != null && cacheName.contains(":")) pattern = cacheName + "*";
+        String prefix = namePrefixes().get(cacheName);
+        if (prefix == null) prefix = cacheName;
+        String pattern = (prefix == null || prefix.isBlank()) ? "*" : prefix + "*";
         List<String> keys = new ArrayList<>();
         try (var cursor = redis.scan(ScanOptions.scanOptions().match(pattern).count(200).build())) {
             while (cursor.hasNext() && keys.size() < 500) {

@@ -5,6 +5,7 @@ import com.workbench.infra.kb.KbDocumentEntity;
 import com.workbench.infra.kb.KbDocumentJpa;
 import com.workbench.infra.kb.KbSpaceEntity;
 import com.workbench.infra.kb.KbSpaceJpa;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -24,11 +25,13 @@ public class KbIngestService {
     private final KbSpaceJpa spaces;
     private final KbDocumentJpa documents;
     private final KbVectorService vectors;
+    private final JdbcTemplate jdbc;
 
-    public KbIngestService(KbSpaceJpa spaces, KbDocumentJpa documents, KbVectorService vectors) {
+    public KbIngestService(KbSpaceJpa spaces, KbDocumentJpa documents, KbVectorService vectors, JdbcTemplate jdbc) {
         this.spaces = spaces;
         this.documents = documents;
         this.vectors = vectors;
+        this.jdbc = jdbc;
     }
 
     /** 上传文件摄取（一期支持 md/txt 纯文本；pdf 等二进制后续接 Tika）。失败留 failed 记录，故不开事务回滚 */
@@ -98,6 +101,40 @@ public class KbIngestService {
     public void deleteDocuments(List<Long> ids) {
         for (Long id : ids) vectors.deleteByDocument(id);
         documents.deleteAllById(ids);
+    }
+
+    /** 按当前向量库已存正文重新分块并向量化（用于失败重试 / 空间重建索引） */
+    public KbDocumentEntity rebuildDocument(Long id) {
+        KbDocumentEntity doc = documents.findById(id).orElseThrow(() -> new ServiceException("文档不存在"));
+        KbSpaceEntity space = requireSpace(doc.spaceId);
+        List<String> parts = jdbc.queryForList(
+                "SELECT content FROM vector_store WHERE metadata->>'kb_document_id' = ? ORDER BY COALESCE(CAST(metadata->>'chunk_no' AS int), 0)",
+                String.class, String.valueOf(id));
+        if (parts.isEmpty()) {
+            doc.ingestStatus = "failed";
+            doc.errorMsg = "无可用原文切片，请重新上传该文档";
+            doc.updateTime = Instant.now();
+            documents.save(doc);
+            return doc;
+        }
+        doc.ingestStatus = "processing";
+        doc.errorMsg = null;
+        doc.updateTime = Instant.now();
+        documents.save(doc);
+        try {
+            List<String> chunks = KbChunker.chunk(String.join("\n\n", parts), space.chunkSize, space.chunkOverlap);
+            if (chunks.isEmpty()) throw new ServiceException("分块结果为空");
+            vectors.deleteByDocument(doc.id);
+            vectors.add(space.id, doc.id, doc.fileName, chunks);
+            doc.chunkCount = chunks.size();
+            doc.ingestStatus = "completed";
+            doc.errorMsg = null;
+        } catch (Exception e) {
+            doc.ingestStatus = "failed";
+            doc.errorMsg = abbreviate(e.getMessage());
+        }
+        doc.updateTime = Instant.now();
+        return documents.save(doc);
     }
 
     public KbSpaceEntity requireSpace(Long id) {

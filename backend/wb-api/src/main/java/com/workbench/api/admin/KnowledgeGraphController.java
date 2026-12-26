@@ -21,7 +21,7 @@ public class KnowledgeGraphController {
     }
 
     @GetMapping("/graphs")
-    public R<List<KnowledgeGraphEntity>> list() {
+    public R<List<Map<String, Object>>> list() {
         SecurityUtils.getLoginUser();
         return R.ok(graphs.list());
     }
@@ -43,7 +43,7 @@ public class KnowledgeGraphController {
 
     @Log(title = "知识图谱", businessType = "UPDATE")
     @PutMapping("/graphs/{graphId:\\d+}")
-    public R<Void> edit(@PathVariable Long graphId, @RequestBody KnowledgeGraphEntity body) {
+    public R<Void> edit(@PathVariable Long graphId, @RequestBody Map<String, Object> body) {
         SecurityUtils.getLoginUser();
         if (body == null) throw new ServiceException("请求体不能为空");
         graphs.update(graphId, body);
@@ -60,8 +60,8 @@ public class KnowledgeGraphController {
 
     @Log(title = "图谱节点", businessType = "INSERT")
     @PostMapping("/graphs/{graphId}/nodes")
-    public R<KnowledgeNodeEntity> addNode(@PathVariable Long graphId,
-                                          @RequestBody KnowledgeNodeEntity body) {
+    public R<Map<String, Object>> addNode(@PathVariable Long graphId,
+                                          @RequestBody Map<String, Object> body) {
         SecurityUtils.getLoginUser();
         if (body == null) throw new ServiceException("请求体不能为空");
         return R.ok(graphs.addNode(graphId, body));
@@ -69,8 +69,8 @@ public class KnowledgeGraphController {
 
     @Log(title = "图谱节点", businessType = "UPDATE")
     @PutMapping("/graphs/{graphId}/nodes/{nodeId}")
-    public R<KnowledgeNodeEntity> editNode(@PathVariable Long graphId, @PathVariable Long nodeId,
-                                           @RequestBody KnowledgeNodeEntity body) {
+    public R<Map<String, Object>> editNode(@PathVariable Long graphId, @PathVariable Long nodeId,
+                                           @RequestBody Map<String, Object> body) {
         SecurityUtils.getLoginUser();
         if (body == null) throw new ServiceException("请求体不能为空");
         return R.ok(graphs.updateNode(graphId, nodeId, body));

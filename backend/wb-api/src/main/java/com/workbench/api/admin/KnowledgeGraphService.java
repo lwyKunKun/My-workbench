@@ -3,6 +3,8 @@ package com.workbench.api.admin;
 import com.workbench.api.ai.AiCatalog.AiFeature;
 import com.workbench.api.kb.AiChatModelResolver;
 import com.workbench.common.exception.ServiceException;
+import com.workbench.infra.m4.FlashNoteEntity;
+import com.workbench.infra.m4.FlashNoteJpa;
 import com.workbench.infra.m4.KnowledgeGraphEntity;
 import com.workbench.infra.m4.KnowledgeGraphJpa;
 import com.workbench.infra.m4.KnowledgeNodeEntity;
@@ -26,27 +28,109 @@ public class KnowledgeGraphService {
 
     private final KnowledgeGraphJpa graphs;
     private final KnowledgeNodeJpa nodes;
+    private final FlashNoteJpa flashNotes;
     private final AiChatModelResolver chatResolver;
 
     public KnowledgeGraphService(KnowledgeGraphJpa graphs, KnowledgeNodeJpa nodes,
-                                 AiChatModelResolver chatResolver) {
+                                 FlashNoteJpa flashNotes, AiChatModelResolver chatResolver) {
         this.graphs = graphs;
         this.nodes = nodes;
+        this.flashNotes = flashNotes;
         this.chatResolver = chatResolver;
     }
 
-    public List<KnowledgeGraphEntity> list() {
-        return graphs.findAllByOrderByIdDesc();
+    public List<Map<String, Object>> list() {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (KnowledgeGraphEntity g : graphs.findAllByOrderByIdDesc()) {
+            List<KnowledgeNodeEntity> ns = nodes.findByGraphIdOrderBySortOrderAscIdAsc(g.id);
+            Map<String, Object> m = graphSummaryMap(g, ns.size(), countMain(ns));
+            out.add(m);
+        }
+        return out;
     }
 
-    /** 图详情 + 全部节点 */
+    /** 图详情 + 全部节点（同时提供顶层 id/title 与 graph 汇总对象，兼容两套前端） */
     public Map<String, Object> detail(Long graphId) {
         KnowledgeGraphEntity g = requireGraph(graphId);
+        List<KnowledgeNodeEntity> ns = nodes.findByGraphIdOrderBySortOrderAscIdAsc(graphId);
+        Map<String, Object> summary = graphSummaryMap(g, ns.size(), countMain(ns));
         Map<String, Object> out = new java.util.LinkedHashMap<>();
         out.put("id", g.id);
         out.put("title", g.title);
         out.put("description", g.description);
-        out.put("nodes", nodes.findByGraphIdOrderBySortOrderAscIdAsc(graphId));
+        out.put("graph", summary);
+        out.put("nodeCount", ns.size());
+        out.put("mainCount", countMain(ns));
+        out.put("createTime", g.createTime);
+        out.put("updateTime", g.updateTime);
+        out.put("nodes", nodeVos(ns));
+        return out;
+    }
+
+    private Map<String, Object> graphSummaryMap(KnowledgeGraphEntity g, int nodeCount, int mainCount) {
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("id", g.id);
+        m.put("title", g.title);
+        m.put("description", g.description == null ? "" : g.description);
+        m.put("remark", g.remark);
+        m.put("nodeCount", nodeCount);
+        m.put("mainCount", mainCount);
+        m.put("createTime", g.createTime);
+        m.put("updateTime", g.updateTime);
+        return m;
+    }
+
+    private int countMain(List<KnowledgeNodeEntity> ns) {
+        int c = 0;
+        for (KnowledgeNodeEntity n : ns) {
+            if ("MAIN".equals(n.nodeType) && n.parentId == null) c++;
+        }
+        return c;
+    }
+
+    /** 节点 VO：保留 tags/highlighted 原始字符串格式，补充关联笔记模式与失效提示字段 */
+    private List<Map<String, Object>> nodeVos(List<KnowledgeNodeEntity> list) {
+        java.util.Set<Long> refIds = new java.util.HashSet<>();
+        for (KnowledgeNodeEntity n : list) {
+            if (n.linkedNoteId != null) refIds.add(n.linkedNoteId);
+        }
+        Map<Long, FlashNoteEntity> refMap = new java.util.HashMap<>();
+        if (!refIds.isEmpty()) {
+            for (FlashNoteEntity fn : flashNotes.findByIdIn(new ArrayList<>(refIds))) {
+                refMap.put(fn.id, fn);
+            }
+        }
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (KnowledgeNodeEntity n : list) {
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("id", n.id);
+            m.put("graphId", n.graphId);
+            m.put("parentId", n.parentId);
+            m.put("nodeType", n.nodeType);
+            m.put("badgeText", n.badgeText);
+            m.put("category", n.category);
+            m.put("title", n.title);
+            m.put("summary", n.summary);
+            m.put("content", n.content);
+            m.put("tags", n.tags == null ? "" : n.tags);
+            m.put("sortOrder", n.sortOrder);
+            m.put("highlighted", n.highlighted == null ? "0" : n.highlighted);
+            m.put("noteMode", StringUtils.hasText(n.noteMode) ? n.noteMode : "INLINE");
+            m.put("linkedNoteId", n.linkedNoteId);
+            m.put("remark", n.remark);
+            m.put("createTime", n.createTime);
+            m.put("updateTime", n.updateTime);
+            FlashNoteEntity ref = n.linkedNoteId == null ? null : refMap.get(n.linkedNoteId);
+            m.put("linkedNoteExists", ref != null);
+            if (ref != null) {
+                m.put("linkedNoteTitle", StringUtils.hasText(ref.title)
+                        ? ref.title
+                        : (ref.content == null ? "" : ref.content.substring(0, Math.min(40, ref.content.length()))));
+            } else {
+                m.put("linkedNoteTitle", null);
+            }
+            out.add(m);
+        }
         return out;
     }
 
@@ -60,11 +144,13 @@ public class KnowledgeGraphService {
     }
 
     @Transactional
-    public void update(Long graphId, KnowledgeGraphEntity g) {
+    public void update(Long graphId, Map<String, Object> body) {
         KnowledgeGraphEntity db = requireGraph(graphId);
-        if (StringUtils.hasText(g.title)) db.title = g.title.trim();
-        db.description = g.description == null ? "" : g.description;
-        db.remark = g.remark;
+        if (body.containsKey("title") && body.get("title") != null && StringUtils.hasText(String.valueOf(body.get("title")))) {
+            db.title = String.valueOf(body.get("title")).trim();
+        }
+        if (body.containsKey("description")) db.description = body.get("description") == null ? "" : String.valueOf(body.get("description"));
+        if (body.containsKey("remark")) db.remark = body.get("remark") == null ? null : String.valueOf(body.get("remark"));
         db.updateTime = Instant.now();
         try { db.updateBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
         graphs.save(db);
@@ -81,36 +167,98 @@ public class KnowledgeGraphService {
     }
 
     @Transactional
-    public KnowledgeNodeEntity addNode(Long graphId, KnowledgeNodeEntity n) {
+    public Map<String, Object> addNode(Long graphId, Map<String, Object> body) {
         requireGraph(graphId);
-        if (!StringUtils.hasText(n.title)) throw new ServiceException("节点标题必填");
+        if (body == null || body.get("title") == null || !StringUtils.hasText(String.valueOf(body.get("title")))) {
+            throw new ServiceException("节点标题必填");
+        }
+        KnowledgeNodeEntity n = new KnowledgeNodeEntity();
         n.graphId = graphId;
-        if (n.nodeType == null || !StringUtils.hasText(n.nodeType)) n.nodeType = "BRANCH";
-        if (n.sortOrder == null) n.sortOrder = 0;
-        if (n.createTime == null) n.createTime = Instant.now();
+        n.title = String.valueOf(body.get("title")).trim();
+        n.nodeType = body.get("nodeType") == null || !StringUtils.hasText(String.valueOf(body.get("nodeType")))
+                ? "BRANCH" : String.valueOf(body.get("nodeType"));
+        applyNodeFields(n, body, true);
+        n.createTime = Instant.now();
         try { n.createBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
-        return nodes.save(n);
+        return nodeVos(List.of(nodes.save(n))).get(0);
     }
 
     @Transactional
-    public KnowledgeNodeEntity updateNode(Long graphId, Long nodeId, KnowledgeNodeEntity n) {
+    public Map<String, Object> updateNode(Long graphId, Long nodeId, Map<String, Object> body) {
         KnowledgeNodeEntity db = nodes.findById(nodeId).orElseThrow(() -> new ServiceException("节点不存在"));
         if (!db.graphId.equals(graphId)) throw new ServiceException("节点不属于该图谱");
-        if (StringUtils.hasText(n.title)) db.title = n.title.trim();
-        db.summary = n.summary == null ? "" : n.summary;
-        db.content = n.content;
-        db.category = n.category == null ? "" : n.category;
-        db.badgeText = n.badgeText == null ? "" : n.badgeText;
-        db.tags = n.tags == null ? "" : n.tags;
-        if (n.parentId != null) {
-            if (n.parentId.equals(nodeId)) throw new ServiceException("父节点不能是自己");
-            db.parentId = n.parentId;
+        applyNodeFields(db, body == null ? Map.of() : body, false);
+        if (body != null && body.containsKey("parentId")) {
+            Long pid = toLong(body.get("parentId"));
+            if (pid != null) {
+                if (pid.equals(nodeId)) throw new ServiceException("父节点不能是自己");
+                KnowledgeNodeEntity p = nodes.findById(pid).orElseThrow(() -> new ServiceException("父节点不存在"));
+                if (!graphId.equals(p.graphId)) throw new ServiceException("父节点不属于该图谱");
+            }
+            db.parentId = pid;
         }
-        if (n.sortOrder != null) db.sortOrder = n.sortOrder;
-        if (StringUtils.hasText(n.highlighted)) db.highlighted = n.highlighted;
         db.updateTime = Instant.now();
         try { db.updateBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
-        return nodes.save(db);
+        return nodeVos(List.of(nodes.save(db))).get(0);
+    }
+
+    private void applyNodeFields(KnowledgeNodeEntity db, Map<String, Object> body, boolean creating) {
+        if (!creating && body.containsKey("title")) {
+            Object tv = body.get("title");
+            if (tv == null || !StringUtils.hasText(String.valueOf(tv))) throw new ServiceException("节点标题不能为空");
+            db.title = String.valueOf(tv).trim();
+        }
+        if (body.containsKey("summary")) db.summary = body.get("summary") == null ? "" : String.valueOf(body.get("summary"));
+        if (body.containsKey("content")) db.content = body.get("content") == null ? null : String.valueOf(body.get("content"));
+        if (body.containsKey("category")) db.category = body.get("category") == null ? "" : String.valueOf(body.get("category"));
+        if (body.containsKey("badgeText")) db.badgeText = body.get("badgeText") == null ? "" : String.valueOf(body.get("badgeText"));
+        if (body.containsKey("tags")) db.tags = normalizeTags(body.get("tags"));
+        else if (creating) db.tags = "";
+        if (body.containsKey("sortOrder") && body.get("sortOrder") != null) {
+            db.sortOrder = Integer.valueOf(String.valueOf(body.get("sortOrder")));
+        } else if (db.sortOrder == null) {
+            db.sortOrder = 0;
+        }
+        if (body.containsKey("highlighted")) db.highlighted = normalizeFlag(body.get("highlighted"));
+        else if (creating || db.highlighted == null) db.highlighted = "0";
+
+        if (body.containsKey("noteMode") && body.get("noteMode") != null) {
+            String mode = String.valueOf(body.get("noteMode"));
+            if (!"INLINE".equals(mode) && !"LINK".equals(mode)) throw new ServiceException("内容模式只能是 INLINE 或 LINK");
+            db.noteMode = mode;
+        } else if (!StringUtils.hasText(db.noteMode)) {
+            db.noteMode = "INLINE";
+        }
+        if ("LINK".equals(db.noteMode)) {
+            if (body.containsKey("linkedNoteId")) db.linkedNoteId = toLong(body.get("linkedNoteId"));
+            if (db.linkedNoteId == null) throw new ServiceException("关联笔记模式请选择要关联的笔记");
+            if (!flashNotes.existsById(db.linkedNoteId)) throw new ServiceException("关联的笔记不存在或已被删除");
+        } else {
+            db.linkedNoteId = null;
+        }
+    }
+
+    private String normalizeTags(Object raw) {
+        if (raw == null) return "";
+        if (raw instanceof List<?> list) {
+            List<String> parts = new ArrayList<>();
+            for (Object o : list) {
+                if (o != null && StringUtils.hasText(String.valueOf(o))) parts.add(String.valueOf(o).trim());
+            }
+            return String.join(",", parts);
+        }
+        return String.valueOf(raw).trim();
+    }
+
+    private String normalizeFlag(Object raw) {
+        if (raw instanceof Boolean b) return b ? "1" : "0";
+        String s = raw == null ? "" : String.valueOf(raw).trim();
+        return ("1".equals(s) || "true".equalsIgnoreCase(s)) ? "1" : "0";
+    }
+
+    private Long toLong(Object o) {
+        if (o == null || String.valueOf(o).isBlank()) return null;
+        return Long.valueOf(String.valueOf(o));
     }
 
     /** 删除节点：子节点上提一级（parent 改为被删节点的 parent），保持树不断 */

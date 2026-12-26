@@ -9,6 +9,15 @@
     <meta name="theme-color" content="#F5F0E1" />
     <meta name="mobile-web-app-capable" content="yes" />
     <title>工作台</title>
+    <!-- 管理后台字体（Inter / Manrope），非阻塞加载，仅 /admin 使用 -->
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Manrope:wght@400;500;600;700&display=swap"
+      rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
+    />
     <!-- 须早于 Vite client：部分调试环境会调用该符号 -->
     <script>
       window.__SERVER_FORWARD_CONSOLE__ = window.__SERVER_FORWARD_CONSOLE__ || function () {};

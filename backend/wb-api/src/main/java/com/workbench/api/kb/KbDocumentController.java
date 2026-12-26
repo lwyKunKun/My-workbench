@@ -7,6 +7,7 @@ import com.workbench.common.exception.ServiceException;
 import com.workbench.infra.kb.KbDocumentEntity;
 import com.workbench.infra.kb.KbDocumentJpa;
 import org.springframework.data.domain.Page;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
@@ -23,16 +24,18 @@ public class KbDocumentController {
     private final KbDocumentJpa documents;
     private final KbIngestService ingest;
     private final KbVectorService vectors;
+    private final JdbcTemplate jdbc;
 
-    public KbDocumentController(KbDocumentJpa documents, KbIngestService ingest, KbVectorService vectors) {
+    public KbDocumentController(KbDocumentJpa documents, KbIngestService ingest, KbVectorService vectors, JdbcTemplate jdbc) {
         this.documents = documents;
         this.ingest = ingest;
         this.vectors = vectors;
+        this.jdbc = jdbc;
     }
 
     @GetMapping("/list")
     public TableDataInfo<KbDocumentEntity> list(
-            @RequestParam Long spaceId,
+            @RequestParam(required = false) Long spaceId,
             @RequestParam(required = false) String fileName,
             @RequestParam(required = false) String ingestStatus,
             @RequestParam(defaultValue = "1") int pageNum,
@@ -43,19 +46,108 @@ public class KbDocumentController {
         return TableDataInfo.of(page.getContent(), page.getTotalElements());
     }
 
-    /** 上传并摄取（一期 md/txt 纯文本） */
+    /** 上传并摄取（md/txt 等 UTF-8 文本），返回 ACCEPTED / DUPLICATE / NAME_CONFLICT 结果协议 */
     @Log(title = "知识库文档", businessType = "INSERT")
     @PostMapping("/upload")
-    public R<KbDocumentEntity> upload(@RequestParam Long spaceId,
-                                      @RequestParam("file") MultipartFile file) {
+    public R<Map<String, Object>> upload(@RequestParam Long spaceId,
+                                         @RequestParam("file") MultipartFile file,
+                                         @RequestParam(required = false, defaultValue = "false") boolean overwrite,
+                                         @RequestParam(required = false, defaultValue = "false") boolean force) {
         String by = SecurityUtilsKb.username();
         if (file == null || file.isEmpty()) throw new ServiceException("文件不能为空");
         try {
-            return R.ok(ingest.ingestUpload(spaceId, file.getOriginalFilename(), file.getInputStream(), by));
+            byte[] bytes = file.getBytes();
+            String name = file.getOriginalFilename() == null ? "未命名.txt" : file.getOriginalFilename();
+            String hash = sha256(bytes);
+            var sameHash = documents.findBySpaceIdAndFileHash(spaceId, hash);
+            if (sameHash.isPresent() && !overwrite && !force) {
+                Map<String, Object> dup = new java.util.LinkedHashMap<>();
+                dup.put("result", "DUPLICATE");
+                dup.put("documentId", sameHash.get().id);
+                dup.put("message", "相同内容的文档「" + sameHash.get().fileName + "」已存在");
+                return R.ok(dup);
+            }
+            var sameName = documents.findBySpaceIdAndFileName(spaceId, name).stream()
+                    .filter(d -> !hash.equals(d.fileHash)).findFirst();
+            if (sameName.isPresent() && !overwrite && !force) {
+                Map<String, Object> conflict = new java.util.LinkedHashMap<>();
+                conflict.put("result", "NAME_CONFLICT");
+                conflict.put("documentId", sameName.get().id);
+                conflict.put("message", "同名文档「" + name + "」已存在（内容不同）");
+                return R.ok(conflict);
+            }
+            if (overwrite || force) {
+                for (KbDocumentEntity old : documents.findBySpaceIdAndFileName(spaceId, name)) {
+                    ingest.deleteDocuments(List.of(old.id));
+                }
+            }
+            KbDocumentEntity saved = ingest.ingestUpload(spaceId, name, new java.io.ByteArrayInputStream(bytes), by);
+            Map<String, Object> ok = new java.util.LinkedHashMap<>();
+            ok.put("result", "ACCEPTED");
+            ok.put("documentId", saved.id);
+            ok.put("message", "已摄取完成（" + saved.chunkCount + " 个切片）");
+            return R.ok(ok);
         } catch (ServiceException e) {
             throw e;
         } catch (Exception e) {
             throw new ServiceException("上传失败：" + e.getMessage());
+        }
+    }
+
+    @GetMapping("/queue-status")
+    public R<Map<String, Object>> queueStatus() {
+        SecurityUtilsKb.login();
+        Map<String, Long> counts = new java.util.HashMap<>();
+        jdbc.query("SELECT ingest_status, COUNT(*) FROM kb_document GROUP BY ingest_status",
+                rs -> { counts.put(rs.getString(1), rs.getLong(2)); });
+        Map<String, Object> m = new java.util.LinkedHashMap<>();
+        m.put("pending", counts.getOrDefault("pending", 0L));
+        m.put("processing", counts.getOrDefault("processing", 0L));
+        m.put("completed", counts.getOrDefault("completed", 0L));
+        m.put("failed", counts.getOrDefault("failed", 0L));
+        m.put("running", counts.getOrDefault("processing", 0L));
+        return R.ok(m);
+    }
+
+    @GetMapping("/{id:\\d+}")
+    public R<KbDocumentEntity> detail(@PathVariable Long id) {
+        SecurityUtilsKb.login();
+        return R.ok(documents.findById(id).orElseThrow(() -> new ServiceException("文档不存在")));
+    }
+
+    @Log(title = "知识库文档重试", businessType = "UPDATE")
+    @PostMapping("/{id:\\d+}/retry")
+    public R<KbDocumentEntity> retry(@PathVariable Long id) {
+        SecurityUtilsKb.login();
+        return R.ok(ingest.rebuildDocument(id));
+    }
+
+    @GetMapping("/{id:\\d+}/chunks")
+    public R<List<Map<String, Object>>> chunks(@PathVariable Long id) {
+        SecurityUtilsKb.login();
+        List<Map<String, Object>> rows = jdbc.queryForList(
+                "SELECT CAST(id AS text) AS id, content, metadata->>'chunk_no' AS chunk_no, metadata->>'file_name' AS file_name "
+                        + "FROM vector_store WHERE metadata->>'kb_document_id' = ? "
+                        + "ORDER BY COALESCE(CAST(metadata->>'chunk_no' AS int), 0)",
+                String.valueOf(id));
+        List<Map<String, Object>> out = new java.util.ArrayList<>();
+        for (Map<String, Object> r : rows) {
+            Map<String, Object> m = new java.util.LinkedHashMap<>();
+            m.put("id", String.valueOf(r.get("id")));
+            m.put("chunkNo", String.valueOf(r.getOrDefault("chunk_no", "")));
+            m.put("sectionPath", "");
+            m.put("documentTitle", String.valueOf(r.getOrDefault("file_name", "")));
+            m.put("content", String.valueOf(r.getOrDefault("content", "")));
+            out.add(m);
+        }
+        return R.ok(out);
+    }
+
+    private static String sha256(byte[] bytes) {
+        try {
+            return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(bytes));
+        } catch (Exception e) {
+            throw new ServiceException("计算哈希失败");
         }
     }
 

@@ -294,7 +294,7 @@ export default function GraphCanvasPage() {
               <h3 className="text-sm font-semibold">
                 {selected.nodeType === 'MAIN' ? '★ 根节点' : '分支节点'}
               </h3>
-              <Button size="xs" variant="ghost" onClick={() => setSelected(null)}>
+              <Button size="sm" variant="ghost" onClick={() => setSelected(null)}>
                 ✕
               </Button>
             </div>
