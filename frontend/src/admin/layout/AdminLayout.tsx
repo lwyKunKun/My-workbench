@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Outlet, useNavigate } from 'react-router-dom'
+import { Outlet, useLocation, useNavigate } from 'react-router-dom'
 import { SidebarInset, SidebarProvider } from '@/admin/components/ui/sidebar'
 import { TooltipProvider } from '@/admin/components/ui/tooltip'
 import { Toaster } from '@/admin/components/ui/sonner'
@@ -15,6 +15,8 @@ import {
   type RouterVo,
 } from '@/admin/api/client'
 import { routersToNavGroups } from '@/admin/components/layout/data/sidebar-data'
+import { WorkspaceSidebar } from '@/admin/ported/workspace-sidebar'
+import { WorkspaceTools } from '@/admin/ported/workspace/tools/workspace-tools'
 import { cn } from '@/admin/pw-lib/utils'
 import type { SidebarData } from '@/admin/components/layout/types'
 import '../styles/admin.css'
@@ -30,10 +32,31 @@ export default function AdminLayout() {
   // 刷新后恢复登录用户信息（pw /getInfo 注水 auth-store + 未读提醒）
   useSessionBootstrap()
   const [err, setErr] = useState('')
+  // 双布局（对齐 personal-work）：工作台路径用 WorkspaceSidebar + 工具抽屉，其余路径用后台菜单侧栏
+  const location = useLocation()
+  const isWorkspace = useMemo(() => {
+    const p = location.pathname
+    return (
+      p === '/admin' ||
+      p === '/admin/dashboard' ||
+      p.startsWith('/admin/today') ||
+      p.startsWith('/admin/tasks') ||
+      p.startsWith('/admin/flash/') ||
+      p.startsWith('/admin/notes/') ||
+      p === '/admin/mindmaps' ||
+      p.startsWith('/admin/mindmaps/') ||
+      p === '/admin/repos' ||
+      p.startsWith('/admin/repos/') ||
+      p === '/admin/task' ||
+      p.startsWith('/admin/task/') ||
+      p.startsWith('/admin/security/vault') ||
+      p.startsWith('/admin/vault')
+    )
+  }, [location.pathname])
   const routersQuery = useQuery({
     queryKey: ['routers'],
     queryFn: adminGetRouters,
-    enabled: !!getAdminToken(),
+    enabled: !!getAdminToken() && !isWorkspace,
   })
   const routers: RouterVo[] = useMemo(() => routersQuery.data ?? [], [routersQuery.data])
   // 用户信息走查询缓存：个人中心改昵称后 invalidate ['admin-user-info'] 即可刷新侧栏/头部显示
@@ -59,7 +82,19 @@ export default function AdminLayout() {
 
   const ready =
     (infoQuery.isSuccess || infoQuery.isError) &&
-    (routersQuery.isSuccess || routersQuery.isError)
+    (isWorkspace || routersQuery.isSuccess || routersQuery.isError)
+
+  // ⌘⇧F / Ctrl+Shift+F 跳转闪念速记（对齐 personal-work 工作台快捷键）
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'f') {
+        event.preventDefault()
+        nav('/admin/notes/flash')
+      }
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [nav])
 
   const sidebarData: SidebarData = useMemo(
     () => ({
@@ -84,9 +119,9 @@ export default function AdminLayout() {
       <SearchProvider>
       <SidebarProvider
         defaultOpen
-        style={{ '--sidebar-width': '16rem' } as React.CSSProperties}
+        style={{ '--sidebar-width': isWorkspace ? '16.25rem' : '16rem' } as React.CSSProperties}
       >
-        <AppSidebar data={sidebarData} />
+        {isWorkspace ? <WorkspaceSidebar /> : <AppSidebar data={sidebarData} />}
         <SidebarInset
           className={cn(
             '@container/content',
@@ -101,6 +136,8 @@ export default function AdminLayout() {
           )}
           <Outlet />
         </SidebarInset>
+        {/* 工具抽屉挂在工作台布局层，保证今日/待办/闪念/笔记等页面侧栏入口同样可用 */}
+        {isWorkspace && <WorkspaceTools />}
       </SidebarProvider>
       <Toaster richColors position="bottom-right" duration={5000} />
       </SearchProvider>

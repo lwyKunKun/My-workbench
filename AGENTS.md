@@ -2,8 +2,8 @@
 
 前后端分离的个人 AI 工作台 + 管理后台（仿若依多模块 / personal-work 能力移植）。
 
-- **场景壳** `/`：角色场景网格、文件记忆、Chat、权限门（原 workbench 主路径）
-- **后台壳** `/admin`：系统管理 / 运维监控 /（规划中）AI·知识 / 内容创作（对齐 personal-work 菜单）
+- **场景壳** `/`：角色场景网格、文件记忆、Chat、权限门（原 workbench 主路径，面板体系不与 admin 侧互通）
+- **后台壳** `/admin`：系统管理 / 运维监控 / AI·知识 / 内容创作（对齐 personal-work 菜单）。**双布局（对齐 personal-work 工作台，2026-12-26）**：`/admin` 默认入口 = WorkspaceChat 对话工作台，工作台路径（`/admin`、`/dashboard`、`today`、`tasks`、`flash`、`notes`、`mindmaps`、`repos`、`task`、`security/vault`）用 WorkspaceSidebar + WorkspaceTools 工具抽屉（`ported/workspace-sidebar.tsx`、`ported/workspace/tools/`），其余路径用后台菜单侧栏 AppSidebar（getRouters 动态下发，DOM 未动）；控制台在 `/admin/dashboard`；⌘⇧F 跳闪念、侧栏清空上下文（⌘N）、⌘K 命令面板
 - **后端**：Spring Boot 4.2 + Java 21 多模块 Maven；场景侧 JPA + Flyway，后台能力 Sa-Token + Redis
 - **前端**：Vite + React 19 + TS；场景 UI（Nature Distilled）与 admin UI（shadcn-admin / zinc 主题）双壳共存
 - **数据库**：PostgreSQL 17 + pgvector（本地 compose，镜像 `pgvector/pgvector:0.8.2-pg17`）；知识库/RAG 已落地（V42+，混合检索语义+关键词 RRF 已接）

@@ -140,8 +140,13 @@ function NotesRoute() {
   )
 }
 
-/** /admin 索引 = 控制台首页 */
+/** /admin 索引 = 对话工作台（对齐 personal-work 默认入口）；控制台挪至 /admin/dashboard */
 function AdminHomeRoute() {
+  return <WorkspaceChat />
+}
+
+/** 控制台（服务器与运行状态总览） */
+function AdminHomeDashboard() {
   return <Dashboard />
 }
 
@@ -218,6 +223,7 @@ export default function AdminApp() {
               <Route path="/admin/503" element={<MaintenanceError />} />
               <Route path="/admin" element={<AdminLayout />}>
                 <Route index element={<AdminHomeRoute />} />
+                <Route path="dashboard" element={<AdminHomeDashboard />} />
                 <Route path="today" element={<TodayPage />} />
                 <Route path="tasks" element={<TasksWorkspace />} />
                 <Route path="settings" element={<Settings />}>

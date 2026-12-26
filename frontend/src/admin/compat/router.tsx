@@ -25,7 +25,7 @@ export { Outlet } from 'react-router-dom'
 /** friend 路径 → workbench /admin 路径映射（已是 /admin 的原样放行） */
 const PATH_MAP: Record<string, string> = {
   '/': '/',
-  '/dashboard': '/admin',
+  '/dashboard': '/admin/dashboard',
   '/settings': '/admin/settings',
   '/today': '/admin/today',
   '/tasks': '/admin/tasks',
