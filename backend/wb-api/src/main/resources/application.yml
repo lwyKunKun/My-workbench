@@ -62,6 +62,13 @@ workbench:
   oss:
     local-root: ${WB_OSS_ROOT:${user.home}/Documents/workbench-oss}
   memory-root: ${WB_MEMORY_ROOT:${user.home}/Documents/workbench-memory}
+  # 联网搜索（Tavily）：key 走环境变量，未配置时对话内联网工具降级为提示文本
+  web-search:
+    tavily:
+      api-key: ${WB_WEB_SEARCH_TAVILY_API_KEY:}
+      base-url: ${WB_WEB_SEARCH_TAVILY_BASE_URL:https://api.tavily.com}
+    max-results: 5
+    max-chars: 4000
   # 面板导入源（首次启动 panels 表为空时导入一次）
   import:
     scenarios-dir: ${WB_SCENARIOS_DIR:${user.home}/Documents/workbench-legacy/scenarios}

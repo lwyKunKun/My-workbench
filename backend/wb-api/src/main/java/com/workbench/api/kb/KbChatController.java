@@ -25,10 +25,15 @@ public class KbChatController {
 
     private final KbVectorService vectors;
     private final AiChatModelResolver chatResolver;
+    private final WebSearchTool webSearchTool;
+    private final com.workbench.api.admin.AiUsageService usageService;
 
-    public KbChatController(KbVectorService vectors, AiChatModelResolver chatResolver) {
+    public KbChatController(KbVectorService vectors, AiChatModelResolver chatResolver,
+                            WebSearchTool webSearchTool, com.workbench.api.admin.AiUsageService usageService) {
         this.vectors = vectors;
         this.chatResolver = chatResolver;
+        this.webSearchTool = webSearchTool;
+        this.usageService = usageService;
     }
 
     public record ChatBody(String question, List<Long> spaceIds, Long spaceId, Integer topK, List<Map<String, Object>> history, Long modelId, Boolean enableWebSearch) {}
@@ -90,6 +95,11 @@ public class KbChatController {
         // 组 prompt：多轮历史 + 有引用带上下文，无引用也允许直接回答（提示词里注明）
         StringBuilder system = new StringBuilder();
         system.append("你是知识库问答助手。优先根据给出的引用回答；引用不足以回答时明确说明。");
+        boolean webSearch = Boolean.TRUE.equals(body.enableWebSearch());
+        if (webSearch) {
+            system.append("\n你可以调用 web_search 工具搜索互联网获取最新信息；")
+                    .append("回答中使用网页信息时必须注明来源链接。");
+        }
         String historyBlock = historyBlock(body.history());
         String promptText = context.isEmpty()
                 ? historyBlock + "问题：" + body.question().trim() + "\n\n（知识库未检索到相关内容，请基于常识回答并注明）"
@@ -98,25 +108,51 @@ public class KbChatController {
         try {
             // 用户在模型选择器里选中的模型优先（未选则用功能绑定默认）
             var resolved = chatResolver.resolve(AiFeature.KB_CHAT_ANSWER, body.modelId());
-            // per-request 覆盖绑定的模型名（temperature 显式 1.0：部分端点只允许 1，同场景壳）
-            resolved.client().prompt()
+            long start = System.currentTimeMillis();
+            java.util.concurrent.atomic.AtomicReference<org.springframework.ai.chat.metadata.Usage> latestUsage =
+                    new java.util.concurrent.atomic.AtomicReference<>();
+            // 显式开启 stream usage：确保 OpenAI 兼容供应商在末帧返回 token 统计
+            org.springframework.ai.openai.OpenAiChatOptions.Builder options = org.springframework.ai.openai.OpenAiChatOptions.builder()
+                    .model(resolved.modelKey())
+                    // temperature 显式 1.0：部分端点只允许 1，同场景壳
+                    .temperature(1.0)
+                    .streamOptions(org.springframework.ai.openai.OpenAiChatOptions.StreamOptions.builder()
+                            .includeUsage(true).build());
+            var promptSpec = resolved.client().prompt()
+                    .options(options)
                     .system(system.toString())
-                    .user(promptText)
-                    .options(org.springframework.ai.openai.OpenAiChatOptions.builder()
-                            .model(resolved.modelKey())
-                            .temperature(1.0))
-                    .stream()
-                    .content()
+                    .user(promptText);
+            if (webSearch) {
+                promptSpec.tools(webSearchTool);
+            }
+            promptSpec.stream()
+                    .chatResponse()
                     .subscribe(
-                            delta -> {
+                            response -> {
                                 try {
-                                    if (delta != null && !delta.isEmpty()) {
-                                        emitter.send(SseEmitter.event().name("delta").data(toJson(Map.of("content", delta))));
+                                    if (response != null && response.getMetadata() != null) {
+                                        // usage 与文本独立：末帧往往只有 usage 无文本，取最新非空值
+                                        var usage = response.getMetadata().getUsage();
+                                        if (usage != null && usage.getTotalTokens() > 0) {
+                                            latestUsage.set(usage);
+                                        }
                                     }
+                                    String token = extractDeltaText(response);
+                                    if (token == null) return;
+                                    emitter.send(SseEmitter.event().name("delta").data(toJson(Map.of("content", token))));
                                 } catch (Exception ignored) {}
                             },
                             error -> sendError(emitter, "模型调用失败：" + rootMessage(error)),
                             () -> {
+                                try {
+                                    var usage = latestUsage.get();
+                                    long pt = usage == null || usage.getPromptTokens() == null ? 0L : usage.getPromptTokens();
+                                    long ct = usage == null || usage.getCompletionTokens() == null ? 0L : usage.getCompletionTokens();
+                                    long tt = usage == null || usage.getTotalTokens() == null ? 0L : usage.getTotalTokens();
+                                    usageService.record(com.workbench.api.admin.AiUsageService.RecordCmd.of(
+                                            "kb_chat_answer", body.modelId(), resolved.modelName(),
+                                            pt, ct, tt, System.currentTimeMillis() - start));
+                                } catch (Exception ignored) {}
                                 try {
                                     emitter.send(SseEmitter.event().name("done").data("{\"refused\":false}"));
                                 } catch (Exception ignored) {}
@@ -128,6 +164,15 @@ public class KbChatController {
             sendError(emitter, "模型装配失败：" + rootMessage(e));
         }
         return emitter;
+    }
+
+    /** 从流式响应提取真正的回答增量：跳过空文本与 tool_calls 中间帧（联网搜索/工具调用时会出现） */
+    private static String extractDeltaText(org.springframework.ai.chat.model.ChatResponse response) {
+        if (response == null || response.getResult() == null) return null;
+        var output = response.getResult().getOutput();
+        if (output == null || output.hasToolCalls()) return null;
+        String text = output.getText();
+        return org.springframework.util.StringUtils.hasText(text) ? text : null;
     }
 
     /** 多轮历史块（对齐 personal-work：取最近 6 条，每条内容截 1200 字） */
