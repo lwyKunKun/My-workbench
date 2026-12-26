@@ -35,6 +35,8 @@ public class KbChatController {
 
     @PostMapping(value = "/kb/chat", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
     public SseEmitter chat(@RequestBody ChatBody body) {
+        // 登录校验：对话接口消耗模型额度，必须登录后使用（此前缺失，未登录也能调用）
+        SecurityUtilsKb.login();
         if (body == null || !org.springframework.util.StringUtils.hasText(body.question())) {
             throw new ServiceException("问题不能为空");
         }
@@ -85,15 +87,17 @@ public class KbChatController {
             return emitter;
         }
 
-        // 组 prompt：有引用就带上下文，无引用也允许直接回答（提示词里注明）
+        // 组 prompt：多轮历史 + 有引用带上下文，无引用也允许直接回答（提示词里注明）
         StringBuilder system = new StringBuilder();
         system.append("你是知识库问答助手。优先根据给出的引用回答；引用不足以回答时明确说明。");
+        String historyBlock = historyBlock(body.history());
         String promptText = context.isEmpty()
-                ? body.question().trim() + "\n\n（知识库未检索到相关内容，请基于常识回答并注明）"
-                : "请根据引用回答用户问题，回答中用 [citation n] 标注来源。\n\n引用：\n" + context + "\n问题：" + body.question().trim();
+                ? historyBlock + "问题：" + body.question().trim() + "\n\n（知识库未检索到相关内容，请基于常识回答并注明）"
+                : historyBlock + "请根据引用回答用户问题，回答中用 [citation n] 标注来源。\n\n引用：\n" + context + "问题：" + body.question().trim();
 
         try {
-            var resolved = chatResolver.resolve(AiFeature.KB_CHAT_ANSWER);
+            // 用户在模型选择器里选中的模型优先（未选则用功能绑定默认）
+            var resolved = chatResolver.resolve(AiFeature.KB_CHAT_ANSWER, body.modelId());
             // per-request 覆盖绑定的模型名（temperature 显式 1.0：部分端点只允许 1，同场景壳）
             resolved.client().prompt()
                     .system(system.toString())
@@ -124,6 +128,30 @@ public class KbChatController {
             sendError(emitter, "模型装配失败：" + rootMessage(e));
         }
         return emitter;
+    }
+
+    /** 多轮历史块（对齐 personal-work：取最近 6 条，每条内容截 1200 字） */
+    private static final int HISTORY_MAX_MESSAGES = 6;
+    private static final int HISTORY_CONTENT_MAX = 1200;
+
+    private static String historyBlock(List<Map<String, Object>> history) {
+        if (history == null || history.isEmpty()) return "";
+        int from = Math.max(0, history.size() - HISTORY_MAX_MESSAGES);
+        StringBuilder block = new StringBuilder("最近对话:\n");
+        boolean added = false;
+        for (int i = from; i < history.size(); i++) {
+            Map<String, Object> msg = history.get(i);
+            if (msg == null) continue;
+            Object contentObj = msg.get("content");
+            String content = contentObj == null ? "" : String.valueOf(contentObj);
+            if (content.isBlank()) continue;
+            String role = "assistant".equalsIgnoreCase(String.valueOf(msg.get("role"))) ? "助手" : "用户";
+            String clipped = content.trim();
+            if (clipped.length() > HISTORY_CONTENT_MAX) clipped = clipped.substring(0, HISTORY_CONTENT_MAX) + "…";
+            block.append(role).append(": ").append(clipped).append('\n');
+            added = true;
+        }
+        return added ? block.append('\n').toString() : "";
     }
 
     private static void sendError(SseEmitter emitter, String message) {

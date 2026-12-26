@@ -42,5 +42,17 @@ public class AiChatModelResolver {
                 binding.disableThinking, model.displayName);
     }
 
+    /**
+     * 带用户选择的解析：modelId 非空时以所选模型覆盖功能绑定默认（对齐 personal-work），
+     * 所选模型必须存在且启用；模型级 credential 不支持运行时切换（同公共 key，按模型名覆盖）。
+     */
+    public Resolved resolve(AiFeature feature, Long modelId) {
+        if (modelId == null) return resolve(feature);
+        AiModelEntity model = models.findById(modelId)
+                .orElseThrow(() -> new ServiceException("所选模型不存在，请重新选择"));
+        if (!"0".equals(model.status)) throw new ServiceException("所选模型已停用");
+        return new Resolved(chatClientManager.chatClient(), model.modelKey, null, model.displayName);
+    }
+
     public record Resolved(ChatClient client, String modelKey, String disableThinking, String modelName) {}
 }
