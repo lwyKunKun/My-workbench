@@ -46,7 +46,7 @@ public class WriteTools {
     }
 
     @Tool(description = "写记忆文件（唯一写通道）。relPath 相对记忆仓库根，必须以当前场景名开头（如 invest/项目记忆/x.md）；"
-            + "共享板（_待办.md 等）需要主人批准；别人的地盘和规则文件会被拒绝。返回结果里写明执行/待批/拒绝")
+            + "共享板（共享笔记类文件）需要主人批准；别人的地盘和规则文件会被拒绝。返回结果里写明执行/待批/拒绝")
     public String writeMemoryFile(
             @ToolParam(description = "相对记忆仓库根的路径，必须以当前场景 id 开头") String relPath,
             @ToolParam(description = "要写入的完整文本内容（Markdown）") String content) {

@@ -13,6 +13,7 @@ import com.workbench.common.exception.ServiceException;
 import com.workbench.common.model.LoginUser;
 import com.workbench.infra.sys.SysMenuEntity;
 import com.workbench.infra.sys.SysUserEntity;
+import com.workbench.infra.sys.SysUserJpa;
 import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.web.bind.annotation.*;
 
@@ -30,14 +31,17 @@ import java.util.Set;
 public class AdminLoginController {
 
     private final SysUserService users;
+    private final SysUserJpa sysUsers;
     private final SysMenuService menus;
     private final OperLogService operLogs;
     private final ImageCaptchaApplication imageCaptcha;
     private final ObjectMapper objectMapper;
 
     public AdminLoginController(SysUserService users, SysMenuService menus, OperLogService operLogs,
-                                ImageCaptchaApplication imageCaptcha, ObjectMapper objectMapper) {
+                                ImageCaptchaApplication imageCaptcha, ObjectMapper objectMapper,
+                                SysUserJpa sysUsers) {
         this.users = users;
+        this.sysUsers = sysUsers;
         this.menus = menus;
         this.operLogs = operLogs;
         this.imageCaptcha = imageCaptcha;
@@ -91,6 +95,12 @@ public class AdminLoginController {
     @GetMapping("/getInfo")
     public R<Map<String, Object>> getInfo() {
         LoginUser loginUser = SecurityUtils.getLoginUser();
+        // 昵称实时读库覆盖会话快照（个人中心改昵称后立即生效，无需重新登录）
+        sysUsers.findById(loginUser.getUserId()).ifPresent(db -> {
+            if (db.nickName != null && !db.nickName.isBlank()) {
+                loginUser.setNickname(db.nickName);
+            }
+        });
         Set<String> permissions = menus.selectMenuPerms();
         // 非 admin 只给空权限集（侧栏仍可按路由显示，按钮隐藏）
         if (!"admin".equalsIgnoreCase(loginUser.getRole())) {

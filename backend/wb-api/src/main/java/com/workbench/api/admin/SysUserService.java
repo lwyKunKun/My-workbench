@@ -193,6 +193,42 @@ public class SysUserService {
         return o == null ? null : String.valueOf(o);
     }
 
+    /** 个人中心：改自己昵称（同步场景端 displayName） */
+    @Transactional
+    public void updateSelfNickname(Long userId, String nickName) {
+        SysUserEntity e = requireById(userId);
+        if (!StringUtils.hasText(nickName)) throw new ServiceException("昵称不能为空");
+        nickName = nickName.trim();
+        if (nickName.length() > 30) throw new ServiceException("昵称长度不能超过 30");
+        e.nickName = nickName;
+        e.updateTime = Instant.now();
+        users.save(e);
+        sceneUsers.findByUsername(e.userName).ifPresent(su ->
+                sceneUsers.save(new User(su.id(), su.username(), su.passwordHash(), su.role(), e.nickName, su.createdAt())));
+    }
+
+    /** 个人中心：自助改密（验证旧密码；后台与场景两侧同步生效）。 */
+    @Transactional
+    public void updateSelfPassword(Long userId, String oldPassword, String newPassword) {
+        SysUserEntity e = requireById(userId);
+        if (!StringUtils.hasText(oldPassword) || !SecurityUtils.matchesPassword(oldPassword, e.password)) {
+            throw new ServiceException("旧密码不正确");
+        }
+        if (!StringUtils.hasText(newPassword) || newPassword.length() < 6) {
+            throw new ServiceException("新密码至少 6 位");
+        }
+        if (newPassword.length() > 64) throw new ServiceException("新密码过长（最多 64 位）");
+        if (encoder.matches(newPassword, e.password)) {
+            throw new ServiceException("新密码不能与当前密码相同");
+        }
+        String hash = encoder.encode(newPassword);
+        e.password = hash;
+        e.updateTime = Instant.now();
+        users.save(e);
+        sceneUsers.findByUsername(e.userName).ifPresent(su ->
+                sceneUsers.save(new User(su.id(), su.username(), hash, su.role(), su.displayName(), su.createdAt())));
+    }
+
     private static String cleanEmail(String email) {
         if (email == null) return "";
         String v = email.trim();

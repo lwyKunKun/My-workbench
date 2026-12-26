@@ -39,3 +39,21 @@ export function changeUserStatus(userId: number, status: '0' | '1') {
     data: { userId, status },
   })
 }
+
+/** 个人中心：改自己昵称 */
+export function updateProfileNickname(nickName: string) {
+  return request<void>({
+    url: '/system/profile',
+    method: 'put',
+    data: { nickName },
+  })
+}
+
+/** 个人中心：改自己密码（后台与场景两侧同步生效） */
+export function updateProfilePassword(oldPassword: string, newPassword: string) {
+  return request<void>({
+    url: '/system/profile/password',
+    method: 'put',
+    data: { oldPassword, newPassword },
+  })
+}

@@ -29,8 +29,6 @@ export default function AdminLayout() {
   useWebSocket()
   // 刷新后恢复登录用户信息（pw /getInfo 注水 auth-store + 未读提醒）
   useSessionBootstrap()
-  const [userName, setUserName] = useState('管理员')
-  const [infoReady, setInfoReady] = useState(false)
   const [err, setErr] = useState('')
   const routersQuery = useQuery({
     queryKey: ['routers'],
@@ -38,28 +36,30 @@ export default function AdminLayout() {
     enabled: !!getAdminToken(),
   })
   const routers: RouterVo[] = useMemo(() => routersQuery.data ?? [], [routersQuery.data])
+  // 用户信息走查询缓存：个人中心改昵称后 invalidate ['admin-user-info'] 即可刷新侧栏/头部显示
+  const infoQuery = useQuery({
+    queryKey: ['admin-user-info'],
+    queryFn: adminGetInfo,
+    enabled: !!getAdminToken(),
+    retry: false,
+    staleTime: 30_000,
+  })
+  const userName =
+    infoQuery.data?.user.nickname || infoQuery.data?.user.username || '管理员'
 
   useEffect(() => {
     if (!getAdminToken()) {
       nav('/admin/login', { replace: true })
-      return
     }
-    adminGetInfo()
-      .then((info) => {
-        setUserName(info.user.nickname || info.user.username)
-        setInfoReady(true)
-      })
-      .catch((e) => {
-        setErr(String(e))
-        setInfoReady(true)
-      })
   }, [nav])
 
   useEffect(() => {
     if (routersQuery.error) setErr(String(routersQuery.error))
   }, [routersQuery.error])
 
-  const ready = infoReady && (routersQuery.isSuccess || routersQuery.isError)
+  const ready =
+    (infoQuery.isSuccess || infoQuery.isError) &&
+    (routersQuery.isSuccess || routersQuery.isError)
 
   const sidebarData: SidebarData = useMemo(
     () => ({

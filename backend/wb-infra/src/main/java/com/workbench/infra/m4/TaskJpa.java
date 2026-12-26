@@ -58,4 +58,10 @@ public interface TaskJpa extends JpaRepository<TaskEntity, Long> {
 
     /** 到期待提醒：未完成、未推送、提醒时间已到 */
     List<TaskEntity> findByStatusAndRemindSentAndRemindTimeLessThanEqual(String status, String remindSent, Instant now);
+
+    /** 场景待办面板：某用户的全部未完成任务 */
+    List<TaskEntity> findByUserIdAndStatusNotOrderByPriorityAscIdDesc(Long userId, String status);
+
+    /** 场景待办面板：某用户近 N 天完成的任务 */
+    List<TaskEntity> findByUserIdAndStatusAndCompletedTimeAfterOrderByCompletedTimeDesc(Long userId, String status, Instant after);
 }

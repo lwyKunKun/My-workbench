@@ -3,7 +3,7 @@
 import type {
   ActLog, AuthorityRules, Book, BookshelfData, CategoryInfo, ChatMessage, ChatSession, ToolInvocation,
   CheckItem, DashboardStats, DispatchOrder, AgentRun, FileNode, Health, Idea, IdeaPage, OverviewData, Panel, ProjectEntry, TrashItem,
-  PermissionRequest, Scene, Scorecard, Settings, WriteLog,
+  PermissionRequest, Scene, SceneTask, Scorecard, Settings, WriteLog,
 } from '../types/api';
 
 export interface AuthUser {
@@ -222,6 +222,16 @@ export const api = {
   login: (username: string, password: string) =>
     post<{ token: string; user: AuthUser }>('/api/auth/login', { username, password }),
   me: () => get<AuthUser>('/api/auth/me'),
+
+  // ---- 场景待办（与后台「任务管理」共用 pw_task 单一真源）----
+  sceneTasks: () =>
+    get<{ items: SceneTask[] }>('/api/scene-task'),
+  sceneTaskAdd: (title: string) =>
+    post<SceneTask>('/api/scene-task', { title }),
+  sceneTaskUpdate: (id: number, fields: { title?: string; done?: boolean }) =>
+    put<SceneTask>(`/api/scene-task/${id}`, fields),
+  sceneTaskDelete: (id: number) =>
+    del<{ deleted: number }>(`/api/scene-task/${id}`),
 };
 
 /** SSE 流也要带 token。 */

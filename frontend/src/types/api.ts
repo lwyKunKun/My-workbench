@@ -213,6 +213,20 @@ export interface TodoItem {
   gotoScene: string | null;
 }
 
+/** 场景待办面板条目（与后台「任务管理」共用 pw_task） */
+export interface SceneTask {
+  id: number;
+  title: string;
+  done: boolean;
+  priority: string;
+  status: string;
+  dueTime: string | null;
+  completedTime: string | null;
+  createTime: string | null;
+  /** 来源：scene=场景面板录入，admin=后台任务管理录入 */
+  source: 'scene' | 'admin' | string;
+}
+
 /** 负载判定 */
 export interface GateInfo {
   verdict: 'ok' | 'warn' | 'stop';

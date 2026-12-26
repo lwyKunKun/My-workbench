@@ -1,49 +1,73 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Button } from '@/components/ui/button';
-import { api } from '../../services/api';
-
-interface TodoItem {
-  text: string;
-  done: boolean;
-}
-
-const TODO_PATH = '_共享记忆/_待办.md';
+import { api, Unauthorized } from '../../services/api';
+import type { SceneTask } from '../../types/api';
 
 /**
- * 待办面板（命令场景）：读写共享待办板（B 档共享板）。
- * 机主的面板操作直接写回（留写痕），AI 改这个文件才走审批。
+ * 待办面板（命令场景）：读写后台「任务管理」的同一份任务数据（pw_task），
+ * 场景里记一条，后台任务管理立即可见；后台建的到期待办也会出现在这里。
  */
 export default function TodoPanel() {
-  const [items, setItems] = useState<TodoItem[]>([]);
+  const [items, setItems] = useState<SceneTask[]>([]);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
 
   const reload = useCallback(async () => {
     try {
-      const d = await api.fsRead(TODO_PATH);
-      setItems(parse(d.content));
+      const d = await api.sceneTasks();
+      setItems(d.items);
       setError('');
-    } catch (e) { setError(String(e)); }
+    } catch (e) {
+      if (!(e instanceof Unauthorized)) setError(String(e));
+    }
   }, []);
 
   useEffect(() => { reload(); }, [reload]);
 
-  async function save(next: TodoItem[]) {
+  async function add() {
+    const v = draft.trim();
+    if (!v || busy) return;
     setBusy(true);
-    setItems(next);
+    setDraft('');
     try {
-      const md = '# 待办板\n\n' + next.map((it) => `- [${it.done ? 'x' : ' '}] ${it.text}`).join('\n') + '\n';
-      await api.memoryWrite(TODO_PATH, md);
-    } catch (e) { setError(String(e)); }
+      const created = await api.sceneTaskAdd(v);
+      setItems((prev) => [created, ...prev.filter((it) => !it.done)]);
+      setError('');
+    } catch (e) {
+      setError(String(e));
+      setDraft(v);
+    }
     setBusy(false);
   }
 
-  function add() {
-    const v = draft.trim();
-    if (!v) return;
-    setDraft('');
-    save([...items, { text: v, done: false }]);
+  async function toggle(it: SceneTask, done: boolean) {
+    if (busy) return;
+    setBusy(true);
+    setItems((prev) => prev.map((x) => (x.id === it.id ? { ...x, done } : x)));
+    try {
+      const updated = await api.sceneTaskUpdate(it.id, { done });
+      setItems((prev) => prev.map((x) => (x.id === it.id ? updated : x)));
+      setError('');
+    } catch (e) {
+      setError(String(e));
+      setItems((prev) => prev.map((x) => (x.id === it.id ? it : x)));
+    }
+    setBusy(false);
+  }
+
+  async function remove(it: SceneTask) {
+    if (busy) return;
+    setBusy(true);
+    setItems((prev) => prev.filter((x) => x.id !== it.id));
+    try {
+      await api.sceneTaskDelete(it.id);
+      setError('');
+    } catch (e) {
+      setError(String(e));
+      await reload();
+    }
+    setBusy(false);
   }
 
   const undone = items.filter((i) => !i.done).length;
@@ -62,44 +86,33 @@ export default function TodoPanel() {
       </div>
       {error && <div className="login-error">{error}</div>}
       <div className="td-list">
-        {items.map((it, i) => (
-          <div key={i} className={'td-row' + (it.done ? ' done' : '')}>
+        {items.map((it) => (
+          <div key={it.id} className={'td-row' + (it.done ? ' done' : '')}>
             <input
               type="checkbox"
               checked={it.done}
               disabled={busy}
-              onChange={(e) => {
-                const next = [...items];
-                next[i] = { ...it, done: e.target.checked };
-                save(next);
-              }}
+              onChange={(e) => toggle(it, e.target.checked)}
             />
-            <span className="td-text">{it.text}</span>
+            <span className="td-text">{it.title}</span>
+            {it.source === 'admin' && (
+              <span className="td-src" title="来自后台任务管理">后</span>
+            )}
             <button
               type="button"
               className="td-del"
               title="删除"
               aria-label="删除待办"
               disabled={busy}
-              onClick={() => save(items.filter((_, j) => j !== i))}
+              onClick={() => remove(it)}
             >×</button>
           </div>
         ))}
         {items.length === 0 && !error && <div className="panel-empty">还没有待办</div>}
         {items.length > 0 && (
-          <div className="td-foot">{undone > 0 ? `${undone} 条待办` : '✓ 全部完成'} · 落盘 _共享记忆/_待办.md</div>
+          <div className="td-foot">{undone > 0 ? `${undone} 条待办` : '✓ 全部完成'} · 与后台任务管理同步</div>
         )}
       </div>
     </div>
   );
-}
-
-/** 解析 markdown checkbox 行（- [ ] / - [x]）。 */
-function parse(md: string): TodoItem[] {
-  const out: TodoItem[] = [];
-  for (const line of md.split('\n')) {
-    const m = line.match(/^\s*[-*]\s+\[([ xX])\]\s+(.*)$/);
-    if (m) out.push({ done: m[1].toLowerCase() === 'x', text: m[2].trim() });
-  }
-  return out;
 }
