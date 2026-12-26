@@ -161,7 +161,7 @@ personal-work 用裸 nacos-client + `Data ID = personal-work.yml`。workbench **
 | **M0** 地基 | 已做 | Sa-Token、sys_user/sys_menu、`/login` `/getInfo` `/getRouters`、admin 壳 |
 | **M1** 系统 | 已做 | 用户、菜单、字典、通知、登录/操作日志（清空前自动归档 CSV）、文件管理（拖拽上传/在线预览/批量删除/链接复制）、对象存储（local + S3 真实上传/预签名/连通探针/未保存配置测试） |
 | **M2** 运维 | 已做 | 服务/缓存/数据库监控、轻量定时任务 |
-| **M3** AI/知识 | 已做 | 提示词(4/120/121)、开发资源(6/123/124)、模型中心(138/139/142)、知识库 RAG(125–127)；`V39–V42`/`V51`；混合检索已接，语义支路仍待配 `WB_EMBEDDING_*`；工作台问答已带多轮上下文/选模型/用量统计（V57 `pw_ai_usage_log`，`/ai/usage/today`）；联网搜索走 Tavily（`WB_WEB_SEARCH_TAVILY_API_KEY`，未配置时工具降级不阻断对话） |
+| **M3** AI/知识 | 已做 | 提示词(4/120/121)、开发资源(6/123/124)、模型中心(138/139/142)、知识库 RAG(125–127)；`V39–V42`/`V51`；混合检索已接，语义支路仍待配 `WB_EMBEDDING_*`；工作台问答已带多轮上下文/选模型/用量统计（V57 `pw_ai_usage_log`，`/ai/usage/today`）；多轮查询改写（`kb_query_rewrite` 功能需绑定模型，超时/未绑定降级原问题）与空结果拒答（`workbench.rag.no-answer-text`，`done.refused=true`）已接；联网搜索走 Tavily（`WB_WEB_SEARCH_TAVILY_API_KEY`，未配置时工具降级不阻断对话） |
 | **M4** 内容 | 已做 | GitHub(132)、任务(140)、闪念/笔记(128/129)、密码箱(130)、思维导图(131)、图谱(137)、图谱规划多轮澄清(141)、绘画/画廊(134/136)；`V43–V50`；绘画待配供应商 key |
 
 交付顺序 **M0 → M1 → M2 → M3 → M4** 已完成（2026-12-22）。场景壳回归：`/` 登录、Chat、面板、记忆权限门；后续每次大改后回归。

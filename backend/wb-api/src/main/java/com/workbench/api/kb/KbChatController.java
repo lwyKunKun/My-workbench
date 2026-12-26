@@ -2,6 +2,8 @@ package com.workbench.api.kb;
 
 import com.workbench.api.ai.AiCatalog.AiFeature;
 import com.workbench.common.exception.ServiceException;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.messages.SystemMessage;
 import org.springframework.ai.chat.messages.UserMessage;
 import org.springframework.ai.document.Document;
@@ -23,17 +25,22 @@ import java.util.Map;
 @RestController
 public class KbChatController {
 
+    private static final Logger log = LoggerFactory.getLogger(KbChatController.class);
+
     private final KbVectorService vectors;
     private final AiChatModelResolver chatResolver;
     private final WebSearchTool webSearchTool;
     private final com.workbench.api.admin.AiUsageService usageService;
+    private final RagProperties ragProperties;
 
     public KbChatController(KbVectorService vectors, AiChatModelResolver chatResolver,
-                            WebSearchTool webSearchTool, com.workbench.api.admin.AiUsageService usageService) {
+                            WebSearchTool webSearchTool, com.workbench.api.admin.AiUsageService usageService,
+                            RagProperties ragProperties) {
         this.vectors = vectors;
         this.chatResolver = chatResolver;
         this.webSearchTool = webSearchTool;
         this.usageService = usageService;
+        this.ragProperties = ragProperties;
     }
 
     public record ChatBody(String question, List<Long> spaceIds, Long spaceId, Integer topK, List<Map<String, Object>> history, Long modelId, Boolean enableWebSearch) {}
@@ -47,11 +54,18 @@ public class KbChatController {
         }
         SseEmitter emitter = new SseEmitter(120_000L);
 
+        boolean webSearch = Boolean.TRUE.equals(body.enableWebSearch());
+        // 多轮查询改写：history 非空时把追问改写为可独立检索的问题（超时/异常/未绑定模型均降级原问题）
+        String searchQuestion = body.question().trim();
+        if (ragProperties.getRewrite().isEnabled() && body.history() != null && !body.history().isEmpty()) {
+            searchQuestion = rewrite(searchQuestion, body.history());
+        }
+
         List<Document> hits;
         try {
             List<Long> spaceIds = body.spaceIds();
             if (body.spaceId() != null) spaceIds = List.of(body.spaceId());
-            hits = vectors.hybridSearch(body.question().trim(),
+            hits = vectors.hybridSearch(searchQuestion,
                     body.topK() != null && body.topK() > 0 ? body.topK() : 5,
                     spaceIds);
         } catch (ServiceException e) {
@@ -92,18 +106,29 @@ public class KbChatController {
             return emitter;
         }
 
+        // 空结果短路：不调用 LLM（开启联网搜索时跳过，否则模型没有机会调用搜索工具）
+        if (hits.isEmpty() && !webSearch) {
+            usageService.record(com.workbench.api.admin.AiUsageService.RecordCmd.of(
+                    "kb_chat_answer", body.modelId(), null, 0L, 0L, 0L, 0L));
+            try {
+                emitter.send(SseEmitter.event().name("delta").data(toJson(Map.of("content", ragProperties.getNoAnswerText()))));
+                emitter.send(SseEmitter.event().name("done").data(toJson(Map.of("refused", true))));
+            } catch (Exception ignored) {}
+            emitter.complete();
+            return emitter;
+        }
+
         // 组 prompt：多轮历史 + 有引用带上下文，无引用也允许直接回答（提示词里注明）
         StringBuilder system = new StringBuilder();
         system.append("你是知识库问答助手。优先根据给出的引用回答；引用不足以回答时明确说明。");
-        boolean webSearch = Boolean.TRUE.equals(body.enableWebSearch());
         if (webSearch) {
             system.append("\n你可以调用 web_search 工具搜索互联网获取最新信息；")
                     .append("回答中使用网页信息时必须注明来源链接。");
         }
         String historyBlock = historyBlock(body.history());
         String promptText = context.isEmpty()
-                ? historyBlock + "问题：" + body.question().trim() + "\n\n（知识库未检索到相关内容，请基于常识回答并注明）"
-                : historyBlock + "请根据引用回答用户问题，回答中用 [citation n] 标注来源。\n\n引用：\n" + context + "问题：" + body.question().trim();
+                ? historyBlock + "问题：" + searchQuestion + "\n\n（知识库未检索到相关内容，请基于常识回答并注明）"
+                : historyBlock + "请根据引用回答用户问题，回答中用 [citation n] 标注来源。\n\n引用：\n" + context + "问题：" + searchQuestion;
 
         try {
             // 用户在模型选择器里选中的模型优先（未选则用功能绑定默认）
@@ -178,6 +203,82 @@ public class KbChatController {
     /** 多轮历史块（对齐 personal-work：取最近 6 条，每条内容截 1200 字） */
     private static final int HISTORY_MAX_MESSAGES = 6;
     private static final int HISTORY_CONTENT_MAX = 1200;
+
+    private static final String REWRITE_SYSTEM = """
+            你是检索查询改写器。根据「对话历史」把用户最后的「追问」改写为一个不依赖上下文、可独立理解的检索问题。
+            - 保留原意，补全代词与省略（如「它」「这个」「上面说的」指向的具体内容）
+            - 只输出改写后的问题本身，不要任何解释、引号或前缀
+            - 若追问本身已独立完整，原样输出""";
+
+    /**
+     * 多轮查询改写（对齐 personal-work QueryRewriter）：
+     * 用功能绑定的改写模型做一次非流式调用；超时/异常/未绑定模型只 warn 并降级返回原始问题，不重试不阻断。
+     */
+    private String rewrite(String question, List<Map<String, Object>> history) {
+        int turns = Math.max(ragProperties.getRewrite().getHistoryTurns(), 1);
+        int from = Math.max(0, history.size() - turns * 2);
+        StringBuilder hist = new StringBuilder();
+        for (int i = from; i < history.size(); i++) {
+            Map<String, Object> msg = history.get(i);
+            if (msg == null) continue;
+            String content = msg.get("content") == null ? "" : String.valueOf(msg.get("content")).trim();
+            if (content.isEmpty()) continue;
+            if (content.length() > 2000) content = content.substring(0, 2000) + "…";
+            hist.append("assistant".equalsIgnoreCase(String.valueOf(msg.get("role"))) ? "助手" : "用户")
+                    .append(": ").append(content).append('\n');
+        }
+        if (hist.isEmpty()) return question;
+
+        long start = System.currentTimeMillis();
+        java.util.concurrent.Future<String[]> future = java.util.concurrent.CompletableFuture.supplyAsync(() -> {
+            var resolved = chatResolver.resolve(AiFeature.KB_QUERY_REWRITE);
+            var response = resolved.client().prompt()
+                    .system(REWRITE_SYSTEM)
+                    .user("对话历史:\n" + hist + "\n追问: " + question)
+                    .options(org.springframework.ai.openai.OpenAiChatOptions.builder()
+                            .model(resolved.modelKey())
+                            .temperature(1.0))
+                    .call()
+                    .chatResponse();
+            var usage = response == null || response.getMetadata() == null ? null : response.getMetadata().getUsage();
+            long pt = usage == null || usage.getPromptTokens() == null ? 0L : usage.getPromptTokens();
+            long ct = usage == null || usage.getCompletionTokens() == null ? 0L : usage.getCompletionTokens();
+            long tt = usage == null || usage.getTotalTokens() == null ? 0L : usage.getTotalTokens();
+            String text = response != null && response.getResult() != null
+                    && response.getResult().getOutput() != null ? response.getResult().getOutput().getText() : null;
+            return new String[]{text == null ? "" : text.trim(),
+                    String.valueOf(resolved.modelId()), pt + "/" + ct + "/" + tt};
+        });
+        try {
+            String[] r = future.get(Math.max(ragProperties.getRewrite().getTimeoutSeconds(), 1), java.util.concurrent.TimeUnit.SECONDS);
+            String rewritten = r[0];
+            usageService.record(com.workbench.api.admin.AiUsageService.RecordCmd.of(
+                    "kb_query_rewrite", Long.valueOf(r[1]), null,
+                    parseTok(r[2], 0), parseTok(r[2], 1), parseTok(r[2], 2),
+                    System.currentTimeMillis() - start));
+            if (org.springframework.util.StringUtils.hasText(rewritten) && !rewritten.equals(question)) {
+                log.info("查询改写: 「{}」 -> 「{}」", question, rewritten);
+                return rewritten;
+            }
+            return question;
+        } catch (java.util.concurrent.TimeoutException e) {
+            future.cancel(true);
+            log.warn("查询改写超时，降级用原始问题: {}", question);
+        } catch (Exception e) {
+            log.warn("查询改写降级用原始问题: {}", rootMessage(e));
+        }
+        return question;
+    }
+
+    /** 解析 "p/c/t" 格式的 token 串 */
+    private static long parseTok(String s, int idx) {
+        if (s == null || s.isBlank()) return 0;
+        try {
+            return Long.parseLong(s.split("/")[idx]);
+        } catch (Exception e) {
+            return 0;
+        }
+    };
 
     private static String historyBlock(List<Map<String, Object>> history) {
         if (history == null || history.isEmpty()) return "";

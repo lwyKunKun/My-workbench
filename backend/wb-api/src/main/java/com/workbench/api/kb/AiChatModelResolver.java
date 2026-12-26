@@ -38,7 +38,7 @@ public class AiChatModelResolver {
         AiModelEntity model = models.findById(binding.modelId)
                 .orElseThrow(() -> new ServiceException("功能绑定的模型不存在，请重新绑定"));
         if (!"0".equals(model.status)) throw new ServiceException("绑定的模型已停用");
-        return new Resolved(chatClientManager.chatClient(), model.modelKey,
+        return new Resolved(model.id, chatClientManager.chatClient(), model.modelKey,
                 binding.disableThinking, model.displayName);
     }
 
@@ -51,8 +51,8 @@ public class AiChatModelResolver {
         AiModelEntity model = models.findById(modelId)
                 .orElseThrow(() -> new ServiceException("所选模型不存在，请重新选择"));
         if (!"0".equals(model.status)) throw new ServiceException("所选模型已停用");
-        return new Resolved(chatClientManager.chatClient(), model.modelKey, null, model.displayName);
+        return new Resolved(model.id, chatClientManager.chatClient(), model.modelKey, null, model.displayName);
     }
 
-    public record Resolved(ChatClient client, String modelKey, String disableThinking, String modelName) {}
+    public record Resolved(Long modelId, ChatClient client, String modelKey, String disableThinking, String modelName) {}
 }
