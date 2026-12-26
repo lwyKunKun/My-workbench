@@ -30,15 +30,20 @@ public class KbChatController {
     private final KbVectorService vectors;
     private final AiChatModelResolver chatResolver;
     private final WebSearchTool webSearchTool;
+    private final KbSkillLoaderTool skillLoaderTool;
+    private final KbSkillRegistry skillRegistry;
     private final com.workbench.api.admin.AiUsageService usageService;
     private final RagProperties ragProperties;
 
     public KbChatController(KbVectorService vectors, AiChatModelResolver chatResolver,
-                            WebSearchTool webSearchTool, com.workbench.api.admin.AiUsageService usageService,
+                            WebSearchTool webSearchTool, KbSkillLoaderTool skillLoaderTool,
+                            KbSkillRegistry skillRegistry, com.workbench.api.admin.AiUsageService usageService,
                             RagProperties ragProperties) {
         this.vectors = vectors;
         this.chatResolver = chatResolver;
         this.webSearchTool = webSearchTool;
+        this.skillLoaderTool = skillLoaderTool;
+        this.skillRegistry = skillRegistry;
         this.usageService = usageService;
         this.ragProperties = ragProperties;
     }
@@ -55,6 +60,10 @@ public class KbChatController {
         SseEmitter emitter = new SseEmitter(120_000L);
 
         boolean webSearch = Boolean.TRUE.equals(body.enableWebSearch());
+        // 解析回答模型（短路条件需要知道模型是否支持工具调用）
+        var resolved = chatResolver.resolve(AiFeature.KB_CHAT_ANSWER, body.modelId());
+        // Skills 渐进式披露：模型支持工具调用且存在自动触发 Skill 时，注入目录与 load_skill 工具
+        boolean skillsActive = resolved.supportsToolCalling() && skillRegistry.hasAutoSkills();
         // 多轮查询改写：history 非空时把追问改写为可独立检索的问题（超时/异常/未绑定模型均降级原问题）
         String searchQuestion = body.question().trim();
         if (ragProperties.getRewrite().isEnabled() && body.history() != null && !body.history().isEmpty()) {
@@ -106,8 +115,8 @@ public class KbChatController {
             return emitter;
         }
 
-        // 空结果短路：不调用 LLM（开启联网搜索时跳过，否则模型没有机会调用搜索工具）
-        if (hits.isEmpty() && !webSearch) {
+        // 空结果短路：不调用 LLM（联网搜索或 Skills 激活时跳过，否则模型没有机会调用工具）
+        if (hits.isEmpty() && !webSearch && !skillsActive) {
             usageService.record(com.workbench.api.admin.AiUsageService.RecordCmd.of(
                     "kb_chat_answer", body.modelId(), null, 0L, 0L, 0L, 0L));
             try {
@@ -125,14 +134,15 @@ public class KbChatController {
             system.append("\n你可以调用 web_search 工具搜索互联网获取最新信息；")
                     .append("回答中使用网页信息时必须注明来源链接。");
         }
+        if (skillsActive) {
+            system.append(skillRegistry.catalog());
+        }
         String historyBlock = historyBlock(body.history());
         String promptText = context.isEmpty()
                 ? historyBlock + "问题：" + searchQuestion + "\n\n（知识库未检索到相关内容，请基于常识回答并注明）"
                 : historyBlock + "请根据引用回答用户问题，回答中用 [citation n] 标注来源。\n\n引用：\n" + context + "问题：" + searchQuestion;
 
         try {
-            // 用户在模型选择器里选中的模型优先（未选则用功能绑定默认）
-            var resolved = chatResolver.resolve(AiFeature.KB_CHAT_ANSWER, body.modelId());
             long start = System.currentTimeMillis();
             java.util.concurrent.atomic.AtomicReference<org.springframework.ai.chat.metadata.Usage> latestUsage =
                     new java.util.concurrent.atomic.AtomicReference<>();
@@ -149,6 +159,9 @@ public class KbChatController {
                     .user(promptText);
             if (webSearch) {
                 promptSpec.tools(webSearchTool);
+            }
+            if (skillsActive) {
+                promptSpec.tools(skillLoaderTool);
             }
             promptSpec.stream()
                     .chatResponse()

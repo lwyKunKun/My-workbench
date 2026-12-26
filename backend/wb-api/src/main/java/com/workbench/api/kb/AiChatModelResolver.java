@@ -20,6 +20,9 @@ import org.springframework.stereotype.Service;
 @Service
 public class AiChatModelResolver {
 
+    private static final com.fasterxml.jackson.databind.ObjectMapper MAPPER =
+            new com.fasterxml.jackson.databind.ObjectMapper();
+
     private final AiFeatureBindingJpa bindings;
     private final AiModelJpa models;
     private final ChatClientManager chatClientManager;
@@ -39,7 +42,7 @@ public class AiChatModelResolver {
                 .orElseThrow(() -> new ServiceException("功能绑定的模型不存在，请重新绑定"));
         if (!"0".equals(model.status)) throw new ServiceException("绑定的模型已停用");
         return new Resolved(model.id, chatClientManager.chatClient(), model.modelKey,
-                binding.disableThinking, model.displayName);
+                binding.disableThinking, model.displayName, supportsToolCalling(model));
     }
 
     /**
@@ -51,8 +54,20 @@ public class AiChatModelResolver {
         AiModelEntity model = models.findById(modelId)
                 .orElseThrow(() -> new ServiceException("所选模型不存在，请重新选择"));
         if (!"0".equals(model.status)) throw new ServiceException("所选模型已停用");
-        return new Resolved(model.id, chatClientManager.chatClient(), model.modelKey, null, model.displayName);
+        return new Resolved(model.id, chatClientManager.chatClient(), model.modelKey, null, model.displayName,
+                supportsToolCalling(model));
     }
 
-    public record Resolved(Long modelId, ChatClient client, String modelKey, String disableThinking, String modelName) {}
+    public record Resolved(Long modelId, ChatClient client, String modelKey, String disableThinking,
+                           String modelName, boolean supportsToolCalling) {}
+
+    /** 模型 spec 的 supportsToolCalling 键（chat 模型能力标记，决定是否注入工具） */
+    private static boolean supportsToolCalling(AiModelEntity model) {
+        try {
+            var tree = MAPPER.readTree(model.spec == null ? "{}" : model.spec);
+            return tree.path("supportsToolCalling").asBoolean(false);
+        } catch (Exception e) {
+            return false;
+        }
+    }
 }

@@ -23,13 +23,16 @@ public class AiModelCenterService {
     private final AiModelJpa models;
     private final AiFeatureBindingJpa bindings;
     private final AiSkillJpa skills;
+    private final com.workbench.api.kb.KbSkillRegistry skillRegistry;
 
     public AiModelCenterService(AiProviderJpa providers, AiModelJpa models,
-                                AiFeatureBindingJpa bindings, AiSkillJpa skills) {
+                                AiFeatureBindingJpa bindings, AiSkillJpa skills,
+                                com.workbench.api.kb.KbSkillRegistry skillRegistry) {
         this.providers = providers;
         this.models = models;
         this.bindings = bindings;
         this.skills = skills;
+        this.skillRegistry = skillRegistry;
     }
 
     // ---------- 供应商 ----------
@@ -464,6 +467,7 @@ public class AiModelCenterService {
         s.createTime = Instant.now();
         try { s.createBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
         skills.save(s);
+        skillRegistry.refresh();
     }
 
     @Transactional
@@ -483,6 +487,7 @@ public class AiModelCenterService {
         db.updateTime = Instant.now();
         try { db.updateBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
         skills.save(db);
+        skillRegistry.refresh();
     }
 
     @Transactional
@@ -491,11 +496,13 @@ public class AiModelCenterService {
         db.enabled = enabled;
         db.updateTime = Instant.now();
         skills.save(db);
+        skillRegistry.refresh();
     }
 
     @Transactional
     public void deleteSkill(Long id) {
         skills.deleteById(id);
+        skillRegistry.refresh();
     }
 
     private void validateSpec(String modelType, String spec) {
