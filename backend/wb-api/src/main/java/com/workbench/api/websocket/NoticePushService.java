@@ -35,9 +35,17 @@ public class NoticePushService {
 
     /** 广播带跳转链接与来源 id 的站内通知（供模型上新等提醒，点击铃铛可直接跳转业务页） */
     public void broadcastNoticeWithLink(String title, String noticeType, String content, Object sourceId, String link) {
+        broadcastNoticeWithLink(title, noticeType, content, sourceId, link, null);
+    }
+
+    /** 广播带跳转链接、来源 id 与业务标识（bizType，供前端按需刷新列表缓存）的站内通知 */
+    public void broadcastNoticeWithLink(String title, String noticeType, String content, Object sourceId, String link, String bizType) {
         Map<String, Object> p = payload(title, noticeType, content, sourceId);
         if (link != null && !link.isEmpty()) {
             p.put("link", link);
+        }
+        if (bizType != null && !bizType.isEmpty()) {
+            p.put("bizType", bizType);
         }
         sessionManager.broadcast(p);
     }

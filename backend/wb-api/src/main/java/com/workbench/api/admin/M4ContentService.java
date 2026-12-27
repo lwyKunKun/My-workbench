@@ -57,6 +57,15 @@ public class M4ContentService {
         if (!StringUtils.hasText(g.repoUrl)) throw new ServiceException("仓库地址必填");
         if (!StringUtils.hasText(g.title)) throw new ServiceException("标题必填");
         if (repos.existsByRepoUrl(g.repoUrl.trim())) throw new ServiceException("该仓库已在项目库中");
+        if (!StringUtils.hasText(g.owner) || !StringUtils.hasText(g.repoName)) {
+            try {
+                String[] or = GitHubRemoteFetcher.parseOwnerRepo(g.repoUrl);
+                if (!StringUtils.hasText(g.owner)) g.owner = or[0];
+                if (!StringUtils.hasText(g.repoName)) g.repoName = or[1];
+            } catch (Exception ignored) {
+                // URL 非标准 GitHub 地址时不阻断收藏，巡检或刷新时会再补解析
+            }
+        }
         if (g.sortOrder == null) g.sortOrder = 0;
         g.createTime = Instant.now();
         try { g.createBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}

@@ -49,6 +49,7 @@ public class LogAspect {
                 Object[] args = pjp.getArgs();
                 if (args != null && args.length > 0) {
                     String s = String.valueOf(args[0]);
+                    s = maskSensitive(s);
                     log.operParam = s.length() > 2000 ? s.substring(0, 2000) : s;
                 }
             } catch (Exception ignored) {}
@@ -56,12 +57,12 @@ public class LogAspect {
         try {
             Object result = pjp.proceed();
             log.status = "0";
-            log.jsonResult = result == null ? "" : String.valueOf(result);
+            log.jsonResult = result == null ? "" : maskSensitive(String.valueOf(result));
             if (log.jsonResult.length() > 2000) log.jsonResult = log.jsonResult.substring(0, 2000);
             return result;
         } catch (Throwable ex) {
             log.status = "1";
-            log.errorMsg = ex.getMessage() == null ? "" : ex.getMessage();
+            log.errorMsg = ex.getMessage() == null ? "" : maskSensitive(ex.getMessage());
             if (log.errorMsg.length() > 2000) log.errorMsg = log.errorMsg.substring(0, 2000);
             throw ex;
         } finally {
@@ -71,8 +72,15 @@ public class LogAspect {
         }
     }
 
-    private static HttpServletRequest currentRequest() {
-        ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
+    /** 操作日志参数脱敏：Token/密钥/Webhook 地址等敏感键的值统一替换为 ***，支持 Map.toString() 与 JSON 两种格式 */
+    private static String maskSensitive(String s) {
+        if (s == null || s.isEmpty()) return s;
+        return s.replaceAll(
+                "(?i)((?<![A-Za-z0-9_])(?:githubToken|webhookSecret|webhookUrl|password|secret|apiKey|access_token|token)(?![A-Za-z0-9_])\"?\\s*[=:]\\s*\"?)([^,}&\\s\"']+)",
+                "$1***");
+    }
+
+    private static HttpServletRequest currentRequest() {        ServletRequestAttributes attrs = (ServletRequestAttributes) RequestContextHolder.getRequestAttributes();
         return attrs == null ? null : attrs.getRequest();
     }
 

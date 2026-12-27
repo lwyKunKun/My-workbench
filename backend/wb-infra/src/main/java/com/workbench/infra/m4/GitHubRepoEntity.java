@@ -39,6 +39,33 @@ public class GitHubRepoEntity {
     public String ragStatus = "";
     @Column(name = "rag_error", length = 500)
     public String ragError;
+    /** 是否纳入作者更新自动巡检（1 是 0 否） */
+    @Column(name = "watch_enabled", columnDefinition = "bpchar(1)")
+    public String watchEnabled = "1";
+    /** 订阅事件类型，逗号分隔（commit / release） */
+    @Column(name = "watch_events", length = 32)
+    public String watchEvents = "commit,release";
+    /** 是否已完成首次静默基线（1 是 0 否） */
+    @Column(name = "baseline_done", columnDefinition = "bpchar(1)")
+    public String baselineDone = "0";
+    @Column(name = "last_commit_sha", length = 64)
+    public String lastCommitSha = "";
+    @Column(name = "last_commit_message", length = 500)
+    public String lastCommitMessage = "";
+    @Column(name = "last_commit_at")
+    public Instant lastCommitAt;
+    @Column(name = "last_commit_url", length = 500)
+    public String lastCommitUrl = "";
+    @Column(name = "last_release_tag", length = 128)
+    public String lastReleaseTag = "";
+    @Column(name = "last_release_name", length = 255)
+    public String lastReleaseName = "";
+    @Column(name = "last_release_url", length = 500)
+    public String lastReleaseUrl = "";
+    @Column(name = "etag_commits", length = 255)
+    public String etagCommits = "";
+    @Column(name = "etag_releases", length = 255)
+    public String etagReleases = "";
     @Column(name = "sort_order")
     public Integer sortOrder = 0;
     @Column(length = 500)

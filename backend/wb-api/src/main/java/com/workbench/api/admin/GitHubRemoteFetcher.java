@@ -18,6 +18,7 @@ import java.util.Map;
 public final class GitHubRemoteFetcher {
     private static final ObjectMapper JSON = new ObjectMapper();
     private static final HttpClient HTTP = HttpClient.newBuilder()
+            .version(HttpClient.Version.HTTP_1_1)
             .connectTimeout(Duration.ofSeconds(8))
             .followRedirects(HttpClient.Redirect.NORMAL)
             .build();
@@ -78,7 +79,7 @@ public final class GitHubRemoteFetcher {
         return JSON.readTree(resp.body());
     }
 
-    private static String[] parseOwnerRepo(String repoUrl) {
+    public static String[] parseOwnerRepo(String repoUrl) {
         if (repoUrl == null || repoUrl.isBlank()) throw new ServiceException("仓库地址不能为空");
         String s = repoUrl.trim();
         if (s.endsWith(".git")) s = s.substring(0, s.length() - 4);

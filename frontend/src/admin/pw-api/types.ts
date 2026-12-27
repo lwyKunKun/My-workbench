@@ -826,6 +826,18 @@ export interface GitHubRepo {
   kbDocumentId?: number
   ragStatus?: FlashRagStatus
   ragError?: string
+  /** 是否纳入作者更新自动巡检（'1'/'0'） */
+  watchEnabled?: string
+  /** 订阅事件类型，逗号分隔（commit,release） */
+  watchEvents?: string
+  baselineDone?: string
+  lastCommitSha?: string
+  lastCommitMessage?: string
+  lastCommitAt?: string | null
+  lastCommitUrl?: string
+  lastReleaseTag?: string
+  lastReleaseName?: string
+  lastReleaseUrl?: string
   sortOrder?: number
   remark?: string
   createBy?: string

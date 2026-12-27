@@ -50,6 +50,10 @@ export function useWebSocket() {
             useNoticeStore.getState().notice.push(msg)
             // 同步刷新通知公告列表缓存：若用户正停留在通知公告页，无需手动刷新即可看到新推送
             void queryClient.invalidateQueries({ queryKey: ['notices'] })
+            // GitHub 作者更新推送时同步刷新仓库列表（最新 commit/release/stars 已落库）
+            if (data.bizType === 'github-watch') {
+              void queryClient.invalidateQueries({ queryKey: ['githubRepos'] })
+            }
             toast.info(msg.title || '收到新的站内信', {
               description: msg.noticeType === '2' ? '【公告】' : '【通知】',
             })
