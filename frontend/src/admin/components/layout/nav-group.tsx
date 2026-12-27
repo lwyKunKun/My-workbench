@@ -47,11 +47,18 @@ function writeGroupOpenMap(map: Record<string, boolean>) {
 
 function itemMatchesPath(item: NavItem, pathname: string): boolean {
   if (isNavCollapsible(item)) {
-    return item.items.some(
-      (i) => pathname === i.url || pathname.startsWith(i.url + '/')
-    )
+    return item.items.some((i) => navItemActive(pathname, i.url))
   }
-  return pathname === item.url || pathname.startsWith(item.url + '/')
+  return navItemActive(pathname, item.url)
+}
+
+/**
+ * 菜单高亮判定。/admin 是工作台索引项（其余工作台路径都以其为前缀），
+ * 必须精确匹配，否则进任何后台页面「AI 工作台」都会误亮。
+ */
+function navItemActive(pathname: string, url: string): boolean {
+  if (url === '/admin') return pathname === '/admin'
+  return pathname === url || pathname.startsWith(url + '/')
 }
 
 function groupMatchesPath(items: NavItem[], pathname: string): boolean {
@@ -122,7 +129,7 @@ export function NavGroup({ title, items }: NavGroupProps) {
 }
 
 function SidebarMenuLink({ item, pathname }: { item: NavLink; pathname: string }) {
-  const active = pathname === item.url || pathname.startsWith(item.url + '/')
+  const active = navItemActive(pathname, item.url)
   return (
     <SidebarMenuItem>
       <SidebarMenuButton asChild isActive={active} tooltip={item.title} size="sm">
@@ -142,9 +149,7 @@ function NavGroupCollapsible({
   item: NavCollapsible
   pathname: string
 }) {
-  const active = item.items.some(
-    (i) => pathname === i.url || pathname.startsWith(i.url + '/')
-  )
+  const active = item.items.some((i) => navItemActive(pathname, i.url))
   const [open, setOpen] = useState(active)
 
   useEffect(() => {
@@ -164,8 +169,7 @@ function NavGroupCollapsible({
         <CollapsibleContent className="CollapsibleContent overflow-hidden">
           <SidebarMenuSub className="mx-2 my-0.5 gap-0.5 py-0">
             {item.items.map((sub) => {
-              const subActive =
-                pathname === sub.url || pathname.startsWith(sub.url + '/')
+              const subActive = navItemActive(pathname, sub.url)
               return (
                 <SidebarMenuSubItem key={sub.title}>
                   <SidebarMenuSubButton asChild isActive={subActive} size="sm">
