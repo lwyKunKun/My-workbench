@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { cn } from '@/admin/pw-lib/utils'
 import { Button } from '@/admin/components/ui/button'
 import {
   Select,
@@ -16,6 +17,7 @@ interface ServerPaginationProps {
   onPageChange: (pageNum: number) => void
   onPageSizeChange: (pageSize: number) => void
   disabled?: boolean
+  className?: string
 }
 
 /**
@@ -29,10 +31,16 @@ export function ServerPagination({
   onPageChange,
   onPageSizeChange,
   disabled,
+  className,
 }: ServerPaginationProps) {
   const totalPages = Math.max(1, Math.ceil(total / pageSize))
   return (
-    <div className='flex flex-wrap items-center justify-between gap-3 py-2'>
+    <div
+      className={cn(
+        'flex flex-wrap items-center justify-between gap-3 py-2',
+        className
+      )}
+    >
       <p className='text-sm text-muted-foreground'>共 {total} 条</p>
       <div className='flex items-center gap-4 sm:gap-6 lg:gap-8'>
         <div className='flex items-center gap-2'>

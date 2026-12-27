@@ -296,17 +296,18 @@ export function UserManagement() {
               )}
             </TableBody>
           </Table>
-          <ServerPagination
-            total={total}
-            pageNum={pagination.pageNum}
-            pageSize={pagination.pageSize}
-            disabled={isFetching}
-            onPageChange={(pageNum) => setPagination((p) => ({ ...p, pageNum }))}
-            onPageSizeChange={(pageSize) =>
-              setPagination({ pageNum: 1, pageSize })
-            }
-          />
         </div>
+        <ServerPagination
+          total={total}
+          pageNum={pagination.pageNum}
+          pageSize={pagination.pageSize}
+          disabled={isFetching}
+          className='mt-3'
+          onPageChange={(pageNum) => setPagination((p) => ({ ...p, pageNum }))}
+          onPageSizeChange={(pageSize) =>
+            setPagination({ pageNum: 1, pageSize })
+          }
+        />
       </div>
 
       {/* 对话框 */}
