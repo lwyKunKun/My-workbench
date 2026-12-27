@@ -53,7 +53,9 @@ export default function AdminLayout() {
       p.startsWith('/admin/vault') ||
       // 生活 / 知识工作台页（物业费 / 阅读 / 个人 Wiki）
       p.startsWith('/admin/life/') ||
-      p.startsWith('/admin/knowledge/wiki')
+      p.startsWith('/admin/knowledge/wiki') ||
+      // 投资工作台（行情看板 / 全维度数据）
+      p.startsWith('/admin/stock')
     )
   }, [location.pathname])
   const routersQuery = useQuery({

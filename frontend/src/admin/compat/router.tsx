@@ -198,6 +198,7 @@ export const Link = forwardRef<HTMLAnchorElement, LinkOwnProps>(
     return (
       <ReactRouterLink
         ref={ref}
+        {...rest}
         to={searchStr ? `${target}${searchStr}` : target}
         replace={replace}
         className={rest.className}

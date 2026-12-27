@@ -27,6 +27,7 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         "/system/**",
                         "/monitor/**",
                         "/life/**",
+                        "/stock/**",
                         "/api/system/**",
                         "/api/monitor/**",
                         "/api/admin/**")

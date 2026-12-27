@@ -45,6 +45,8 @@ export default defineConfig({
       '/monitor': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       // 工作台「生活 / 知识」BFF（物业费 / 阅读 / 个人 Wiki）
       '/life': { target: 'http://127.0.0.1:8080', changeOrigin: true },
+      // 股票工作台（行情 / 估值 / 资金流 / 全维度）
+      '/stock': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       // WebSocket 握手与连接（ws 协议透传）
       '/prompt': { target: 'http://127.0.0.1:8080', changeOrigin: true },
       '/dev': { target: 'http://127.0.0.1:8080', changeOrigin: true },

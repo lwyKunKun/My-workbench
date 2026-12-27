@@ -93,6 +93,13 @@
       <artifactId>commons-pool2</artifactId>
     </dependency>
 
+    <!-- 同花顺 HTML 表解析（机构一致预期 EPS） -->
+    <dependency>
+      <groupId>org.jsoup</groupId>
+      <artifactId>jsoup</artifactId>
+      <version>1.18.1</version>
+    </dependency>
+
     <!-- tianai-captcha 文字点选验证码（登录；StringRedisTemplate 存在时自动用 Redis 缓存） -->
     <dependency>
       <groupId>cloud.tianai.captcha</groupId>

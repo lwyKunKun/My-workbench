@@ -124,6 +124,7 @@ public class AiUsageService {
             case "flash_organize" -> "笔记整理";
             case "graph_plan" -> "图谱规划";
             case "image_generate" -> "AI 绘画";
+            case "stock_report" -> "个股全维度报告";
             case "embedding_query" -> "向量检索(查询)";
             case "embedding_ingest" -> "向量入库";
             default -> code == null ? "" : code;

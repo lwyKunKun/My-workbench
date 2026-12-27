@@ -61,6 +61,9 @@ workbench:
   # 对象存储 local 根目录
   oss:
     local-root: ${WB_OSS_ROOT:${user.home}/Documents/workbench-oss}
+  # 股票工作台（行情/全维度/AI报告按日落盘）：容器内由 compose 指向命名卷 /app/stock-data
+  stock:
+    data-dir: ${WB_STOCK_DATA_DIR:${user.home}/Documents/workbench-oss/stock}
   memory-root: ${WB_MEMORY_ROOT:${user.home}/Documents/workbench-memory}
   # 联网搜索（Tavily）：key 走环境变量，未配置时对话内联网工具降级为提示文本
   web-search:

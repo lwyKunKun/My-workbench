@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, resolvePath } from '@/admin/compat/router'
 import {
+  Archive,
+  BarChart3,
   Blocks,
   BookOpen,
   Brain,
@@ -17,8 +19,10 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
+  Sparkles,
   Terminal,
   TerminalSquare,
+  TrendingUp,
   Zap,
 } from 'lucide-react'
 import { useAuthStore } from '@/admin/compat/auth-store'
@@ -101,6 +105,16 @@ const GROUPS: WsGroup[] = [
     ],
   },
   {
+    id: 'invest',
+    label: '投资',
+    items: [
+      { id: '/stock', to: '/stock', title: '行情看板', description: '行情 · 估值 · 资金流 · 概念', icon: TrendingUp },
+      { id: '/stock/data', to: '/stock/data', title: '全维度数据', description: '十二章全景数据（零 token）', icon: BarChart3 },
+      { id: '/stock/report', to: '/stock/report', title: 'AI 报告', description: 'AI 分章点评与综合评估', icon: Sparkles },
+      { id: '/stock/archive', to: '/stock/archive', title: '报告归档', description: '历史报告筛选与回看', icon: Archive },
+    ],
+  },
+  {
     id: 'system',
     label: '系统',
     items: [
@@ -150,7 +164,14 @@ export function WorkspaceSidebar() {
 
   const isActiveLink = (to: string) => {
     const target = resolvePath(to)
-    return pathname === target || pathname.startsWith(`${target}/`)
+    const matches = (t: string) => pathname === t || pathname.startsWith(`${t}/`)
+    if (!matches(target)) return false
+    // 存在更精确（更长）的菜单前缀命中时只高亮最精确项，避免 /stock 与 /stock/data 同时高亮
+    const best = GROUPS.flatMap((g) => g.items)
+      .map((i) => (i.to ? resolvePath(i.to) : ''))
+      .filter((t) => t && matches(t))
+      .reduce((a, b) => (b.length > a.length ? b : a), '')
+    return target === best
   }
 
   const toggleCollapsed = (groupId: string) => {
@@ -290,7 +311,7 @@ export function WorkspaceSidebar() {
                                   }
                                 : undefined
                             }
-                            className='h-auto items-start py-2'
+                            className='group/menu-btn h-auto items-start py-2'
                           >
                             {item.to ? (
                               <Link to={item.to} onClick={() => setOpenMobile(false)}>
@@ -300,7 +321,7 @@ export function WorkspaceSidebar() {
                                 />
                                 <span className='grid min-w-0 leading-tight group-data-[collapsible=icon]:hidden'>
                                   <span className='truncate'>{item.title}</span>
-                                  <span className='truncate text-[11px] font-normal text-muted-foreground'>
+                                  <span className='truncate text-[11px] font-normal text-muted-foreground group-data-[active=true]/menu-btn:text-sidebar-primary-foreground/80'>
                                     {item.description}
                                   </span>
                                 </span>
@@ -318,7 +339,7 @@ export function WorkspaceSidebar() {
                                 />
                                 <span className='grid min-w-0 leading-tight group-data-[collapsible=icon]:hidden'>
                                   <span className='truncate'>{item.title}</span>
-                                  <span className='truncate text-[11px] font-normal text-muted-foreground'>
+                                  <span className='truncate text-[11px] font-normal text-muted-foreground group-data-[active=true]/menu-btn:text-sidebar-primary-foreground/80'>
                                     {item.description}
                                   </span>
                                 </span>

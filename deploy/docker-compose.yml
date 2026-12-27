@@ -56,6 +56,8 @@ services:
       REDIS_PORT: "6379"
       # OSS 本地存储指向挂载进来的宿主机目录（路径与宿主机一致）
       WB_OSS_ROOT: ${HOME}/Documents/workbench-oss
+      # 股票工作台数据目录（快照/报告归档落盘命名卷，重启不丢）
+      WB_STOCK_DATA_DIR: /app/stock-data
       TZ: Asia/Shanghai
     ports:
       - "8080:8080"
@@ -66,6 +68,8 @@ services:
       # 覆盖 project_root 中的桌面项目与本地项目目录
       - "${HOME}/Desktop:${HOME}/Desktop"
       - "${HOME}/a-stock-data-desktop:${HOME}/a-stock-data-desktop"
+      # 股票工作台按日快照与报告归档
+      - wb-stock-data:/app/stock-data
     depends_on:
       postgres:
         condition: service_healthy
@@ -100,3 +104,4 @@ services:
 volumes:
   wb-pgdata:
   wb-redis:
+  wb-stock-data:
