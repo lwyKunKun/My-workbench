@@ -33,6 +33,15 @@ public class NoticePushService {
         sessionManager.sendToUser(normalizeLoginId(loginId), payload(title, noticeType, content, sourceId));
     }
 
+    /** 广播带跳转链接与来源 id 的站内通知（供模型上新等提醒，点击铃铛可直接跳转业务页） */
+    public void broadcastNoticeWithLink(String title, String noticeType, String content, Object sourceId, String link) {
+        Map<String, Object> p = payload(title, noticeType, content, sourceId);
+        if (link != null && !link.isEmpty()) {
+            p.put("link", link);
+        }
+        sessionManager.broadcast(p);
+    }
+
     /** 会话管理以 Sa-Token 存储的字符串形式 loginId 为键，数值型统一转字符串避免查找落空 */
     private Object normalizeLoginId(Object loginId) {
         return loginId instanceof Number number ? String.valueOf(number.longValue()) : loginId;

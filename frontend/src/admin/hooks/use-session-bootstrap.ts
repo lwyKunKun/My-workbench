@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { getUnreadReminderCount, listReminders } from '@/admin/pw-api/task'
+import { getUnreadModelReleases } from '@/admin/pw-api/model-watch'
 import { getInfo } from '@/admin/pw-api/auth'
 import { useAuthStore } from '@/admin/compat/auth-store'
 import { useNoticeStore } from '@/admin/stores/notice-store'
@@ -61,6 +62,27 @@ export function useSessionBootstrap() {
         }
       } catch {
         // 提醒接口失败不阻断会话恢复
+      }
+      // 模型上新未读注水（放在同一 hydratedTokens 保护块内，防止 StrictMode 重复累加红点）
+      try {
+        const modelUnread = await getUnreadModelReleases()
+        const { notice } = useNoticeStore.getState()
+        notice.hydrate(
+          modelUnread.rows.map((r) => ({
+            type: 'notice' as const,
+            title: `${r.providerName} 发布新模型：${r.displayName}`,
+            noticeType: '1' as const,
+            content: `模型 ID：${r.modelKey}${r.abilitySummary ? ` · ${r.abilitySummary}` : ''}，点击一键加入模型库`,
+            time: r.firstSeenAt ?? new Date().toISOString(),
+            sourceId: `model-release-${r.id}`,
+            link: '/admin/models/library?releases=1',
+          }))
+        )
+        if (modelUnread.count > 0) {
+          notice.addUnread(modelUnread.count)
+        }
+      } catch {
+        // 模型上新未读接口失败不影响原有提醒与会话恢复
       }
     })()
   }, [token])

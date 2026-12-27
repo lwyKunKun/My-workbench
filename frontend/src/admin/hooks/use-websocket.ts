@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
 import { getAdminToken } from '@/admin/api/client'
 import { useNoticeStore, type WsNoticeMessage } from '@/admin/stores/notice-store'
@@ -13,6 +14,7 @@ const MAX_RETRIES = 5
  * 心跳 ping/pong 保活，断线自动重连，公告推送进 notice-store 并弹 toast。
  */
 export function useWebSocket() {
+  const queryClient = useQueryClient()
   useEffect(() => {
     const token = getAdminToken()
     if (!token) return
@@ -46,6 +48,8 @@ export function useWebSocket() {
           } else if (data?.type === 'notice') {
             const msg = data as WsNoticeMessage
             useNoticeStore.getState().notice.push(msg)
+            // 同步刷新通知公告列表缓存：若用户正停留在通知公告页，无需手动刷新即可看到新推送
+            void queryClient.invalidateQueries({ queryKey: ['notices'] })
             toast.info(msg.title || '收到新的站内信', {
               description: msg.noticeType === '2' ? '【公告】' : '【通知】',
             })
@@ -77,5 +81,5 @@ export function useWebSocket() {
       ws?.close()
       useNoticeStore.getState().notice.setOnline(0)
     }
-  }, [])
+  }, [queryClient])
 }

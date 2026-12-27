@@ -8,6 +8,8 @@ export type WsNoticeMessage = {
   content: string
   time: string
   sourceId?: string | number
+  /** 可选点击跳转地址（如模型上新提醒跳 /admin/models/library?releases=1），缺省跳通知公告页 */
+  link?: string
 }
 
 type NoticeItem = WsNoticeMessage & { id: number }

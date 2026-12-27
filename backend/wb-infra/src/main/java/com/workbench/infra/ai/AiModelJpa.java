@@ -25,4 +25,8 @@ public interface AiModelJpa extends JpaRepository<AiModelEntity, Long> {
     List<AiModelEntity> findByModelTypeAndStatusOrderBySortOrderAscIdAsc(String modelType, String status);
 
     long countByProviderCode(String providerCode);
+
+    List<AiModelEntity> findByProviderCodeAndModelType(String providerCode, String modelType);
+
+    java.util.Optional<AiModelEntity> findFirstByProviderCodeAndModelTypeAndModelKey(String providerCode, String modelType, String modelKey);
 }

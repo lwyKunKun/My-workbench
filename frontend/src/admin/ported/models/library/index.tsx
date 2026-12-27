@@ -1,10 +1,12 @@
 import { useEffect, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   CircleAlert,
   CircleCheck,
   Pencil,
   Plus,
+  Radar,
   RotateCcw,
   Trash2,
 } from 'lucide-react'
@@ -24,6 +26,8 @@ import {
 import { splitSizes } from '@/admin/ported/imagegen/lib'
 import { ProviderDialog } from './components/provider-dialog'
 import { ModelDialog } from './components/model-dialog'
+import { ModelWatchDialog } from './components/model-watch-dialog'
+import { getUnreadModelReleases } from '@/admin/pw-api/model-watch'
 import { cn } from '@/admin/pw-lib/utils'
 import { Badge } from '@/admin/components/ui/badge'
 import { Button } from '@/admin/components/ui/button'
@@ -54,6 +58,29 @@ export function AiModelLibrary() {
   const [editProvider, setEditProvider] = useState<AiProvider | null>(null)
   const [deleteProvider, setDeleteProvider] = useState<AiProvider | null>(null)
   const [modelDialogOpen, setModelDialogOpen] = useState(false)
+  const [watchDialogOpen, setWatchDialogOpen] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  // 支持通过 /admin/models/library?releases=1 直接打开「模型上新」弹窗（站内铃铛推送点击跳转）
+  useEffect(() => {
+    if (searchParams.get('releases') === '1') setWatchDialogOpen(true)
+  }, [searchParams])
+
+  const handleWatchOpenChange = (next: boolean) => {
+    setWatchDialogOpen(next)
+    if (!next && searchParams.get('releases') != null) {
+      const params = new URLSearchParams(searchParams)
+      params.delete('releases')
+      setSearchParams(params, { replace: true })
+    }
+  }
+
+  const watchUnreadQuery = useQuery({
+    queryKey: ['modelWatchUnread'],
+    queryFn: getUnreadModelReleases,
+    staleTime: 30_000,
+  })
+  const watchUnreadCount = watchUnreadQuery.data?.count ?? 0
   const [editModelId, setEditModelId] = useState<number | null>(null)
   const [deleteModel, setDeleteModel] = useState<AiModel | null>(null)
   const [keywordInput, setKeywordInput] = useState('')
@@ -163,6 +190,20 @@ export function AiModelLibrary() {
       description='供应商维护协议、地址与密钥引用路径;模型独立入库,供各 AI 功能挑选绑定'
       actions={
         <div className='flex flex-wrap items-center justify-end gap-2'>
+          <Button
+            variant='outline'
+            size='sm'
+            className='relative border-border/80 bg-background hover:border-border'
+            onClick={() => setWatchDialogOpen(true)}
+          >
+            <Radar />
+            模型上新
+            {watchUnreadCount > 0 && (
+              <span className='ml-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-semibold text-white'>
+                {watchUnreadCount > 99 ? '99+' : watchUnreadCount}
+              </span>
+            )}
+          </Button>
           <Button
             variant='outline'
             size='sm'
@@ -567,6 +608,12 @@ export function AiModelLibrary() {
         modelId={editModelId}
         providers={providers}
         meta={metaQuery.data}
+      />
+
+      <ModelWatchDialog
+        open={watchDialogOpen}
+        onOpenChange={handleWatchOpenChange}
+        providers={providers}
       />
 
       <ConfirmDialog
