@@ -52,24 +52,37 @@ function normalizeRepoPath(path: string): string {
 /**
  * README 中的相对地址解析:图片走 raw.githubusercontent.com,
  * 链接走 github.com/blob,避免把仓库内资源解析到工作台自身域名下。
+ * owner/repoName 缺失时从 repoUrl 反推兜底——相对链接绝不能以未解析形态留在
+ * 页面上（会被浏览器按当前 /admin 路径解析成站内跳转）。
  */
 function resolveRepoUrl(
   url: string,
   owner: string | undefined,
   repoName: string | undefined,
-  kind: 'image' | 'link'
+  kind: 'image' | 'link',
+  repoUrl?: string
 ): string {
   const value = url.trim()
   if (!value || value.startsWith('#') || /^[a-z][a-z0-9+.-]*:/i.test(value)) {
     return value
   }
   if (value.startsWith('//')) return `https:${value}`
-  if (!owner || !repoName) return value
+
+  let o = owner?.trim()
+  let r = repoName?.trim()
+  if (!o || !r) {
+    const m = (repoUrl ?? '').match(/github\.com\/([^/]+)\/([^/#?]+)/i)
+    if (m) {
+      o = o || m[1]
+      r = r || m[2]
+    }
+  }
+  if (!o || !r) return value
   const path = normalizeRepoPath(value.replace(/^\/+/, ''))
   if (!path) return value
   return kind === 'image'
-    ? `https://raw.githubusercontent.com/${owner}/${repoName}/HEAD/${path}`
-    : `https://github.com/${owner}/${repoName}/blob/HEAD/${path}`
+    ? `https://raw.githubusercontent.com/${o}/${r}/HEAD/${path}`
+    : `https://github.com/${o}/${r}/blob/HEAD/${path}`
 }
 
 /**
@@ -93,8 +106,8 @@ export function GitHubRepoViewDialog({
 
   const resolveReadmeUrl = useCallback(
     (url: string, kind: 'image' | 'link') =>
-      resolveRepoUrl(url, current?.owner, current?.repoName, kind),
-    [current?.owner, current?.repoName]
+      resolveRepoUrl(url, current?.owner, current?.repoName, kind, current?.repoUrl),
+    [current?.owner, current?.repoName, current?.repoUrl]
   )
 
   const copyRepoUrl = async () => {
