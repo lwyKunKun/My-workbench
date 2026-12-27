@@ -166,7 +166,7 @@ const components: Components = {
     <img
       src={typeof src === 'string' ? src : undefined}
       alt={alt ?? ''}
-      className='my-3 max-w-full rounded-md border'
+      className='inline-block h-auto max-w-full align-middle'
       loading='lazy'
     />
   ),
@@ -452,7 +452,7 @@ export function MarkdownViewer({
             alt={alt ?? ''}
             width={width}
             height={height}
-            className='my-3 max-w-full rounded-md border'
+            className='inline-block h-auto max-w-full align-middle'
             loading='lazy'
           />
         )
