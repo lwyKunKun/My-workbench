@@ -1,8 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, resolvePath } from '@/admin/compat/router'
 import {
-  Archive,
-  BarChart3,
   Blocks,
   BookOpen,
   Brain,
@@ -19,7 +17,6 @@ import {
   RotateCcw,
   Search,
   SlidersHorizontal,
-  Sparkles,
   Terminal,
   TerminalSquare,
   TrendingUp,
@@ -108,10 +105,7 @@ const GROUPS: WsGroup[] = [
     id: 'invest',
     label: '投资',
     items: [
-      { id: '/stock', to: '/stock', title: '行情看板', description: '行情 · 估值 · 资金流 · 概念', icon: TrendingUp },
-      { id: '/stock/data', to: '/stock/data', title: '全维度数据', description: '十二章全景数据（零 token）', icon: BarChart3 },
-      { id: '/stock/report', to: '/stock/report', title: 'AI 报告', description: 'AI 分章点评与综合评估', icon: Sparkles },
-      { id: '/stock/archive', to: '/stock/archive', title: '报告归档', description: '历史报告筛选与回看', icon: Archive },
+      { id: '/stock', to: '/stock', title: 'A股数据看板', description: '行情 · 全维度 · AI 报告 · 归档', icon: TrendingUp },
     ],
   },
   {

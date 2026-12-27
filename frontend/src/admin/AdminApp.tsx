@@ -60,9 +60,8 @@ import { SettingsProfile } from '@/admin/ported/settings/profile'
 import { PropertyFeesPage } from '@/admin/ported/life/property-fees'
 import { ReadingPage } from '@/admin/ported/life/reading'
 import { WikiPage } from '@/admin/ported/knowledge/wiki'
-import { StockDashboardPage } from '@/admin/ported/stock'
+import { StockLayout } from '@/admin/ported/stock/layout'
 import { StockFullDataPage } from '@/admin/ported/stock/full-data'
-import { StockReportPage } from '@/admin/ported/stock/report'
 import { StockArchivePage } from '@/admin/ported/stock/archive'
 import { SettingsAppearance } from '@/admin/ported/settings/appearance'
 import { SettingsNotifications } from '@/admin/ported/settings/notifications'
@@ -246,13 +245,15 @@ export default function AdminApp() {
                 <Route path="life/property-fees" element={<PropertyFeesPage />} />
                 <Route path="life/reading" element={<ReadingPage />} />
                 <Route path="knowledge/wiki" element={<WikiPage />} />
-                {/* 股票工作台（a-stock-data-desktop 能力移植） */}
-                <Route path="stock" element={<StockDashboardPage />} />
-                <Route path="stock/data" element={<StockFullDataPage />} />
-                <Route path="stock/data/:code" element={<StockFullDataPage />} />
-                <Route path="stock/report" element={<StockReportPage />} />
-                <Route path="stock/report/:code" element={<StockReportPage />} />
-                <Route path="stock/archive" element={<StockArchivePage />} />
+                {/* 股票工作台（a-stock-data-desktop 能力移植）：/stock 自动改道全维度数据 */}
+                <Route path="stock" element={<StockLayout />}>
+                  <Route index element={null} />
+                  <Route path="data" element={<StockFullDataPage />} />
+                  <Route path="data/:code" element={<StockFullDataPage />} />
+                  <Route path="report" element={<Navigate to="/admin/stock/data" replace />} />
+                  <Route path="report/:code" element={<Navigate to="/admin/stock/data" replace />} />
+                  <Route path="archive" element={<StockArchivePage />} />
+                </Route>
                 <Route path="notes/flash" element={<FlashNotesPage mode='flash' />} />
                 <Route path="notes/note" element={<NotesRoute />} />
                 <Route path="flash/flash" element={<FlashNotesPage mode='flash' />} />

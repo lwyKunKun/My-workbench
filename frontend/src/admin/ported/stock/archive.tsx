@@ -2,8 +2,6 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from '@/admin/compat/router'
 import {
   AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
   Download,
   FileText,
   Loader2,
@@ -21,6 +19,7 @@ import {
   type ReportListResponse,
 } from '@/admin/pw-api/stock'
 import { PageShell } from '@/admin/components/layout/page-shell'
+import { ServerPagination } from '@/admin/components/data-table/server-pagination'
 import { Button } from '@/admin/components/ui/button'
 import { Input } from '@/admin/components/ui/input'
 import { Badge } from '@/admin/components/ui/badge'
@@ -52,19 +51,6 @@ function fmtPct(value: number | null) {
   return `${value >= 0 ? '+' : ''}${Number(value).toFixed(2)}%`
 }
 
-/** 页码序列（带省略号，与桌面端 ReportList 一致） */
-function pageNumbers(current: number, totalPages: number) {
-  if (totalPages <= 7) return Array.from({ length: totalPages }, (_, i) => i + 1)
-  const set = new Set([1, totalPages, current - 1, current, current + 1].filter((p) => p >= 1 && p <= totalPages))
-  const sorted = Array.from(set).sort((a, b) => a - b)
-  const out: (number | 'ellipsis')[] = []
-  sorted.forEach((p, i) => {
-    if (i > 0 && p - sorted[i - 1] > 1) out.push('ellipsis')
-    out.push(p)
-  })
-  return out
-}
-
 export function StockArchivePage() {
   const location = useLocation()
   const navigate = useNavigate()
@@ -90,8 +76,7 @@ function ArchiveListView({ onSelect }: { onSelect: (item: ReportListItem) => voi
   const [filterIndustry, setFilterIndustry] = useState('')
   const [keywordInput, setKeywordInput] = useState('')
   const [keyword, setKeyword] = useState('')
-  const [page, setPage] = useState(1)
-  const pageSize = 10
+  const [pagination, setPagination] = useState({ pageNum: 1, pageSize: 10 })
 
   const [data, setData] = useState<ReportListResponse | null>(null)
   const [loading, setLoading] = useState(false)
@@ -105,17 +90,19 @@ function ArchiveListView({ onSelect }: { onSelect: (item: ReportListItem) => voi
         date: filterDate || undefined,
         industry: filterIndustry || undefined,
         keyword: keyword || undefined,
-        page,
-        pageSize,
+        page: pagination.pageNum,
+        pageSize: pagination.pageSize,
       })
       setData(res)
-      if (res.page !== page) setPage(res.page)
+      if (res.page !== pagination.pageNum) {
+        setPagination((p) => ({ ...p, pageNum: res.page }))
+      }
     } catch (e) {
       setError(e instanceof Error ? e.message : '加载报告列表失败')
     } finally {
       setLoading(false)
     }
-  }, [filterDate, filterIndustry, keyword, page])
+  }, [filterDate, filterIndustry, keyword, pagination])
 
   useEffect(() => {
     void load()
@@ -126,22 +113,21 @@ function ArchiveListView({ onSelect }: { onSelect: (item: ReportListItem) => voi
     setFilterIndustry('')
     setKeywordInput('')
     setKeyword('')
-    setPage(1)
+    setPagination((p) => ({ ...p, pageNum: 1 }))
   }
-
-  const totalPages = data?.total_pages ?? 0
 
   return (
     <PageShell
       title='报告归档'
       description='已生成的 AI 全维度分析报告 · 点击股票名称查看对应日期的完整报告'
+      toolbar={false}
       actions={
         <div className='flex items-center gap-2'>
           <Button variant='outline' onClick={() => void load()} disabled={loading}>
             <RotateCw className={`mr-1.5 size-4 ${loading ? 'animate-spin' : ''}`} />
             刷新
           </Button>
-          <Button onClick={() => navigate('/stock/report')}>
+          <Button onClick={() => navigate('/stock/data')}>
             <Plus className='mr-1.5 size-4' />
             生成新报告
           </Button>
@@ -159,7 +145,7 @@ function ArchiveListView({ onSelect }: { onSelect: (item: ReportListItem) => voi
                 value={filterDate}
                 onChange={(e) => {
                   setFilterDate(e.target.value)
-                  setPage(1)
+                  setPagination((p) => ({ ...p, pageNum: 1 }))
                 }}
                 className='h-9 w-40 text-xs'
               />
@@ -170,7 +156,7 @@ function ArchiveListView({ onSelect }: { onSelect: (item: ReportListItem) => voi
                 value={filterIndustry || '__all__'}
                 onValueChange={(v) => {
                   setFilterIndustry(v === '__all__' ? '' : v)
-                  setPage(1)
+                  setPagination((p) => ({ ...p, pageNum: 1 }))
                 }}
               >
                 <SelectTrigger className='h-9 w-40 text-xs'>
@@ -188,7 +174,7 @@ function ArchiveListView({ onSelect }: { onSelect: (item: ReportListItem) => voi
               onSubmit={(e) => {
                 e.preventDefault()
                 setKeyword(keywordInput.trim())
-                setPage(1)
+                setPagination((p) => ({ ...p, pageNum: 1 }))
               }}
               className='flex items-center gap-1.5'
             >
@@ -281,40 +267,20 @@ function ArchiveListView({ onSelect }: { onSelect: (item: ReportListItem) => voi
             </div>
           )}
 
-          {data && totalPages > 1 && (
-            <div className='flex items-center justify-end gap-1.5 text-xs'>
-              <Button
-                variant='outline'
-                size='sm'
-                disabled={loading || data.page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-              >
-                <ChevronLeft className='size-3.5' />
-              </Button>
-              {pageNumbers(data.page, totalPages).map((p, i) =>
-                p === 'ellipsis' ? (
-                  <span key={`e-${i}`} className='px-1 text-muted-foreground'>…</span>
-                ) : (
-                  <Button
-                    key={p}
-                    size='sm'
-                    variant={p === data.page ? 'default' : 'outline'}
-                    onClick={() => setPage(p)}
-                    disabled={loading}
-                  >
-                    {p}
-                  </Button>
-                )
-              )}
-              <Button
-                variant='outline'
-                size='sm'
-                disabled={loading || data.page >= totalPages}
-                onClick={() => setPage((p) => p + 1)}
-              >
-                <ChevronRight className='size-3.5' />
-              </Button>
-            </div>
+          {data && (
+            <ServerPagination
+              total={data.total}
+              pageNum={data.page}
+              pageSize={pagination.pageSize}
+              disabled={loading}
+              className='mt-3'
+              onPageChange={(pageNum) =>
+                setPagination((p) => ({ ...p, pageNum }))
+              }
+              onPageSizeChange={(pageSize) =>
+                setPagination({ pageNum: 1, pageSize })
+              }
+            />
           )}
         </CardContent>
       </Card>
@@ -323,7 +289,6 @@ function ArchiveListView({ onSelect }: { onSelect: (item: ReportListItem) => voi
 }
 
 function ArchiveDetailView({ code, date, onBack }: { code: string; date: string; onBack: () => void }) {
-  const navigate = useNavigate()
   const [report, setReport] = useState<FullReport | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
@@ -405,16 +370,12 @@ function ArchiveDetailView({ code, date, onBack }: { code: string; date: string;
     <PageShell
       title={report ? `${report.name}（${code}）` : `报告 ${code}`}
       description={`归档日期：${date}`}
+      toolbar={false}
       actions={
         <div className='flex flex-wrap items-center gap-2'>
           <Button variant='ghost' onClick={onBack}>← 返回报告列表</Button>
           {report && (
             <>
-              {isToday && (
-                <Button variant='outline' onClick={() => navigate(`/stock/report/${code}`)}>
-                  在报告页打开
-                </Button>
-              )}
               <Button variant='outline' onClick={download}>
                 <Download className='mr-1.5 size-4' />
                 下载 Markdown
@@ -438,7 +399,6 @@ function ArchiveDetailView({ code, date, onBack }: { code: string; date: string;
             <p>{error || `未找到 ${code} 在 ${date} 的报告`}</p>
             <div className='flex justify-center gap-2'>
               <Button variant='outline' size='sm' onClick={() => void load()}>重新加载</Button>
-              <Button variant='outline' size='sm' onClick={() => navigate(`/stock/report/${code}`)}>前往报告页</Button>
             </div>
           </CardContent>
         </Card>
