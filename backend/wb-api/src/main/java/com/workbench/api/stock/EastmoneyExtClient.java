@@ -2,6 +2,8 @@ package com.workbench.api.stock;
 
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.JsonNode;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
 
 import java.time.Duration;
@@ -21,6 +23,8 @@ import java.util.TreeMap;
 @Component
 public class EastmoneyExtClient {
 
+    private static final Logger log = LoggerFactory.getLogger(EastmoneyExtClient.class);
+
     private static final String DATACENTER_URL = "https://datacenter-web.eastmoney.com/api/data/v1/get";
     private static final String REPORT_API = "https://reportapi.eastmoney.com/report/list";
     private static final String ZT_UT = "7eea3edcaed734bea9cbfc24409ed989";
@@ -33,10 +37,13 @@ public class EastmoneyExtClient {
 
     private final EmRateLimiter limiter;
     private final StockCacheService cache;
+    private final TencentQuoteClient tencent;
 
-    public EastmoneyExtClient(EmRateLimiter limiter, StockCacheService cache) {
+    public EastmoneyExtClient(EmRateLimiter limiter, StockCacheService cache,
+                              TencentQuoteClient tencent) {
         this.limiter = limiter;
         this.cache = cache;
+        this.tencent = tencent;
     }
 
     /** 个股基本面（行业/总股本/流通股本/市值/上市日期）。 */
@@ -46,6 +53,28 @@ public class EastmoneyExtClient {
         if (cached != null) {
             return cached;
         }
+        try {
+            Map<String, Object> result = stockInfoPrimary(norm);
+            cache.set("stock_info:" + norm, result, cache.untilEod());
+            return result;
+        } catch (Exception primaryEx) {
+            // 备胎降级：push2 的 /api/qt/stock/get 被东财按路径掐断（EOF/挂起）时，
+            // 改走 datacenter F10 公司概况 + 腾讯行情拼出等价字段（不同域名与路径，不受同一 WAF 规则影响）
+            try {
+                Map<String, Object> result = stockInfoFallback(norm);
+                log.warn("stockInfo 主接口失败，已走备胎(datacenter F10+腾讯) {}：{}",
+                        norm, primaryEx.getClass().getSimpleName());
+                cache.set("stock_info:" + norm, result, cache.untilEod());
+                return result;
+            } catch (Exception fallbackEx) {
+                log.warn("stockInfo 备胎也失败 {}: {}", norm, fallbackEx.getMessage());
+                throw primaryEx;
+            }
+        }
+    }
+
+    /** 主路：push2 行情接口（被东财 WAF 按路径限流时抛异常）。 */
+    private Map<String, Object> stockInfoPrimary(String norm) {
         Map<String, String> params = new LinkedHashMap<>();
         params.put("fltt", "2");
         params.put("invt", "2");
@@ -66,8 +95,55 @@ public class EastmoneyExtClient {
         result.put("float_mcap", data.path("f117").asDouble(0));
         result.put("list_date", data.path("f189").asText(""));
         result.put("price", data.path("f43").asDouble(0));
-        cache.set("stock_info:" + norm, result, cache.untilEod());
         return result;
+    }
+
+    /** 备胎：datacenter F10 公司概况（名称/行业/上市日期）+ 腾讯行情（现价/市值，反推股本）。 */
+    private Map<String, Object> stockInfoFallback(String norm) {
+        Map<String, String> params = new LinkedHashMap<>();
+        params.put("reportName", "RPT_F10_BASIC_ORGINFO");
+        params.put("columns", "ALL");
+        params.put("filter", String.format("(SECURITY_CODE=\"%s\")", norm));
+        params.put("pageNumber", "1");
+        params.put("pageSize", "1");
+        JsonNode resp = emGet(DATACENTER_URL, params, null, TIMEOUT);
+        JsonNode row = resp.path("result").path("data").path(0);
+        if (!row.isObject()) {
+            throw new RuntimeException("F10 备胎未返回 " + norm + " 的公司概况");
+        }
+
+        Map<String, Object> r = new LinkedHashMap<>();
+        r.put("code", norm);
+        r.put("name", row.path("SECURITY_NAME_ABBR").asText(""));
+        String industry = row.path("EM2016").asText("");
+        if (industry.isEmpty()) industry = row.path("BOARD_NAME_LEVEL").asText("");
+        r.put("industry", industry);
+        String listing = row.path("LISTING_DATE").asText("");
+        r.put("list_date", listing.length() >= 10 ? listing.substring(0, 10) : listing);
+
+        // 股本/市值：F10 无此字段，用腾讯行情的 总市值/流通市值(亿) 与现价反推（腾讯为独立域名，不受东财 WAF 影响）
+        try {
+            Map<String, Map<String, Object>> q = tencent.quote(List.of(norm));
+            Map<String, Object> one = q.get(norm) != null ? q.get(norm)
+                    : (q.isEmpty() ? null : q.values().iterator().next());
+            if (one != null) {
+                double price = numObj(one.get("price"));
+                double mcapYi = numObj(one.get("mcap_yi"));
+                double floatYi = numObj(one.get("float_mcap_yi"));
+                r.put("price", price);
+                r.put("mcap", mcapYi * 1e8);
+                r.put("float_mcap", floatYi * 1e8);
+                r.put("total_shares", price > 0 ? mcapYi * 1e8 / price : 0.0);
+                r.put("float_shares", price > 0 ? floatYi * 1e8 / price : 0.0);
+            }
+        } catch (Exception e) {
+            log.warn("stockInfo 备胎取腾讯行情失败 {}：{}", norm, e.getClass().getSimpleName());
+        }
+        return r;
+    }
+
+    private static double numObj(Object v) {
+        return v instanceof Number n ? n.doubleValue() : 0.0;
     }
 
     /** 个股研报列表 + 评级分布。 */
