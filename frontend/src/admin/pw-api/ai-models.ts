@@ -89,6 +89,8 @@ export interface AiFeature {
   model: AiModel | null
   available: boolean
   disableThinking: boolean
+  /** 思考力度：none / low / medium / high；null 表示跟随模型默认 */
+  reasoningEffort: string | null
   message: string | null
 }
 
@@ -222,5 +224,17 @@ export function updateAiFeatureThinking(
     url: `/ai/feature/${featureCode}/thinking`,
     method: 'put',
     params: { disableThinking },
+  })
+}
+
+/** 设置功能思考力度：'default' 或空串 = 跟随模型默认 */
+export function updateAiFeatureReasoningEffort(
+  featureCode: string,
+  reasoningEffort: string
+) {
+  return request<AiFeature>({
+    url: `/ai/feature/${featureCode}/reasoning-effort`,
+    method: 'put',
+    params: { reasoningEffort },
   })
 }

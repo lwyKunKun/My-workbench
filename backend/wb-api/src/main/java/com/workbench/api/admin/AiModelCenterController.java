@@ -187,6 +187,14 @@ public class AiModelCenterController {
         return R.ok(center.updateThinking(code, disableThinking));
     }
 
+    @Log(title = "AI 功能思考力度", businessType = "UPDATE")
+    @PutMapping("/ai/feature/{code}/reasoning-effort")
+    public R<Map<String, Object>> featureReasoningEffort(@PathVariable String code,
+                                                         @RequestParam(required = false) String reasoningEffort) {
+        SecurityUtils.getLoginUser();
+        return R.ok(center.updateReasoningEffort(code, reasoningEffort));
+    }
+
     // ---------- AI Skills ----------
 
     @GetMapping("/ai/skill/list")

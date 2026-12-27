@@ -250,7 +250,7 @@ public class GraphPlanService {
                 String out = resolved.client().prompt()
                         .system(system)
                         .user(prompt)
-                        .options(OpenAiChatOptions.builder().model(resolved.modelKey()).temperature(1.0))
+                        .options(resolved.optionsBuilder())
                         .call()
                         .content();
                 return normalizeDecision(parseDecision(out), forcedReady);

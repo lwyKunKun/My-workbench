@@ -341,9 +341,7 @@ public class StockReportGenerator {
                                     resolved.client().prompt()
                                             .system(system)
                                             .user(user)
-                                            .options(OpenAiChatOptions.builder()
-                                                    .model(resolved.modelKey())
-                                                    .temperature(1.0)
+                                            .options(resolved.optionsBuilder()
                                                     .maxTokens(thisBudget))
                                             .call()
                                             .chatResponse(),

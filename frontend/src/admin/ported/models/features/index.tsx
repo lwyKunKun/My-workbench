@@ -5,7 +5,7 @@ import {
   bindAiFeature,
   listAiFeatures,
   listAiModels,
-  updateAiFeatureThinking,
+  updateAiFeatureReasoningEffort,
   type AiFeature,
   type AiModel,
 } from '@/admin/pw-api/ai-models'
@@ -17,7 +17,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/admin/components/ui/select'
-import { Switch } from '@/admin/components/ui/switch'
 import {
   Tooltip,
   TooltipContent,
@@ -53,19 +52,17 @@ export function AiFeatureModels() {
       void queryClient.invalidateQueries({ queryKey: ['aiRuntimeOptions'] })
     },
   })
-  const thinkingMutation = useMutation({
+  const effortMutation = useMutation({
     mutationFn: ({
       featureCode,
-      disableThinking,
+      reasoningEffort,
     }: {
       featureCode: string
-      disableThinking: boolean
-    }) => updateAiFeatureThinking(featureCode, disableThinking),
+      reasoningEffort: string
+    }) => updateAiFeatureReasoningEffort(featureCode, reasoningEffort),
     onSuccess: (feature) => {
       toast.success(
-        feature.disableThinking
-          ? `「${feature.label}」已关闭思考模式`
-          : `「${feature.label}」已恢复默认思考模式`
+        `「${feature.label}」思考力度已设为：${effortLabel(feature.reasoningEffort)}`
       )
       void queryClient.invalidateQueries({ queryKey: ['aiFeatures'] })
       void queryClient.invalidateQueries({ queryKey: ['aiRuntimeOptions'] })
@@ -105,26 +102,26 @@ export function AiFeatureModels() {
               const pending =
                 bindMutation.isPending &&
                 bindMutation.variables?.featureCode === feature.code
-              const thinkingPending =
-                thinkingMutation.isPending &&
-                thinkingMutation.variables?.featureCode === feature.code
+              const effortPending =
+                effortMutation.isPending &&
+                effortMutation.variables?.featureCode === feature.code
               return (
                 <FeatureRow
                   key={feature.code}
                   feature={feature}
                   compatibleModels={compatibleModels}
                   pending={pending}
-                  thinkingPending={thinkingPending}
+                  effortPending={effortPending}
                   onBind={(modelId) =>
                     bindMutation.mutate({
                       featureCode: feature.code,
                       modelId,
                     })
                   }
-                  onToggleThinking={(disableThinking) =>
-                    thinkingMutation.mutate({
+                  onChangeEffort={(reasoningEffort) =>
+                    effortMutation.mutate({
                       featureCode: feature.code,
-                      disableThinking,
+                      reasoningEffort,
                     })
                   }
                 />
@@ -145,20 +142,32 @@ export function AiFeatureModels() {
   )
 }
 
+const EFFORT_LABELS: Record<string, string> = {
+  default: '默认（跟随模型）',
+  low: '低（low）· 短评推荐',
+  medium: '中（medium）',
+  high: '高（high）· 深度推理',
+  none: '关闭思考（none）',
+}
+
+function effortLabel(value: string | null | undefined) {
+  return EFFORT_LABELS[value ?? 'default'] ?? value ?? EFFORT_LABELS.default
+}
+
 function FeatureRow({
   feature,
   compatibleModels,
   pending,
-  thinkingPending,
+  effortPending,
   onBind,
-  onToggleThinking,
+  onChangeEffort,
 }: {
   feature: AiFeature
   compatibleModels: AiModel[]
   pending: boolean
-  thinkingPending: boolean
+  effortPending: boolean
   onBind: (modelId: number) => void
-  onToggleThinking: (disableThinking: boolean) => void
+  onChangeEffort: (reasoningEffort: string) => void
 }) {
   const currentId = feature.modelId != null ? String(feature.modelId) : ''
   const selectDisabled =
@@ -237,31 +246,45 @@ function FeatureRow({
         </Select>
 
         {feature.modelType === 'chat' && (
-          <div className='flex items-center justify-between gap-2 md:justify-end'>
-            <span className='flex items-center gap-1 text-xs text-muted-foreground'>
-              关闭思考模式
+          <div className='flex items-center justify-between gap-2'>
+            <span className='flex shrink-0 items-center gap-1 text-xs text-muted-foreground'>
+              思考力度
               <Tooltip>
                 <TooltipTrigger asChild>
                   <button
                     type='button'
-                    aria-label='关闭思考模式说明'
+                    aria-label='思考力度说明'
                     className='inline-flex size-4 items-center justify-center rounded-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/10 focus-visible:outline-none'
                   >
                     <CircleHelp className='size-3.5' />
                   </button>
                 </TooltipTrigger>
-                <TooltipContent side='top' className='max-w-64 text-balance'>
-                  开启后请求体将发送 thinking.type =
-                  "disabled"，仅对支持该参数的模型（如 deepseek-v4-flash）生效
+                <TooltipContent side='top' className='max-w-72 text-balance'>
+                  Kimi 模型发送 reasoning_effort：low/medium/high 温度用
+                  1，关闭思考（none）温度自动切为 0.6。其他兼容模型的关闭思考沿用
+                  thinking.type=disabled；若供应商不支持可保持「默认」。
                 </TooltipContent>
               </Tooltip>
             </span>
-            <Switch
-              checked={feature.disableThinking}
-              disabled={thinkingPending || feature.modelId == null}
-              onCheckedChange={onToggleThinking}
-              aria-label='关闭思考模式'
-            />
+            <Select
+              value={feature.reasoningEffort ?? 'default'}
+              onValueChange={onChangeEffort}
+              disabled={effortPending || feature.modelId == null}
+            >
+              <SelectTrigger
+                className='w-[180px] truncate'
+                aria-label={`${feature.label}思考力度`}
+              >
+                <SelectValue className='truncate' />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='default'>{EFFORT_LABELS.default}</SelectItem>
+                <SelectItem value='low'>{EFFORT_LABELS.low}</SelectItem>
+                <SelectItem value='medium'>{EFFORT_LABELS.medium}</SelectItem>
+                <SelectItem value='high'>{EFFORT_LABELS.high}</SelectItem>
+                <SelectItem value='none'>{EFFORT_LABELS.none}</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
         )}
       </div>

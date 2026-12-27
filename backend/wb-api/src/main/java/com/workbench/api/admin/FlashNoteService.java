@@ -280,9 +280,7 @@ public class FlashNoteService {
         try {
             String out = resolved.client().prompt()
                     .user(prompt)
-                    .options(org.springframework.ai.openai.OpenAiChatOptions.builder()
-                            .model(resolved.modelKey())
-                            .temperature(1.0))
+                    .options(resolved.optionsBuilder())
                     .call()
                     .content();
             if (!StringUtils.hasText(out)) throw new ServiceException("AI 返回为空");

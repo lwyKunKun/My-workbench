@@ -376,13 +376,16 @@ public class AiModelCenterService {
             AiModelEntity boundModel = binding != null && binding.modelId != null
                     ? models.findById(binding.modelId).orElse(null) : null;
             if (binding != null) {
+                String eff = effectiveBindingEffort(binding);
                 m.put("modelId", binding.modelId);
-                m.put("disableThinking", "1".equals(binding.disableThinking));
+                m.put("disableThinking", "none".equals(eff));
+                m.put("reasoningEffort", eff);
                 m.put("bound", true);
                 m.put("modelName", boundModel != null ? boundModel.displayName + "（" + boundModel.providerCode + "）" : "模型已删除");
             } else {
                 m.put("modelId", null);
                 m.put("disableThinking", false);
+                m.put("reasoningEffort", null);
                 m.put("bound", false);
                 m.put("modelName", null);
             }
@@ -422,10 +425,37 @@ public class AiModelCenterService {
         }
         AiFeatureBindingEntity binding = bindings.findByFeatureCode(f.code)
                 .orElseThrow(() -> new ServiceException("功能未绑定模型，请先绑定"));
+        // 旧布尔接口保持可用：关闭思考映射为 none 档
+        binding.reasoningEffort = disableThinking ? "none" : null;
         binding.disableThinking = disableThinking ? "1" : "0";
         binding.updateTime = Instant.now();
         bindings.save(binding);
         return featureVo(f);
+    }
+
+    @Transactional
+    public Map<String, Object> updateReasoningEffort(String code, String reasoningEffort) {
+        AiFeature f = AiFeature.require(code);
+        if (f.modelType != AiModelType.CHAT) {
+            throw new ServiceException("仅对话类功能支持设置思考力度");
+        }
+        String eff = reasoningEffort == null ? null : reasoningEffort.trim().toLowerCase();
+        if (eff != null && (eff.isEmpty() || "default".equals(eff))) eff = null;
+        if (eff != null && !com.workbench.api.kb.AiChatModelResolver.SUPPORTED_EFFORTS.contains(eff)) {
+            throw new ServiceException("思考力度仅支持 none / low / medium / high，或留空使用默认");
+        }
+        AiFeatureBindingEntity binding = bindings.findByFeatureCode(f.code)
+                .orElseThrow(() -> new ServiceException("功能未绑定模型，请先绑定"));
+        binding.reasoningEffort = eff;
+        binding.disableThinking = "none".equals(eff) ? "1" : "0";
+        binding.updateTime = Instant.now();
+        bindings.save(binding);
+        return featureVo(f);
+    }
+
+    private static String effectiveBindingEffort(AiFeatureBindingEntity binding) {
+        if (StringUtils.hasText(binding.reasoningEffort)) return binding.reasoningEffort.trim();
+        return "1".equals(binding.disableThinking) ? "none" : null;
     }
 
     private Map<String, Object> featureVo(AiFeature f) {

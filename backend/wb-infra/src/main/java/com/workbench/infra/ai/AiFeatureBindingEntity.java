@@ -14,9 +14,12 @@ public class AiFeatureBindingEntity {
     public String featureCode;
     @Column(name = "model_id", nullable = false)
     public Long modelId;
-    /** 仅对话功能：开启后请求体发顶层 thinking.type=disabled */
+    /** 旧版布尔「关闭思考」标记（与 reasoningEffort 同步：none 时为 '1'，其余为 '0'） */
     @Column(name = "disable_thinking", columnDefinition = "bpchar(1)")
     public String disableThinking = "0";
+    /** 思考力度：none / low / medium / high；null = 跟随模型默认 */
+    @Column(name = "reasoning_effort", length = 16)
+    public String reasoningEffort;
     @Column(name = "create_by", length = 64)
     public String createBy;
     @Column(name = "create_time")

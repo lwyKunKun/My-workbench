@@ -156,11 +156,8 @@ public class KbChatController {
             long start = System.currentTimeMillis();
             java.util.concurrent.atomic.AtomicReference<org.springframework.ai.chat.metadata.Usage> latestUsage =
                     new java.util.concurrent.atomic.AtomicReference<>();
-            // 显式开启 stream usage：确保 OpenAI 兼容供应商在末帧返回 token 统计
-            org.springframework.ai.openai.OpenAiChatOptions.Builder options = org.springframework.ai.openai.OpenAiChatOptions.builder()
-                    .model(resolved.modelKey())
-                    // temperature 显式 1.0：部分端点只允许 1，同场景壳
-                    .temperature(1.0)
+            // 显式开启 stream usage：确保 OpenAI 兼容供应商在末帧返回 token 统计；温度与思考力度由 resolved 统一提供
+            org.springframework.ai.openai.OpenAiChatOptions.Builder options = resolved.optionsBuilder()
                     .streamOptions(org.springframework.ai.openai.OpenAiChatOptions.StreamOptions.builder()
                             .includeUsage(true).build());
             var promptSpec = resolved.client().prompt()
@@ -261,9 +258,7 @@ public class KbChatController {
             var response = resolved.client().prompt()
                     .system(REWRITE_SYSTEM)
                     .user("对话历史:\n" + hist + "\n追问: " + question)
-                    .options(org.springframework.ai.openai.OpenAiChatOptions.builder()
-                            .model(resolved.modelKey())
-                            .temperature(1.0))
+                    .options(resolved.optionsBuilder())
                     .call()
                     .chatResponse();
             var usage = response == null || response.getMetadata() == null ? null : response.getMetadata().getUsage();
