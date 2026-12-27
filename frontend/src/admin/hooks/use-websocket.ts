@@ -54,6 +54,10 @@ export function useWebSocket() {
             if (data.bizType === 'github-watch') {
               void queryClient.invalidateQueries({ queryKey: ['githubRepos'] })
             }
+            // 上游数据源同步推送时刷新看板同步状态（提示条/弹窗）
+            if (data.bizType === 'stock-datasource') {
+              void queryClient.invalidateQueries({ queryKey: ['stockDatasourceSync'] })
+            }
             toast.info(msg.title || '收到新的站内信', {
               description: msg.noticeType === '2' ? '【公告】' : '【通知】',
             })

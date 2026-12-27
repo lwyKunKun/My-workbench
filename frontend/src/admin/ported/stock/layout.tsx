@@ -1,10 +1,13 @@
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import { Outlet, resolvePath, useLocation, useNavigate } from '@/admin/compat/router'
 import { Archive, BarChart3 } from 'lucide-react'
 import { Header } from '@/admin/components/layout/header'
 import { NoticeBell } from '@/admin/components/layout/notice-bell'
 import { Search } from '@/admin/components/search'
 import { ThemeSwitch } from '@/admin/components/theme-switch'
+import { getDatasourceSyncOverview } from '@/admin/pw-api/stock-datasource-sync'
+import { DatasourceSyncDialog } from '@/admin/ported/stock/components/datasource-sync-dialog'
 import { cn } from '@/admin/pw-lib/utils'
 
 /** A股数据看板的分区导航：与 /stock 子路由一一对应，URL 直跳自动高亮归属分区 */
@@ -14,15 +17,26 @@ const SECTIONS = [
 ]
 
 /**
- * 个股工作台布局：顶部通栏工具栏（吸顶常驻）+ 左侧竖排分区导航 + 右侧内容区（Outlet）。
+ * 个股工作台布局：顶部通栏工具栏（吸顶常驻）+ 上游数据源同步提示条 + 左侧竖排分区导航 + 右侧内容区（Outlet）。
  * 访问 /stock 时自动改道 /stock/data（带 ?code= 深链则转 /stock/data/{code}，
  * 由全维度页在进入后自动发起采集）。
  */
 export function StockLayout() {
   const location = useLocation()
   const navigate = useNavigate()
+  const [syncOpen, setSyncOpen] = useState(false)
   const indexPath = resolvePath('/stock')
   const isIndex = location.pathname === indexPath
+
+  // 数据源同步状态：10 分钟轮询一次，有更新/健康异常时顶部提示条常驻
+  const syncQuery = useQuery({
+    queryKey: ['stockDatasourceSync'],
+    queryFn: getDatasourceSyncOverview,
+    refetchInterval: 600_000,
+    staleTime: 300_000,
+    retry: false,
+  })
+  const sync = syncQuery.data
 
   useEffect(() => {
     if (!isIndex) return
@@ -44,6 +58,10 @@ export function StockLayout() {
 
   if (isIndex) return null
 
+  const showUpdate = sync?.updateAvailable === true
+  const unhealthy = sync?.health?.unhealthyNames ?? []
+  const showHealth = unhealthy.length > 0
+
   return (
     <>
       {/* 顶部工具栏通栏吸顶，始终横贯内容区最上方 */}
@@ -52,6 +70,36 @@ export function StockLayout() {
         <NoticeBell />
         <ThemeSwitch />
       </Header>
+      {(showUpdate || showHealth) && (
+        <div className='space-y-2 px-4 pt-4'>
+          {showUpdate && (
+            <button
+              type='button'
+              onClick={() => setSyncOpen(true)}
+              className='flex w-full items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-start text-xs text-amber-800 transition-colors hover:bg-amber-100/70 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-300 dark:hover:bg-amber-950/50'
+            >
+              <span>
+                上游数据源有更新：
+                {sync?.baseVersion || '-'} → <span className='font-semibold'>{sync?.lastSeenVersion || '-'}</span>
+                ，看板数据源可能需要移植同步。
+              </span>
+              <span className='shrink-0 font-medium underline underline-offset-2'>查看详情</span>
+            </button>
+          )}
+          {showHealth && (
+            <button
+              type='button'
+              onClick={() => setSyncOpen(true)}
+              className='flex w-full items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-start text-xs text-red-700 transition-colors hover:bg-red-100/70 dark:border-red-900/60 dark:bg-red-950/30 dark:text-red-300 dark:hover:bg-red-950/50'
+            >
+              <span>
+                数据源健康告警：{unhealthy.join('、')} 探活异常，看板数据可能不可用。
+              </span>
+              <span className='shrink-0 font-medium underline underline-offset-2'>查看详情</span>
+            </button>
+          )}
+        </div>
+      )}
       <div className='flex w-full flex-row items-start'>
         <nav
           aria-label='A股数据看板分区'
@@ -84,10 +132,11 @@ export function StockLayout() {
             )
           })}
         </nav>
-        <div className='flex min-w-0 flex-1 flex-col'>
+        <div className='min-w-0 flex-1'>
           <Outlet />
         </div>
       </div>
+      <DatasourceSyncDialog open={syncOpen} onOpenChange={setSyncOpen} />
     </>
   )
 }
