@@ -30,7 +30,11 @@ import java.util.concurrent.ConcurrentHashMap;
  * 思考力度（对齐 personal-work 模型层注入思路并升级为多档）：
  * 优先级：功能绑定 reasoning_effort > 旧 disable_thinking('1' 视为 none) > 模型 spec.reasoningEffort > 不发送。
  * 仅对话（chat）模型生效；Kimi 走 reasoning_effort 参数（none 档自动配 temperature=0.6，其余档温度 1.0），
- * 其他兼容模型 none 档沿用 personal-work 的 extraBody.thinking.type=disabled，low/medium/high 走标准 reasoning_effort。
+ * 其他兼容模型 none 档沿用 personal-work 的 extraBody.thinking.type=disabled，其余档走标准 reasoning_effort
+ * （非 Kimi 厂商多数不支持 xhigh/max，自动收敛为 high 防 400）。
+ *
+ * 输出 token 上限：模型 spec.maxTokens 作为兜底上限写入 optionsBuilder()，留空则不发送；
+ * 业务方在 optionsBuilder() 后链式调用 .maxTokens(...)（如个股报告按章预算）可覆盖该兜底值。
  */
 @Service
 public class AiChatModelResolver {
@@ -38,8 +42,8 @@ public class AiChatModelResolver {
     private static final com.fasterxml.jackson.databind.ObjectMapper MAPPER =
             new com.fasterxml.jackson.databind.ObjectMapper();
 
-    /** 支持的思考力度档位（max 仅部分模型支持，开放常用四档避免误选 400） */
-    public static final Set<String> SUPPORTED_EFFORTS = Set.of("none", "low", "medium", "high");
+    /** 支持的思考力度档位（Kimi 端点实测 low/medium/high/xhigh/max 全通；none 为关闭思考） */
+    public static final Set<String> SUPPORTED_EFFORTS = Set.of("none", "low", "medium", "high", "xhigh", "max");
 
     /** 供应商端点客户端缓存：key = baseUrl|apiKey|modelKey|effort|isKimi，复用底层 HTTP 连接池 */
     private final Map<String, ChatClient> endpointClients = new ConcurrentHashMap<>();
@@ -95,13 +99,14 @@ public class AiChatModelResolver {
                 || (provider.baseUrl != null && provider.baseUrl.contains("kimi.com")));
         // Kimi none（关闭思考）时端点强制 temperature=0.6；其余档位 Kimi 只允许 1.0，DeepSeek 等 1.0 同样合法
         double temperature = ("none".equals(effort) && kimi) ? 0.6 : 1.0;
-        ChatClient client = resolveClient(model, provider, effort, kimi, temperature);
+        Integer maxTokens = specMaxTokens(model);
+        ChatClient client = resolveClient(model, provider, effort, kimi, temperature, maxTokens);
         return new Resolved(model.id, client, model.modelKey, "none".equals(effort) ? "1" : "0",
-                model.displayName, supportsToolCalling(model), effort, kimi, temperature);
+                model.displayName, supportsToolCalling(model), effort, kimi, temperature, maxTokens);
     }
 
     private ChatClient resolveClient(AiModelEntity model, AiProviderEntity provider, String effort,
-                                     boolean kimi, double temperature) {
+                                     boolean kimi, double temperature, Integer maxTokens) {
         if (provider == null || !StringUtils.hasText(provider.baseUrl)) {
             // 兜底走全局默认端点时，思考参数仍由 Resolved.optionsBuilder() 按请求下发
             return chatClientManager.chatClient();
@@ -112,10 +117,10 @@ public class AiChatModelResolver {
         String baseUrl = provider.baseUrl.trim().replaceAll("/+$", "");
         String apiKey = resolveCredential(provider);
         String cacheKey = String.join("|", baseUrl, apiKey, model.modelKey,
-                effort == null ? "" : effort, String.valueOf(kimi));
+                effort == null ? "" : effort, String.valueOf(kimi), String.valueOf(maxTokens));
         try {
             return endpointClients.computeIfAbsent(cacheKey,
-                    k -> buildEndpointClient(baseUrl, apiKey, model.modelKey, effort, kimi, temperature));
+                    k -> buildEndpointClient(baseUrl, apiKey, model.modelKey, effort, kimi, temperature, maxTokens));
         } catch (ServiceException e) {
             throw e;
         } catch (Exception e) {
@@ -139,7 +144,7 @@ public class AiChatModelResolver {
     }
 
     private ChatClient buildEndpointClient(String baseUrl, String apiKey, String modelKey, String effort,
-                                           boolean kimi, double temperature) {
+                                           boolean kimi, double temperature, Integer maxTokens) {
         OpenAiChatOptions.Builder modelOpts = OpenAiChatOptions.builder()
                 .baseUrl(baseUrl)
                 .model(modelKey)
@@ -154,14 +159,18 @@ public class AiChatModelResolver {
                 .options(modelOpts.build())
                 .build();
         return ChatClient.builder(chatModel)
-                .defaultOptions(defaultOptionsBuilder(modelKey, effort, kimi, temperature))
+                .defaultOptions(defaultOptionsBuilder(modelKey, effort, kimi, temperature, maxTokens))
                 .build();
     }
 
     private static OpenAiChatOptions.Builder defaultOptionsBuilder(String modelKey, String effort,
-                                                                    boolean kimi, double temperature) {
+                                                                    boolean kimi, double temperature,
+                                                                    Integer maxTokens) {
         OpenAiChatOptions.Builder b = OpenAiChatOptions.builder().model(modelKey).temperature(temperature);
         applyEffort(b, effort, kimi);
+        if (maxTokens != null && maxTokens > 0) {
+            b.maxTokens(maxTokens);
+        }
         return b;
     }
 
@@ -169,13 +178,14 @@ public class AiChatModelResolver {
     private static void applyEffort(OpenAiChatOptions.Builder b, String effort, boolean kimi) {
         if (effort == null) return;
         if (kimi) {
-            // Kimi For Coding 端点使用 reasoning_effort（none/low/medium/high），不识别 thinking.type=disabled
+            // Kimi For Coding 端点使用 reasoning_effort（none/low/medium/high/xhigh/max），不识别 thinking.type=disabled
             b.reasoningEffort(effort);
         } else if ("none".equals(effort)) {
             // 非 Kimi 沿用 personal-work 原版的 thinking.type=disabled 写法
             b.extraBody(Map.of("thinking", Map.of("type", "disabled")));
         } else {
-            b.reasoningEffort(effort);
+            // 非 Kimi 兼容厂商多数只认 low/medium/high，极高/最大自动收敛为 high 防 400
+            b.reasoningEffort(("xhigh".equals(effort) || "max".equals(effort)) ? "high" : effort);
         }
     }
 
@@ -184,6 +194,17 @@ public class AiChatModelResolver {
         String s = raw.trim().toLowerCase();
         if (s.isEmpty() || "default".equals(s)) return null;
         return SUPPORTED_EFFORTS.contains(s) ? s : null;
+    }
+
+    private static Integer specMaxTokens(AiModelEntity model) {
+        try {
+            var node = MAPPER.readTree(model.spec == null ? "{}" : model.spec).path("maxTokens");
+            if (!node.isNumber()) return null;
+            int v = node.asInt();
+            return v > 0 ? v : null;
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private static String specEffort(AiModelEntity model) {
@@ -203,14 +224,14 @@ public class AiChatModelResolver {
 
     public record Resolved(Long modelId, ChatClient client, String modelKey, String disableThinking,
                            String modelName, boolean supportsToolCalling,
-                           String reasoningEffort, boolean kimiEffort, double temperature) {
+                           String reasoningEffort, boolean kimiEffort, double temperature, Integer maxTokens) {
 
         /**
-         * 业务方构造 per-request options 的统一入口：自动带上模型名、与思考档位匹配的温度和思考参数。
-         * 避免各业务代码硬编码 temperature(1.0) 导致 Kimi none 档 400。
+         * 业务方构造 per-request options 的统一入口：自动带上模型名、与思考档位匹配的温度、思考参数和兜底 maxTokens。
+         * 避免各业务代码硬编码 temperature(1.0) 导致 Kimi none 档 400；业务链式 .maxTokens(...) 可覆盖兜底上限。
          */
         public OpenAiChatOptions.Builder optionsBuilder() {
-            return defaultOptionsBuilder(modelKey, reasoningEffort, kimiEffort, temperature);
+            return defaultOptionsBuilder(modelKey, reasoningEffort, kimiEffort, temperature, maxTokens);
         }
     }
 

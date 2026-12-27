@@ -8,10 +8,80 @@ export type AiModelType = 'chat' | 'image' | 'rerank'
 export interface AiModelSpec {
   temperature?: number | null
   maxTokens?: number | null
+  /** 模型默认思考力度(low/medium/high/xhigh/max),留空跟随模型厂商默认 */
+  reasoningEffort?: string | null
   sizes?: string
   defaultSize?: string
   maxCount?: number
   supportReference?: string
+}
+
+/**
+ * 思考力度档位（协议固定枚举，后端按此做参数映射，不放入 sys_dict 字典以免被改乱 value）。
+ * default 仅作前端哨兵值，保存时转为 null 落库。
+ */
+export interface ReasoningEffortOption {
+  value: string
+  label: string
+  english: string
+  description: string
+}
+
+export const REASONING_EFFORT_OPTIONS: ReasoningEffortOption[] = [
+  {
+    value: 'default',
+    label: '默认',
+    english: '跟随模型',
+    description: '跟随模型厂商默认思考力度（Kimi 默认为 high）',
+  },
+  {
+    value: 'low',
+    label: '低',
+    english: 'low',
+    description: '思考短、响应快、省 token，适合短评、改写、分类抽取',
+  },
+  {
+    value: 'medium',
+    label: '中',
+    english: 'medium',
+    description: '兼顾速度与推理深度，适合日常问答与资料整理',
+  },
+  {
+    value: 'high',
+    label: '高',
+    english: 'high',
+    description: '充分推理，适合复杂分析、方案规划与长文写作',
+  },
+  {
+    value: 'xhigh',
+    label: '极高',
+    english: 'xhigh',
+    description: '更深推理链，耗时与 token 消耗明显增加',
+  },
+  {
+    value: 'max',
+    label: '最大',
+    english: 'max',
+    description: '拉满推理强度，最慢最耗 token，留给最复杂的难题',
+  },
+]
+
+/** 功能模型下拉完整文案（在模型默认档位之外额外支持关闭思考 none） */
+export const REASONING_EFFORT_LABELS: Record<string, string> = {
+  default: '默认（跟随模型）',
+  low: '低（low）· 短评推荐',
+  medium: '中（medium）',
+  high: '高（high）· 深度推理',
+  xhigh: '极高（xhigh）',
+  max: '最大（max）· 最深推理',
+  none: '关闭思考（none）',
+}
+
+export function reasoningEffortShortLabel(value?: string | null): string {
+  return (
+    REASONING_EFFORT_OPTIONS.find((o) => o.value === value)?.label ??
+    (value === 'none' ? '关闭' : '默认')
+  )
 }
 
 export interface AiProvider {

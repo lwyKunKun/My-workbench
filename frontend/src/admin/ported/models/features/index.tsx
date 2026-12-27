@@ -5,6 +5,7 @@ import {
   bindAiFeature,
   listAiFeatures,
   listAiModels,
+  REASONING_EFFORT_LABELS,
   updateAiFeatureReasoningEffort,
   type AiFeature,
   type AiModel,
@@ -142,13 +143,7 @@ export function AiFeatureModels() {
   )
 }
 
-const EFFORT_LABELS: Record<string, string> = {
-  default: '默认（跟随模型）',
-  low: '低（low）· 短评推荐',
-  medium: '中（medium）',
-  high: '高（high）· 深度推理',
-  none: '关闭思考（none）',
-}
+const EFFORT_LABELS = REASONING_EFFORT_LABELS
 
 function effortLabel(value: string | null | undefined) {
   return EFFORT_LABELS[value ?? 'default'] ?? value ?? EFFORT_LABELS.default
@@ -260,9 +255,10 @@ function FeatureRow({
                   </button>
                 </TooltipTrigger>
                 <TooltipContent side='top' className='max-w-72 text-balance'>
-                  Kimi 模型发送 reasoning_effort：low/medium/high 温度用
-                  1，关闭思考（none）温度自动切为 0.6。其他兼容模型的关闭思考沿用
-                  thinking.type=disabled；若供应商不支持可保持「默认」。
+                  优先级：此处指定 &gt; 模型弹窗「默认思考力度」&gt;
+                  模型厂商默认。Kimi 发送 reasoning_effort（low / medium / high / xhigh
+                  / max），关闭思考（none）自动配温度 0.6；其他兼容厂商极高/最大按
+                  high 下发、关闭思考用 thinking.type=disabled。
                 </TooltipContent>
               </Tooltip>
             </span>
@@ -282,6 +278,8 @@ function FeatureRow({
                 <SelectItem value='low'>{EFFORT_LABELS.low}</SelectItem>
                 <SelectItem value='medium'>{EFFORT_LABELS.medium}</SelectItem>
                 <SelectItem value='high'>{EFFORT_LABELS.high}</SelectItem>
+                <SelectItem value='xhigh'>{EFFORT_LABELS.xhigh}</SelectItem>
+                <SelectItem value='max'>{EFFORT_LABELS.max}</SelectItem>
                 <SelectItem value='none'>{EFFORT_LABELS.none}</SelectItem>
               </SelectContent>
             </Select>

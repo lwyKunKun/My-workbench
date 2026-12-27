@@ -17,6 +17,7 @@ import {
   getAiMeta,
   listAiModels,
   listAiProviders,
+  reasoningEffortShortLabel,
   type AiModel,
   type AiProvider,
 } from '@/admin/pw-api/ai-models'
@@ -161,16 +162,21 @@ export function AiModelLibrary() {
       title='模型与供应商'
       description='供应商维护协议、地址与密钥引用路径;模型独立入库,供各 AI 功能挑选绑定'
       actions={
-        <>
-          <Button variant='outline' onClick={openCreateProvider}>
+        <div className='flex flex-wrap items-center justify-end gap-2'>
+          <Button
+            variant='outline'
+            size='sm'
+            className='border-border/80 bg-background hover:border-border'
+            onClick={openCreateProvider}
+          >
             <Plus />
             新增供应商
           </Button>
-          <Button onClick={openCreateModel}>
+          <Button size='sm' onClick={openCreateModel}>
             <Plus />
             新增模型
           </Button>
-        </>
+        </div>
       }
     >
       {/* 供应商接入 */}
@@ -602,7 +608,7 @@ function ModelSpecSummary({ model }: { model: AiModel }) {
   const spec = model.spec ?? {}
   if (model.modelType === 'chat') {
     const parts = [
-      spec.temperature != null ? `温度 ${spec.temperature}` : null,
+      `默认思考 ${reasoningEffortShortLabel(spec.reasoningEffort)}`,
       spec.maxTokens != null ? `上限 ${spec.maxTokens} token` : null,
     ].filter(Boolean)
     return (

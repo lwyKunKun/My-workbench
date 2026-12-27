@@ -8,6 +8,7 @@ import { toast } from 'sonner'
 import {
   addAiModel,
   getAiModel,
+  REASONING_EFFORT_OPTIONS,
   updateAiModel,
   type AiMeta,
   type AiModel,
@@ -15,6 +16,7 @@ import {
   type AiModelType,
   type AiProvider,
 } from '@/admin/pw-api/ai-models'
+import { EffortSlider } from './effort-slider'
 import { Button } from '@/admin/components/ui/button'
 import {
   Dialog,
@@ -57,11 +59,7 @@ const schema = z
     providerCode: z.string().min(1, '请选择供应商'),
     modelKey: z.string().min(1, '请输入厂商模型 ID').max(128, '模型 ID 过长'),
     displayName: z.string().min(1, '请输入展示名称').max(64, '展示名称过长'),
-    temperature: z
-      .number()
-      .min(0, '温度需在 0~2 之间')
-      .max(2, '温度需在 0~2 之间')
-      .optional(),
+    reasoningEffort: z.enum(['default', 'low', 'medium', 'high', 'xhigh', 'max']),
     maxTokens: z
       .number()
       .int('须为整数')
@@ -110,7 +108,7 @@ const emptyValues: FormValues = {
   providerCode: '',
   modelKey: '',
   displayName: '',
-  temperature: undefined,
+  reasoningEffort: 'default',
   maxTokens: undefined,
   sizes: '',
   defaultSize: '',
@@ -124,12 +122,15 @@ const emptyValues: FormValues = {
 
 function toFormValues(model: AiModel): FormValues {
   const spec = model.spec ?? {}
+  const effort = spec.reasoningEffort ?? 'default'
   return {
     modelType: model.modelType,
     providerCode: model.providerCode ?? '',
     modelKey: model.modelKey ?? '',
     displayName: model.displayName ?? '',
-    temperature: spec.temperature ?? undefined,
+    reasoningEffort: REASONING_EFFORT_OPTIONS.some((o) => o.value === effort)
+      ? (effort as FormValues['reasoningEffort'])
+      : 'default',
     maxTokens: spec.maxTokens ?? undefined,
     sizes: spec.sizes ?? '',
     defaultSize: spec.defaultSize ?? '',
@@ -194,12 +195,17 @@ export function ModelDialog({
         values.modelType === 'chat'
           ? isEdit
             ? {
-                temperature: values.temperature ?? null,
+                reasoningEffort:
+                  values.reasoningEffort === 'default'
+                    ? null
+                    : values.reasoningEffort,
                 maxTokens: values.maxTokens ?? null,
+                // 温度字段已下线（思考模型温度由档位决定），顺手清理历史残留键
+                temperature: null,
               }
             : {
-                ...(values.temperature != null
-                  ? { temperature: values.temperature }
+                ...(values.reasoningEffort !== 'default'
+                  ? { reasoningEffort: values.reasoningEffort }
                   : {}),
                 ...(values.maxTokens != null
                   ? { maxTokens: values.maxTokens }
@@ -407,27 +413,19 @@ export function ModelDialog({
                 <div className='grid grid-cols-1 gap-4 sm:grid-cols-2'>
                   <FormField
                     control={form.control}
-                    name='temperature'
+                    name='reasoningEffort'
                     render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>温度(可选)</FormLabel>
+                      <FormItem className='sm:col-span-2'>
+                        <FormLabel>默认思考力度</FormLabel>
                         <FormControl>
-                          <Input
-                            type='number'
-                            step='0.1'
-                            min={0}
-                            max={2}
-                            placeholder='留空使用模型默认'
-                            value={field.value ?? ''}
-                            onChange={(e) =>
-                              field.onChange(
-                                e.target.value === ''
-                                  ? undefined
-                                  : Number(e.target.value)
-                              )
-                            }
+                          <EffortSlider
+                            value={field.value}
+                            onChange={field.onChange}
                           />
                         </FormControl>
+                        <FormDescription>
+                          模型级默认档位；若「功能模型」单独指定了档位，优先按功能侧执行
+                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -442,7 +440,7 @@ export function ModelDialog({
                           <Input
                             type='number'
                             min={1}
-                            placeholder='留空使用模型默认'
+                            placeholder='留空不限，走厂商默认'
                             value={field.value ?? ''}
                             onChange={(e) =>
                               field.onChange(
@@ -453,6 +451,9 @@ export function ModelDialog({
                             }
                           />
                         </FormControl>
+                        <FormDescription>
+                          思考与正文共用该上限，过低会导致回答被截断
+                        </FormDescription>
                         <FormMessage />
                       </FormItem>
                     )}
@@ -461,12 +462,11 @@ export function ModelDialog({
                     control={form.control}
                     name='supportsToolCalling'
                     render={({ field }) => (
-                      <FormItem className='flex flex-row items-center justify-between gap-3 rounded-lg border border-border p-3 sm:col-span-2'>
+                      <FormItem className='flex flex-row items-center justify-between gap-3 rounded-lg border border-border p-3'>
                         <div className='space-y-0.5'>
                           <FormLabel>支持 Tool Calling</FormLabel>
                           <FormDescription>
-                            开启后该模型可挂载联网搜索等工具；请确认模型服务实际支持
-                            tools 协议
+                            开启后可挂载联网搜索等工具（需模型支持 tools 协议）
                           </FormDescription>
                         </div>
                         <FormControl>

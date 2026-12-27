@@ -442,7 +442,7 @@ public class AiModelCenterService {
         String eff = reasoningEffort == null ? null : reasoningEffort.trim().toLowerCase();
         if (eff != null && (eff.isEmpty() || "default".equals(eff))) eff = null;
         if (eff != null && !com.workbench.api.kb.AiChatModelResolver.SUPPORTED_EFFORTS.contains(eff)) {
-            throw new ServiceException("思考力度仅支持 none / low / medium / high，或留空使用默认");
+            throw new ServiceException("思考力度仅支持 none / low / medium / high / xhigh / max，或留空使用默认");
         }
         AiFeatureBindingEntity binding = bindings.findByFeatureCode(f.code)
                 .orElseThrow(() -> new ServiceException("功能未绑定模型，请先绑定"));
