@@ -41,7 +41,8 @@ public class VaultService {
     public Map<String, Object> getMeta() {
         Long userId = SecurityUtils.getLoginUser().getUserId();
         var meta = metas.findByUserId(userId).orElse(null);
-        if (meta == null) return Map.of();
+        // 未初始化返回 null（前端以 data==null 判定走「首次设置主密码」流程；空 Map 会被误判为已初始化锁定态）
+        if (meta == null) return null;
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("kdfSalt", meta.kdfSalt);
         m.put("verifyCipher", meta.verifyCipher);
