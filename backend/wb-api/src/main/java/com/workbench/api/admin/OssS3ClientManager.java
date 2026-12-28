@@ -103,7 +103,13 @@ public class OssS3ClientManager {
         if (StringUtils.hasText(cfg.publicBaseUrl)) {
             return stripSlash(cfg.publicBaseUrl.trim()) + "/" + encoded;
         }
-        return endpoint(cfg, true) + "/" + encodeSegment(cfg.bucketName) + "/" + encoded;
+        // pathStyle：endpoint 为裸域名，需手动补 bucket 路径段；
+        // 虚拟主机风格：endpoint(cfg,true) 返回的域名里已拼入 bucket，直接接 key，
+        // 否则会出现 bucket 既在域名又在路径的双重拼接导致 404
+        if (Boolean.TRUE.equals(cfg.pathStyle)) {
+            return endpoint(cfg, true) + "/" + encodeSegment(cfg.bucketName) + "/" + encoded;
+        }
+        return endpoint(cfg, true) + "/" + encoded;
     }
 
     public String endpoint(SysStorageConfigEntity cfg, boolean virtualHosted) {
