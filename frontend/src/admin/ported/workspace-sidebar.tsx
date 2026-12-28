@@ -210,13 +210,13 @@ export function WorkspaceSidebar() {
               tooltip='清空上下文 (⌘N)'
               aria-label='清空上下文'
               onClick={handleClearContext}
-              className='h-9 justify-center gap-2 bg-sidebar-primary font-medium text-sidebar-primary-foreground shadow-none hover:bg-sidebar-primary/90 hover:text-sidebar-primary-foreground data-[active=true]:bg-sidebar-primary/90 data-[active=true]:text-sidebar-primary-foreground'
+              className='h-9 justify-center gap-2 font-medium text-muted-foreground shadow-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground'
             >
               <RotateCcw strokeWidth={1.75} />
               <span className='group-data-[collapsible=icon]:hidden'>
                 清空上下文
               </span>
-              <kbd className='ms-auto hidden rounded border border-white/25 px-1.5 py-0.5 font-mono text-[10px] font-normal text-white/80 group-data-[collapsible=icon]:hidden lg:inline'>
+              <kbd className='ms-auto hidden rounded border border-sidebar-border px-1.5 py-0.5 font-mono text-[10px] font-normal text-muted-foreground/70 group-data-[collapsible=icon]:hidden lg:inline'>
                 ⌘N
               </kbd>
             </SidebarMenuButton>
