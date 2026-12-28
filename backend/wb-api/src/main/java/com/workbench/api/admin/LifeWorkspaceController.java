@@ -1,6 +1,5 @@
 package com.workbench.api.admin;
 
-import com.workbench.application.bookshelf.BookshelfService;
 import com.workbench.application.projectfs.ProjectFsService;
 import com.workbench.common.core.R;
 import com.workbench.common.exception.ServiceException;
@@ -20,10 +19,9 @@ import java.util.stream.Stream;
 
 /**
  * 工作台「生活 / 知识」BFF（Sa-Token 登录）：
- * 阅读书架（reading project_root 书条目）、
  * 个人 Wiki（llmwiki project_root 浏览 + wiki 目录 ingest 到固定 kb_space）。
+ * 阅读书架已独立到 ReadingController（/life/reading/**，PostgreSQL pw_book 真源）；
  * 物业费档案已改为页面上传至对象存储（见 /system/oss + 前端 property-fees 页）。
- * 只做场景既有能力的 admin 视角封装，不另起文件真源。
  */
 @RestController
 @RequestMapping("/life")
@@ -33,46 +31,17 @@ public class LifeWorkspaceController {
     private static final String WIKI_SPACE_NAME = "个人 Wiki";
 
     private final ProjectFsService fs;
-    private final BookshelfService shelf;
     private final KbIngestService ingest;
     private final KbSpaceJpa spaces;
     private final com.workbench.domain.scene.SceneRepository sceneLookup;
 
-    public LifeWorkspaceController(ProjectFsService fs, BookshelfService shelf,
+    public LifeWorkspaceController(ProjectFsService fs,
                                    KbIngestService ingest, KbSpaceJpa spaces,
                                    com.workbench.domain.scene.SceneRepository sceneLookup) {
         this.fs = fs;
-        this.shelf = shelf;
         this.ingest = ingest;
         this.spaces = spaces;
         this.sceneLookup = sceneLookup;
-    }
-
-    // ---------- 阅读 ----------
-
-    @GetMapping("/reading/books")
-    public R<Map<String, Object>> readingBooks() {
-        SecurityUtils.getLoginUser();
-        return R.ok(shelf.list());
-    }
-
-    @GetMapping("/reading/content")
-    public R<Map<String, Object>> readingContent(@RequestParam String path) {
-        SecurityUtils.getLoginUser();
-        return R.ok(shelf.readContent(path));
-    }
-
-    @PutMapping("/reading/progress")
-    public R<BookshelfService.Book> readingProgress(@RequestBody Map<String, Object> bodyMap) {
-        SecurityUtils.getLoginUser();
-        String path = String.valueOf(bodyMap.get("path"));
-        int currentPage;
-        try {
-            currentPage = Integer.parseInt(String.valueOf(bodyMap.get("currentPage")));
-        } catch (Exception e) {
-            throw new ServiceException("currentPage 必须是数字");
-        }
-        return R.ok(shelf.updateProgress(path, currentPage));
     }
 
     // ---------- 个人 Wiki ----------

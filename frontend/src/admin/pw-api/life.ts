@@ -17,45 +17,6 @@ export function deletePropertyFeeDir(dir: string) {
   return request<void>({ url: '/life/property-fees/dirs', method: 'delete', params: { dir } })
 }
 
-// ---------- 阅读书架（reading project_root） ----------
-
-export interface Book {
-  path: string
-  title: string
-  author: string
-  status: string
-  totalPage: number
-  currentPage: number
-  startDate: string
-  cover: string
-  percent: number
-}
-
-export interface BookshelfData {
-  counts: { total: number; reading: number; want: number; done: number }
-  groups: { reading: Book[]; want: Book[]; done: Book[]; other: Book[] }
-}
-
-export function listBooks() {
-  return request<BookshelfData>({ url: '/life/reading/books', method: 'get' })
-}
-
-export function readBookContent(path: string) {
-  return request<{ title: string; body: string }>({
-    url: '/life/reading/content',
-    method: 'get',
-    params: { path },
-  })
-}
-
-export function updateBookProgress(path: string, currentPage: number) {
-  return request<Book>({
-    url: '/life/reading/progress',
-    method: 'put',
-    data: { path, currentPage },
-  })
-}
-
 // ---------- 个人 Wiki（llmwiki project_root + kb_space） ----------
 
 /** 项目目录条目（wiki 浏览用） */
