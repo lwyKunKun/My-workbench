@@ -1,31 +1,20 @@
 import { request } from '@/admin/pw-api/client'
 
-// ---------- 物业费档案（wuyefei project_root） ----------
+// ---------- 物业费空文件夹（OSS 无真实目录概念，空目录落库登记；有文件的目录由对象键推导） ----------
 
-export interface FsEntry {
-  name: string
-  relPath: string
-  dir: boolean
-  size: number
-  modifiedAt: number
+/** 已登记的空文件夹相对路径（「物业费/」内，如 2027、2026/水费） */
+export function listPropertyFeeDirs() {
+  return request<string[]>({ url: '/life/property-fees/dirs', method: 'get' })
 }
 
-export function listPropertyFees(dir = '') {
-  return request<FsEntry[]>({
-    url: '/life/property-fees/list',
-    method: 'get',
-    params: { dir },
-  })
+/** 新建空文件夹（幂等，已存在直接成功） */
+export function createPropertyFeeDir(dir: string) {
+  return request<void>({ url: '/life/property-fees/dirs', method: 'post', data: { dir } })
 }
 
-/** 取文件二进制（带登录态），返回 Blob 供预览/下载 */
-export async function fetchPropertyFeeRaw(path: string): Promise<Blob> {
-  const res = await fetch(
-    `/life/property-fees/raw?path=${encodeURIComponent(path)}`,
-    { headers: authHeaders() }
-  )
-  if (!res.ok) throw new Error(`读取文件失败(${res.status})`)
-  return res.blob()
+/** 删除空文件夹（目录内有文件时后端拒绝） */
+export function deletePropertyFeeDir(dir: string) {
+  return request<void>({ url: '/life/property-fees/dirs', method: 'delete', params: { dir } })
 }
 
 // ---------- 阅读书架（reading project_root） ----------
@@ -68,6 +57,15 @@ export function updateBookProgress(path: string, currentPage: number) {
 }
 
 // ---------- 个人 Wiki（llmwiki project_root + kb_space） ----------
+
+/** 项目目录条目（wiki 浏览用） */
+export interface FsEntry {
+  name: string
+  relPath: string
+  dir: boolean
+  size: number
+  modifiedAt: number
+}
 
 export function listWiki(dir = '') {
   return request<FsEntry[]>({

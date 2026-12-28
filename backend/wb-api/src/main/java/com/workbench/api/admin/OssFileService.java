@@ -53,11 +53,13 @@ public class OssFileService {
     }
 
     public TableDataInfo<Map<String, Object>> page(String originalName, String fileSuffix,
-                                                   String storageName, int pageNum, int pageSize) {
+                                                   String storageName, String fileNamePrefix,
+                                                   int pageNum, int pageSize) {
         String suffix = fileSuffix == null ? "" : fileSuffix.trim().replaceFirst("^\\.", "").toLowerCase(Locale.ROOT);
         String storageFilter = storageName == null ? "" : storageName.trim();
         Page<SysOssEntity> p = ossRepo.search(
                 originalName == null ? "" : originalName.trim(), suffix, storageFilter,
+                fileNamePrefix == null ? "" : fileNamePrefix.trim(),
                 PageRequest.of(Math.max(pageNum, 1) - 1, Math.min(Math.max(pageSize, 1), 100)));
         // 一次性加载全部存储配置，避免每行查询 N+1
         Map<String, SysStorageConfigEntity> cfgMap = new HashMap<>();

@@ -25,10 +25,11 @@ public class SysOssController {
             @RequestParam(required = false) String originalName,
             @RequestParam(required = false) String fileSuffix,
             @RequestParam(required = false) String storageName,
+            @RequestParam(required = false) String fileNamePrefix,
             @RequestParam(defaultValue = "1") int pageNum,
             @RequestParam(defaultValue = "10") int pageSize) {
         SecurityUtils.getLoginUser();
-        return oss.page(originalName, fileSuffix, storageName, pageNum, pageSize);
+        return oss.page(originalName, fileSuffix, storageName, fileNamePrefix, pageNum, pageSize);
     }
 
     @Log(title = "文件管理", businessType = "INSERT")

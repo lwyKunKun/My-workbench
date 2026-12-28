@@ -20,15 +20,15 @@ import java.util.stream.Stream;
 
 /**
  * 工作台「生活 / 知识」BFF（Sa-Token 登录）：
- * 物业费档案（wuyefei project_root 浏览）、阅读书架（reading project_root 书条目）、
+ * 阅读书架（reading project_root 书条目）、
  * 个人 Wiki（llmwiki project_root 浏览 + wiki 目录 ingest 到固定 kb_space）。
+ * 物业费档案已改为页面上传至对象存储（见 /system/oss + 前端 property-fees 页）。
  * 只做场景既有能力的 admin 视角封装，不另起文件真源。
  */
 @RestController
 @RequestMapping("/life")
 public class LifeWorkspaceController {
 
-    private static final String SCENE_PROPERTY = "wuyefei";
     private static final String SCENE_WIKI = "llmwiki";
     private static final String WIKI_SPACE_NAME = "个人 Wiki";
 
@@ -46,23 +46,6 @@ public class LifeWorkspaceController {
         this.ingest = ingest;
         this.spaces = spaces;
         this.sceneLookup = sceneLookup;
-    }
-
-    // ---------- 物业费档案 ----------
-
-    @GetMapping("/property-fees/list")
-    public R<List<ProjectFsService.Entry>> propertyList(@RequestParam(required = false, defaultValue = "") String dir) {
-        SecurityUtils.getLoginUser();
-        return R.ok(fs.list(SCENE_PROPERTY, dir == null ? "" : dir));
-    }
-
-    @GetMapping("/property-fees/raw")
-    public org.springframework.http.ResponseEntity<byte[]> propertyRaw(@RequestParam String path) {
-        SecurityUtils.getLoginUser();
-        ProjectFsService.FileBody body = fs.raw(SCENE_PROPERTY, path);
-        return org.springframework.http.ResponseEntity.ok()
-                .header("Content-Type", body.contentType() == null ? "application/octet-stream" : body.contentType())
-                .body(body.bytes());
     }
 
     // ---------- 阅读 ----------

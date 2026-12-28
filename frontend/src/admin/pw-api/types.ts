@@ -175,6 +175,8 @@ export interface OssListParams extends PageParams {
   originalName?: string
   fileSuffix?: string
   storageName?: string
+  /** 按对象键前缀过滤，如 物业费/（场景化归档视图用） */
+  fileNamePrefix?: string
 }
 
 // ---------- 定时任务 ----------
