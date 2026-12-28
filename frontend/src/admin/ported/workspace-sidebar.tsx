@@ -207,7 +207,7 @@ export function WorkspaceSidebar() {
         <SidebarMenu>
           <SidebarMenuItem>
             <SidebarMenuButton
-              tooltip='清空上下文 (⌘N)'
+              tooltip='清空上下文'
               aria-label='清空上下文'
               onClick={handleClearContext}
               className='h-9 justify-center gap-2 font-medium text-muted-foreground shadow-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground'
@@ -216,9 +216,6 @@ export function WorkspaceSidebar() {
               <span className='group-data-[collapsible=icon]:hidden'>
                 清空上下文
               </span>
-              <kbd className='ms-auto hidden rounded border border-sidebar-border px-1.5 py-0.5 font-mono text-[10px] font-normal text-muted-foreground/70 group-data-[collapsible=icon]:hidden lg:inline'>
-                ⌘N
-              </kbd>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
