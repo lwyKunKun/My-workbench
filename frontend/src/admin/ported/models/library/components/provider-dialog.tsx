@@ -248,7 +248,7 @@ export function ProviderDialog({
                   </FormControl>
                   <FormDescription>
                     留空默认使用 pw.ai.providers.&lt;code&gt;.api-key;迁移供应商沿用
-                    spring.ai.openai.api-key 或 pw.imagegen.providers 路径
+                    spring.ai.openai.api-key 或 env: 环境变量路径
                   </FormDescription>
                   <FormMessage />
                 </FormItem>

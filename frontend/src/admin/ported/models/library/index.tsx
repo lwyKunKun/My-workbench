@@ -23,7 +23,7 @@ import {
   type AiModel,
   type AiProvider,
 } from '@/admin/pw-api/ai-models'
-import { splitSizes } from '@/admin/ported/imagegen/lib'
+import { splitSizes } from '@/admin/ported/models/library/spec-utils'
 import { ProviderDialog } from './components/provider-dialog'
 import { ModelDialog } from './components/model-dialog'
 import { ModelWatchDialog } from './components/model-watch-dialog'

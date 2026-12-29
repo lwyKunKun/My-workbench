@@ -47,8 +47,6 @@ import { KnowledgeGraphListPage } from '@/admin/ported/knowledge-graph'
 import { GraphPlanPage } from '@/admin/ported/knowledge-graph/plan'
 import { GitHubRepoManagement } from '@/admin/ported/github'
 import { GitHubRepoWorkspace } from '@/admin/ported/github/viewer'
-import { ImageGenWorkspace } from '@/admin/ported/imagegen'
-import { ImageGenGallery } from '@/admin/ported/imagegen/gallery'
 import { AiModelLibrary } from '@/admin/ported/models/library'
 import { AiFeatureModels } from '@/admin/ported/models/features'
 import { AiSkillsPage } from '@/admin/ported/models/skills'
@@ -159,18 +157,6 @@ function AdminHomeDashboard() {
   return <Dashboard />
 }
 
-/** AI 绘画工作台：支持画廊「做同款/设为参考图」跨页回填查询参数 */
-function ImageGenRoute() {
-  const search = useQueryState()
-  const initial = {
-    prompt: typeof search.prompt === 'string' ? search.prompt : undefined,
-    size: typeof search.size === 'string' ? search.size : undefined,
-    modelId: typeof search.modelId === 'number' ? search.modelId : undefined,
-    refKey: typeof search.refKey === 'string' ? search.refKey : undefined,
-    setRefKey: typeof search.setRefKey === 'string' ? search.setRefKey : undefined,
-  }
-  return <ImageGenWorkspace initial={initial} />
-}
 
 /** 任务管理：?id= 直开编辑 */
 function TaskRoute() {
@@ -270,9 +256,6 @@ export default function AdminApp() {
                 <Route path="mind/mindmap" element={<MindMapManagement />} />
                 <Route path="mindmaps" element={<MindMapWorkspace />} />
                 <Route path="mind/mindmap/editor" element={<MindMapEditor />} />
-                <Route path="imagegen" element={<ImageGenRoute />} />
-                <Route path="imagegen/studio" element={<ImageGenRoute />} />
-                <Route path="imagegen/gallery" element={<ImageGenGallery />} />
                 <Route path="knowledge-graph/:graphId" element={<KnowledgeGraphCanvasRoute />} />
                 <Route path="security/vault" element={<VaultPage />} />
                 <Route path="vault" element={<VaultPage />} />

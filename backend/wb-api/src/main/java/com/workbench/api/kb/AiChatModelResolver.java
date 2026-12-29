@@ -128,7 +128,7 @@ public class AiChatModelResolver {
         }
     }
 
-    /** 与 ImageGenService 约定一致：env:XXX 读环境变量，否则视为明文密钥（推荐一律用 env:） */
+    /** env:XXX 读环境变量，否则视为明文密钥（推荐一律用 env:） */
     private String resolveCredential(AiProviderEntity provider) {
         String ck = provider.credentialKey == null ? "" : provider.credentialKey.trim();
         if (ck.startsWith("env:")) {

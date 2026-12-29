@@ -43,7 +43,7 @@ import {
   SelectValue,
 } from '@/admin/components/ui/select'
 import { Switch } from '@/admin/components/ui/switch'
-import { splitSizes } from '@/admin/ported/imagegen/lib'
+import { splitSizes } from '@/admin/ported/models/library/spec-utils'
 
 interface ModelDialogProps {
   open: boolean

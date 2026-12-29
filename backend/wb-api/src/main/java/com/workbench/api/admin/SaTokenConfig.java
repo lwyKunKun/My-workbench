@@ -39,7 +39,6 @@ public class SaTokenConfig implements WebMvcConfigurer {
                         "/mindmap/**",
                         "/graphs/**",
                         "/graph-plan/**",
-                        "/image/**",
                         "/task/**",
                         "/api/system/**",
                         "/api/monitor/**",

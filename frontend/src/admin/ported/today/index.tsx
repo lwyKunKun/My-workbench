@@ -10,7 +10,6 @@ import {
   FileText,
   FolderGit2,
   GitMerge,
-  Image as ImageIcon,
   ListOrdered,
   MessageSquare,
   Network,
@@ -325,7 +324,6 @@ const AI_FEATURE_ICONS: Record<string, LucideIcon> = {
   kb_rerank: ListOrdered,
   flash_merge: GitMerge,
   flash_organize: FileText,
-  image_generate: ImageIcon,
   embedding_query: Search,
   embedding_ingest: Database,
 }

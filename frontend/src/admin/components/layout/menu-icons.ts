@@ -106,7 +106,6 @@ export const ICON_BY_TITLE: Record<string, LucideIcon> = {
   安全: Lock,
   思维结构: Share2,
   GitHub: Github,
-  'AI 绘画': Image,
   模型中心: Cpu,
   任务: List,
   提示词分类: FolderTree,

@@ -40,8 +40,6 @@ const PATH_MAP: Record<string, string> = {
   '/repos': '/admin/repos',
   '/github': '/admin/github/repo',
   '/vault': '/admin/security/vault',
-  '/imagegen': '/admin/imagegen',
-  '/imagegen/gallery': '/admin/imagegen/gallery',
   '/models': '/admin/models/library',
   '/models/library': '/admin/models/library',
   '/models/features': '/admin/models/features',
