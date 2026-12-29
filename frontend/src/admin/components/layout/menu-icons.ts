@@ -72,10 +72,12 @@ export const ICON_BY_NAME: Record<string, LucideIcon> = {
   terminal: Terminal,
   logininfor: LogIn,
   form: SquarePen,
+  dashboard: LayoutDashboard,
 }
 
 /** 中文标题兜底（历史遗留：DB icon 为空或未匹配时使用） */
 export const ICON_BY_TITLE: Record<string, LucideIcon> = {
+  控制台: LayoutDashboard,
   系统管理: LayoutDashboard,
   用户管理: Users,
   菜单管理: FolderTree,

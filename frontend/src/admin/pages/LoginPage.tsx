@@ -30,7 +30,7 @@ export default function AdminLoginPage() {
       return
     }
     adminGetInfo()
-      .then(() => nav('/admin', { replace: true }))
+      .then(() => nav('/admin/dashboard', { replace: true }))
       .catch(() => {
         setAdminToken(null)
         setChecking(false)
@@ -61,7 +61,7 @@ export default function AdminLoginPage() {
       } catch {
         // 用户信息拉取失败不阻断进入后台
       }
-      nav('/admin', { replace: true })
+      nav('/admin/dashboard', { replace: true })
     } catch (ex) {
       setErr(String(ex instanceof Error ? ex.message : ex))
       // 验证码一次性使用，失败即刷新

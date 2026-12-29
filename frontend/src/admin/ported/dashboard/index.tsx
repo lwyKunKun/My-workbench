@@ -101,7 +101,7 @@ export function Dashboard() {
   return (
     <PageShell
       title={`你好,${user?.nickname ?? '管理员'}`}
-      description='欢迎使用 Personal Work 管理后台'
+      description='欢迎使用 My WorkBench管理后台'
       actions={
         <Button variant='outline' onClick={handleRefresh} disabled={isFetching}>
           <RefreshCw className={isFetching ? 'animate-spin' : ''} />

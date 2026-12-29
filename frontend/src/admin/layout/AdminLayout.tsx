@@ -36,9 +36,9 @@ export default function AdminLayout() {
   const location = useLocation()
   const isWorkspace = useMemo(() => {
     const p = location.pathname
+    // 控制台（/admin/dashboard）与密码箱（/admin/vault、/admin/security/vault）已归入管理后台菜单，使用后台侧栏
     return (
       p === '/admin' ||
-      p === '/admin/dashboard' ||
       p.startsWith('/admin/today') ||
       p.startsWith('/admin/tasks') ||
       p.startsWith('/admin/flash/') ||
@@ -49,8 +49,6 @@ export default function AdminLayout() {
       p.startsWith('/admin/repos/') ||
       p === '/admin/task' ||
       p.startsWith('/admin/task/') ||
-      p.startsWith('/admin/security/vault') ||
-      p.startsWith('/admin/vault') ||
       // 生活 / 知识工作台页（物业费 / 阅读 / 个人 Wiki）
       p.startsWith('/admin/life/') ||
       p.startsWith('/admin/knowledge/wiki') ||

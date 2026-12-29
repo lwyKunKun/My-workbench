@@ -8,8 +8,6 @@ import {
   ChevronRight,
   FileText,
   FolderGit2,
-  Gauge,
-  KeyRound,
   Library,
   ListTodo,
   Network,
@@ -106,14 +104,6 @@ const GROUPS: WsGroup[] = [
     label: '投资',
     items: [
       { id: '/stock', to: '/stock', title: 'A股数据看板', description: '行情 · 全维度 · AI 报告 · 归档', icon: TrendingUp },
-    ],
-  },
-  {
-    id: 'system',
-    label: '系统',
-    items: [
-      { id: '/dashboard', to: '/dashboard', title: '控制台', description: '服务器与运行状态', icon: Gauge },
-      { id: '/vault', to: '/vault', title: '密码箱', description: '加密凭证与 API Key', icon: KeyRound },
     ],
   },
 ]
