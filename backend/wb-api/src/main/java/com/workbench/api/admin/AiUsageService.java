@@ -42,7 +42,9 @@ public class AiUsageService {
             row.userId = cmd.userId();
             row.promptTokens = Math.max(nvl(cmd.promptTokens()), 0);
             row.completionTokens = Math.max(nvl(cmd.completionTokens()), 0);
-            row.totalTokens = Math.max(nvl(cmd.totalTokens()), 0);
+            long total = Math.max(nvl(cmd.totalTokens()), 0);
+            if (total == 0) total = row.promptTokens + row.completionTokens;
+            row.totalTokens = total;
             row.callCount = Math.max(cmd.callCount() == null ? 1 : cmd.callCount(), 1);
             row.durationMs = Math.max(nvl(cmd.durationMs()), 0);
             row.statDate = LocalDate.now();
@@ -51,6 +53,19 @@ public class AiUsageService {
         } catch (Exception e) {
             log.warn("AI 用量记录落库失败(feature={}): {}", cmd.featureCode(), e.getMessage());
         }
+    }
+
+    /**
+     * 从 Spring AI ChatResponse 提取 usage 并记账。
+     * 供应商未回 usage 时仍记 1 次调用（token 为 0），避免「用了但今日面板永远 0」。
+     */
+    public void recordChat(String featureCode, Long modelId, String modelName,
+                           org.springframework.ai.chat.model.ChatResponse response, long startedAtMs) {
+        var usage = response == null || response.getMetadata() == null ? null : response.getMetadata().getUsage();
+        long pt = usage == null || usage.getPromptTokens() == null ? 0L : usage.getPromptTokens();
+        long ct = usage == null || usage.getCompletionTokens() == null ? 0L : usage.getCompletionTokens();
+        long tt = usage == null || usage.getTotalTokens() == null ? 0L : usage.getTotalTokens();
+        record(RecordCmd.of(featureCode, modelId, modelName, pt, ct, tt, System.currentTimeMillis() - startedAtMs));
     }
 
     public record RecordCmd(String featureCode, Long modelId, String modelName, String providerCode,
@@ -67,6 +82,12 @@ public class AiUsageService {
     public Map<String, Object> todayStats() {
         Map<String, Object> vo = new LinkedHashMap<>();
         vo.put("date", LocalDate.now().toString());
+        // 无数据时也返回 0，避免前端只拿到 date 后显示空白/undefined
+        vo.put("promptTokens", 0L);
+        vo.put("completionTokens", 0L);
+        vo.put("totalTokens", 0L);
+        vo.put("callCount", 0L);
+        vo.put("items", List.of());
         try {
             List<AiUsageLogEntity> rows = usageLogs.findByStatDate(LocalDate.now());
             aggregate(vo, rows);
@@ -125,6 +146,8 @@ public class AiUsageService {
             case "graph_plan" -> "图谱规划";
             case "image_generate" -> "AI 绘画";
             case "stock_report" -> "个股全维度报告";
+            case "stock_ds_sync" -> "数据源同步解读";
+            case "bookmark_organize" -> "网页收藏整理";
             case "embedding_query" -> "向量检索(查询)";
             case "embedding_ingest" -> "向量入库";
             default -> code == null ? "" : code;

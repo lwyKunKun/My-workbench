@@ -35,13 +35,15 @@ public class FlashNoteService {
     private final NoteLinkJpa noteLinks;
     private final NoteCollectionItemJpa collectionItems;
     private final AiChatModelResolver chatResolver;
+    private final AiUsageService usageService;
 
     public FlashNoteService(FlashNoteJpa notes, NoteLinkJpa noteLinks, NoteCollectionItemJpa collectionItems,
-                            AiChatModelResolver chatResolver) {
+                            AiChatModelResolver chatResolver, AiUsageService usageService) {
         this.notes = notes;
         this.noteLinks = noteLinks;
         this.collectionItems = collectionItems;
         this.chatResolver = chatResolver;
+        this.usageService = usageService;
     }
 
     public TableDataInfo<FlashNoteEntity> page(String noteType, String keyword, String pinned, String tag,
@@ -277,12 +279,16 @@ public class FlashNoteService {
 
     private String callAi(AiFeature feature, String prompt) {
         var resolved = chatResolver.resolve(feature);
+        long start = System.currentTimeMillis();
         try {
-            String out = resolved.client().prompt()
+            var response = resolved.client().prompt()
                     .user(prompt)
                     .options(resolved.optionsBuilder())
                     .call()
-                    .content();
+                    .chatResponse();
+            usageService.recordChat(feature.code, resolved.modelId(), resolved.modelName(), response, start);
+            String out = response == null || response.getResult() == null || response.getResult().getOutput() == null
+                    ? null : response.getResult().getOutput().getText();
             if (!StringUtils.hasText(out)) throw new ServiceException("AI 返回为空");
             return out.strip();
         } catch (ServiceException e) {

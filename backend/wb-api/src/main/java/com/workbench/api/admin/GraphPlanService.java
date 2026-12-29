@@ -3,6 +3,7 @@ package com.workbench.api.admin;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 import com.workbench.api.ai.AiCatalog.AiFeature;
+import com.workbench.api.admin.AiUsageService;
 import com.workbench.api.kb.AiChatModelResolver;
 import com.workbench.common.exception.ServiceException;
 import com.workbench.infra.m4.GraphPlanSessionEntity;
@@ -65,14 +66,16 @@ public class GraphPlanService {
     private final KnowledgeGraphJpa graphs;
     private final KnowledgeNodeJpa nodes;
     private final AiChatModelResolver chatResolver;
+    private final AiUsageService usageService;
     private final ObjectMapper objectMapper;
 
     public GraphPlanService(GraphPlanSessionJpa sessions, KnowledgeGraphJpa graphs, KnowledgeNodeJpa nodes,
-                            AiChatModelResolver chatResolver, ObjectMapper objectMapper) {
+                            AiChatModelResolver chatResolver, AiUsageService usageService, ObjectMapper objectMapper) {
         this.sessions = sessions;
         this.graphs = graphs;
         this.nodes = nodes;
         this.chatResolver = chatResolver;
+        this.usageService = usageService;
         this.objectMapper = objectMapper;
     }
 
@@ -247,12 +250,16 @@ public class GraphPlanService {
             String prompt = attempt == 1 ? user
                     : user + "\n\n【上次输出存在问题】\n" + last.getMessage() + "\n请修正后重新输出。只输出严格合法的 JSON 对象。";
             try {
-                String out = resolved.client().prompt()
+                long start = System.currentTimeMillis();
+                var response = resolved.client().prompt()
                         .system(system)
                         .user(prompt)
                         .options(resolved.optionsBuilder())
                         .call()
-                        .content();
+                        .chatResponse();
+                usageService.recordChat("graph_plan", resolved.modelId(), resolved.modelName(), response, start);
+                String out = response == null || response.getResult() == null || response.getResult().getOutput() == null
+                        ? null : response.getResult().getOutput().getText();
                 return normalizeDecision(parseDecision(out), forcedReady);
             } catch (ServiceException e) {
                 last = e;

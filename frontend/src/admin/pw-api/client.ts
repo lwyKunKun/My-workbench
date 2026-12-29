@@ -156,17 +156,6 @@ export async function request<T>(config: AxiosRequestConfig): Promise<T> {
   }
   if (body.data != null) return body.data
   if (Array.isArray(body.rows)) return body.rows as T
-  // /ai/usage/today 暂无后端实现：返回空统计，页面正常渲染
-  if (config.url === '/ai/usage/today') {
-    return {
-      date: new Date().toISOString().slice(0, 10),
-      promptTokens: 0,
-      completionTokens: 0,
-      totalTokens: 0,
-      callCount: 0,
-      items: [],
-    } as T
-  }
   return undefined as T
 }
 

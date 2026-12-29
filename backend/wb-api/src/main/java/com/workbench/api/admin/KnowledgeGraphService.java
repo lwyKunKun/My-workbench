@@ -1,6 +1,7 @@
 package com.workbench.api.admin;
 
 import com.workbench.api.ai.AiCatalog.AiFeature;
+import com.workbench.api.admin.AiUsageService;
 import com.workbench.api.kb.AiChatModelResolver;
 import com.workbench.common.exception.ServiceException;
 import com.workbench.infra.m4.FlashNoteEntity;
@@ -30,13 +31,16 @@ public class KnowledgeGraphService {
     private final KnowledgeNodeJpa nodes;
     private final FlashNoteJpa flashNotes;
     private final AiChatModelResolver chatResolver;
+    private final AiUsageService usageService;
 
     public KnowledgeGraphService(KnowledgeGraphJpa graphs, KnowledgeNodeJpa nodes,
-                                 FlashNoteJpa flashNotes, AiChatModelResolver chatResolver) {
+                                 FlashNoteJpa flashNotes, AiChatModelResolver chatResolver,
+                                 AiUsageService usageService) {
         this.graphs = graphs;
         this.nodes = nodes;
         this.flashNotes = flashNotes;
         this.chatResolver = chatResolver;
+        this.usageService = usageService;
     }
 
     public List<Map<String, Object>> list() {
@@ -298,11 +302,15 @@ public class KnowledgeGraphService {
                     {"nodes":[{"type":"MAIN","title":"根节点标题","summary":"一句话说明","children":[
                       {"title":"分支标题","summary":"说明","badge":"阶段1","children":[...]}]}]}
                     MAIN 只有一个；BRANCH 最多两层，总数 5~12 个。""";
-            String out = resolved.client().prompt()
+            long start = System.currentTimeMillis();
+            var response = resolved.client().prompt()
                     .user(prompt)
                     .options(resolved.optionsBuilder())
                     .call()
-                    .content();
+                    .chatResponse();
+            usageService.recordChat("graph_plan", resolved.modelId(), resolved.modelName(), response, start);
+            String out = response == null || response.getResult() == null || response.getResult().getOutput() == null
+                    ? null : response.getResult().getOutput().getText();
             if (!StringUtils.hasText(out)) throw new ServiceException("AI 返回为空");
             applyGeneratedPlan(graphId, extractJson(out));
         } catch (ServiceException e) {

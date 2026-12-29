@@ -3,6 +3,7 @@ package com.workbench.api.bookmark;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.workbench.api.ai.AiCatalog;
+import com.workbench.api.admin.AiUsageService;
 import com.workbench.api.kb.AiChatModelResolver;
 import com.workbench.common.exception.ServiceException;
 import com.workbench.infra.bookmark.BookmarkCategoryEntity;
@@ -55,11 +56,14 @@ public class BookmarkAiService {
             """;
 
     private final AiChatModelResolver chatResolver;
+    private final AiUsageService usageService;
     private final BookmarkJpa bookmarks;
     private final BookmarkCategoryJpa categories;
 
-    public BookmarkAiService(AiChatModelResolver chatResolver, BookmarkJpa bookmarks, BookmarkCategoryJpa categories) {
+    public BookmarkAiService(AiChatModelResolver chatResolver, AiUsageService usageService,
+                             BookmarkJpa bookmarks, BookmarkCategoryJpa categories) {
         this.chatResolver = chatResolver;
+        this.usageService = usageService;
         this.bookmarks = bookmarks;
         this.categories = categories;
     }
@@ -434,12 +438,16 @@ public class BookmarkAiService {
     }
 
     private String callModel(AiChatModelResolver.Resolved resolved, String prompt, int maxTokens) {
+        long start = System.currentTimeMillis();
         try {
-            String out = resolved.client().prompt()
+            var response = resolved.client().prompt()
                     .user(prompt)
                     .options(resolved.optionsBuilder().maxTokens(maxTokens))
                     .call()
-                    .content();
+                    .chatResponse();
+            usageService.recordChat("bookmark_organize", resolved.modelId(), resolved.modelName(), response, start);
+            String out = response == null || response.getResult() == null || response.getResult().getOutput() == null
+                    ? null : response.getResult().getOutput().getText();
             if (!StringUtils.hasText(out)) throw new ServiceException("AI 返回为空，请稍后重试");
             return out.strip();
         } catch (ServiceException e) {
