@@ -59,6 +59,9 @@ import { Settings } from '@/admin/ported/settings'
 import { SettingsProfile } from '@/admin/ported/settings/profile'
 import { PropertyFeesPage } from '@/admin/ported/life/property-fees'
 import { ReadingPage } from '@/admin/ported/life/reading'
+import { ReadingManagePage } from '@/admin/ported/life/reading/manage'
+import { BookmarksPage } from '@/admin/ported/bookmarks'
+import { BookmarkManagePage } from '@/admin/ported/bookmarks/manage'
 import { WikiPage } from '@/admin/ported/knowledge/wiki'
 import { StockLayout } from '@/admin/ported/stock/layout'
 import { StockFullDataPage } from '@/admin/ported/stock/full-data'
@@ -244,6 +247,9 @@ export default function AdminApp() {
                 {/* 生活 / 知识工作台（场景内容迁入） */}
                 <Route path="life/property-fees" element={<PropertyFeesPage />} />
                 <Route path="life/reading" element={<ReadingPage />} />
+                <Route path="reading/manage" element={<ReadingManagePage />} />
+                <Route path="bookmarks" element={<BookmarksPage />} />
+                <Route path="bookmark/manage" element={<BookmarkManagePage />} />
                 <Route path="knowledge/wiki" element={<WikiPage />} />
                 {/* 股票工作台（a-stock-data-desktop 能力移植）：/stock 自动改道全维度数据 */}
                 <Route path="stock" element={<StockLayout />}>

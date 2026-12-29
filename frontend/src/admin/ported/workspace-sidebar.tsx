@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useLocation, useNavigate, resolvePath } from '@/admin/compat/router'
 import {
   Blocks,
+  Bookmark,
   BookOpen,
   Brain,
   CalendarCheck,
@@ -97,6 +98,7 @@ const GROUPS: WsGroup[] = [
       { id: '/repos', to: '/repos', title: 'GitHub 项目', description: '收藏仓库与 README 归档', icon: FolderGit2 },
       { id: '/life/property-fees', to: '/life/property-fees', title: '物业费档案', description: '收据上传归档（对象存储）', icon: Receipt },
       { id: '/life/reading', to: '/life/reading', title: '阅读', description: '书架与阅读进度', icon: BookOpen },
+      { id: '/bookmarks', to: '/bookmarks', title: '网页收藏', description: '网址书签汇总与分类检索', icon: Bookmark },
     ],
   },
   {

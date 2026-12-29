@@ -39,9 +39,9 @@ public class GitHubRepoEntity {
     public String ragStatus = "";
     @Column(name = "rag_error", length = 500)
     public String ragError;
-    /** 是否纳入作者更新自动巡检（1 是 0 否） */
+    /** 是否纳入作者更新自动巡检（1 是 0 否）；新增默认不监控，由列表开关再打开 */
     @Column(name = "watch_enabled", columnDefinition = "bpchar(1)")
-    public String watchEnabled = "1";
+    public String watchEnabled = "0";
     /** 订阅事件类型，逗号分隔（commit / release） */
     @Column(name = "watch_events", length = 32)
     public String watchEvents = "commit,release";

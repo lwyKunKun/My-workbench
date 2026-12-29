@@ -1,5 +1,6 @@
 import {
   Activity,
+  Bookmark,
   Boxes,
   BookOpen,
   Code,
@@ -73,6 +74,8 @@ export const ICON_BY_NAME: Record<string, LucideIcon> = {
   logininfor: LogIn,
   form: SquarePen,
   dashboard: LayoutDashboard,
+  bookmark: Bookmark,
+  book: BookOpen,
 }
 
 /** 中文标题兜底（历史遗留：DB icon 为空或未匹配时使用） */
@@ -82,6 +85,8 @@ export const ICON_BY_TITLE: Record<string, LucideIcon> = {
   用户管理: Users,
   菜单管理: FolderTree,
   字典管理: BookOpen,
+  书架管理: BookOpen,
+  阅读书架: BookOpen,
   通知公告: Megaphone,
   文件管理: Upload,
   对象存储: HardDrive,

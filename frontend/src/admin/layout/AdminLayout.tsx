@@ -49,8 +49,9 @@ export default function AdminLayout() {
       p.startsWith('/admin/repos/') ||
       p === '/admin/task' ||
       p.startsWith('/admin/task/') ||
-      // 生活 / 知识工作台页（物业费 / 阅读 / 个人 Wiki）
+      // 生活 / 知识工作台页（物业费 / 阅读 / 网页收藏 / 个人 Wiki）
       p.startsWith('/admin/life/') ||
+      p.startsWith('/admin/bookmarks') ||
       p.startsWith('/admin/knowledge/wiki') ||
       // 投资工作台（行情看板 / 全维度数据）
       p.startsWith('/admin/stock')

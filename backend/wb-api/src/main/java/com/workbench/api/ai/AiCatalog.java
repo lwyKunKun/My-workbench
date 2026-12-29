@@ -39,7 +39,8 @@ public final class AiCatalog {
         GRAPH_PLAN("graph_plan", "图谱规划", "通过多轮澄清生成主轴知识图谱草案并写入图谱", AiModelType.CHAT, false),
         IMAGE_GENERATE("image_generate", "AI 绘画", "绘画工作台默认使用的图像生成模型", AiModelType.IMAGE, true),
         STOCK_REPORT("stock_report", "个股全维度报告", "A股十二章全维度报告的分章 AI 点评与综合评估", AiModelType.CHAT, true),
-        STOCK_DS_SYNC("stock_ds_sync", "数据源同步助手", "上游 a-stock-data 数据源更新后生成 Java 移植修改建议", AiModelType.CHAT, true);
+        STOCK_DS_SYNC("stock_ds_sync", "数据源同步助手", "上游 a-stock-data 数据源更新后生成 Java 移植修改建议", AiModelType.CHAT, true),
+        BOOKMARK_ORGANIZE("bookmark_organize", "网页收藏整理", "为网页收藏自动生成分类、标签并翻译外文标题与简介", AiModelType.CHAT, true);
 
         public final String code;
         public final String label;

@@ -67,6 +67,10 @@ public class M4ContentService {
             }
         }
         if (g.sortOrder == null) g.sortOrder = 0;
+        /* 新增收藏默认不监控（列表「更新订阅」可再打开）；避免接口漏传时落到实体旧默认 1 */
+        if (!StringUtils.hasText(g.watchEnabled) || !g.watchEnabled.matches("[01]")) {
+            g.watchEnabled = "0";
+        }
         g.createTime = Instant.now();
         try { g.createBy = SecurityUtils.getLoginUser().getUsername(); } catch (Exception ignored) {}
         repos.save(g);
