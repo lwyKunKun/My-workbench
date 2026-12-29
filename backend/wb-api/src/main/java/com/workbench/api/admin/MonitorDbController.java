@@ -64,7 +64,13 @@ public class MonitorDbController {
             s.put("sizeBytes", size);
             s.put("databaseSizeBytes", size);
             s.put("sizePretty", jdbc.queryForObject("SELECT pg_size_pretty(pg_database_size(current_database()))", String.class));
-            s.put("connections", jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity", Long.class));
+            // 只统计当前数据库的会话连接数：SQLPub 为共享实例，不过滤 datname 会混入其他租户的连接导致数字失真
+            s.put("connections", jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity WHERE datname = current_database()", Long.class));
+            // 整个 SQLPub 共享实例的客户端连接占用与上限（含其他租户），单独标注：
+            // 非超级用户查 pg_stat_activity 时其他会话 backend_type 被置为 NULL，而 datname 可见，
+            // 故以 datname IS NOT NULL 过滤掉无库后台进程，近似 max_connections 客户端连接口径
+            s.put("instanceConnections", jdbc.queryForObject("SELECT count(*) FROM pg_stat_activity WHERE datname IS NOT NULL", Long.class));
+            s.put("maxConnections", jdbc.queryForObject("SELECT current_setting('max_connections')::int", Integer.class));
         } catch (Exception e) {
             s.put("error", e.getMessage());
         }

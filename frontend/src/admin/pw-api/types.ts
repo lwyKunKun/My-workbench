@@ -348,6 +348,8 @@ export interface DbInfo {
     database?: string
     databaseSizeBytes?: number
     connections?: number
+    instanceConnections?: number
+    maxConnections?: number
   }
   activity: Array<{ state?: string; count?: number }>
 }

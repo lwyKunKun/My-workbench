@@ -58,7 +58,7 @@ export function DbMonitor() {
     {
       title: '数据库大小',
       value: server?.databaseSizeBytes != null ? formatBytes(server.databaseSizeBytes) : '-',
-      desc: `连接数 ${server?.connections ?? '-'}`,
+      desc: `当前库连接数 ${server?.connections ?? '-'}`,
       icon: Database,
     },
   ]
@@ -127,7 +127,7 @@ export function DbMonitor() {
             <Card>
               <CardHeader>
                 <CardTitle className='text-base'>服务器信息</CardTitle>
-                <CardDescription>PostgreSQL 实例</CardDescription>
+                <CardDescription>当前库与共享实例（含其他租户）分开统计</CardDescription>
               </CardHeader>
               <CardContent>
                 <InfoRow label='版本' value={server?.version ?? '-'} />
@@ -140,7 +140,32 @@ export function DbMonitor() {
                     : '-'
                 } />
                 <Separator />
-                <InfoRow label='当前连接数' value={server?.connections ?? '-'} />
+                <InfoRow
+                  label='当前库连接数'
+                  value={
+                    <span title={`仅统计 ${server?.database ?? '当前库'} 的会话，与下方会话活动一致`}>
+                      {server?.connections ?? '-'}
+                    </span>
+                  }
+                />
+                <Separator />
+                <InfoRow
+                  label='实例总连接数'
+                  value={
+                    <span title='SQLPub 共享实例当前全部客户端连接数（含其他租户数据库）'>
+                      {server?.instanceConnections ?? '-'}
+                    </span>
+                  }
+                />
+                <Separator />
+                <InfoRow
+                  label='实例连接上限'
+                  value={
+                    <span title='PostgreSQL max_connections：整个 SQLPub 共享实例允许的最大连接数'>
+                      {server?.maxConnections ?? '-'}
+                    </span>
+                  }
+                />
               </CardContent>
             </Card>
           </div>
@@ -148,7 +173,7 @@ export function DbMonitor() {
           <Card>
             <CardHeader>
               <CardTitle className='text-base'>会话活动</CardTitle>
-              <CardDescription>按状态统计的数据库会话</CardDescription>
+              <CardDescription>当前库会话按状态统计（与上方当前库连接数一致）</CardDescription>
             </CardHeader>
             <CardContent>
               {activity.length === 0 ? (
