@@ -200,7 +200,7 @@ export function WorkspaceSidebar() {
               tooltip='清空上下文'
               aria-label='清空上下文'
               onClick={handleClearContext}
-              className='h-9 justify-center gap-2 font-medium text-muted-foreground shadow-none hover:bg-sidebar-accent hover:text-sidebar-accent-foreground data-[active=true]:bg-sidebar-accent data-[active=true]:text-sidebar-accent-foreground'
+              className='text-muted-foreground'
             >
               <RotateCcw strokeWidth={1.75} />
               <span className='group-data-[collapsible=icon]:hidden'>

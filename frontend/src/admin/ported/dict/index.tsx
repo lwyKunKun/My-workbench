@@ -117,15 +117,27 @@ export function DictManagement() {
       title='字典管理'
       description='维护系统字典:左侧选择字典类型,右侧管理其数据项,供各页面下拉复用'
       actions={
-        <Button
-          onClick={() => {
-            setTypeEditTarget(null)
-            setTypeDialogOpen(true)
-          }}
-        >
-          <Plus />
-          新增类型
-        </Button>
+        <div className='flex items-center gap-2'>
+          <Button
+            onClick={() => {
+              setTypeEditTarget(null)
+              setTypeDialogOpen(true)
+            }}
+          >
+            <Plus />
+            新增类型
+          </Button>
+          <Button
+            disabled={!selectedType}
+            onClick={() => {
+              setDataEditTarget(null)
+              setDataDialogOpen(true)
+            }}
+          >
+            <Plus />
+            新增数据
+          </Button>
+        </div>
       }
     >
       <div className='flex flex-1 flex-col gap-4 lg:flex-row'>
@@ -256,15 +268,6 @@ export function DictManagement() {
                   重置
                 </Button>
                 <div className='flex-1' />
-                <Button
-                  onClick={() => {
-                    setDataEditTarget(null)
-                    setDataDialogOpen(true)
-                  }}
-                >
-                  <Plus />
-                  新增数据
-                </Button>
                 {isFetching && (
                   <span className='text-xs text-muted-foreground'>
                     刷新中...
