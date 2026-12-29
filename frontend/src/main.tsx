@@ -8,24 +8,20 @@ import { createRoot } from 'react-dom/client';
 const root = document.getElementById('root')!;
 
 async function boot() {
-  if (location.pathname.startsWith('/admin')) {
-    // 管理后台：只加载 admin 主题，避免场景 Nature Distilled 的 body/h1 规则盖掉侧栏与正文
-    await import('./admin/styles/admin.css');
-    const { default: AdminApp } = await import('./admin/AdminApp');
-    createRoot(root).render(
-      <StrictMode>
-        <AdminApp />
-      </StrictMode>,
-    );
-  } else {
-    await import('./styles.css');
-    const { default: App } = await import('./App');
-    createRoot(root).render(
-      <StrictMode>
-        <App />
-      </StrictMode>,
-    );
+  // 场景 OS 工作台（总览 / 场景卡）已下线：非 /admin 路径一律进管理后台
+  if (!location.pathname.startsWith('/admin')) {
+    const target = '/admin' + location.search + location.hash;
+    location.replace(target || '/admin');
+    return;
   }
+
+  await import('./admin/styles/admin.css');
+  const { default: AdminApp } = await import('./admin/AdminApp');
+  createRoot(root).render(
+    <StrictMode>
+      <AdminApp />
+    </StrictMode>,
+  );
 }
 
 boot();

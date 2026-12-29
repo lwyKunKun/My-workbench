@@ -34,10 +34,6 @@ logging:
     com.workbench: DEBUG
     org.hibernate.SQL: WARN
 
-# JWT（无状态认证）。secret 生产环境必须用环境变量换掉
-workbench.jwt:
-  secret: ${WB_JWT_SECRET:wb-dev-secret-change-me-in-production-0123456789}
-  ttl-hours: 168   # 7 天
 
 # AI：DeepSeek（OpenAI 兼容协议）。key 从环境变量读（.env / deploy.sh 提供，不进 git）
 spring.ai:
@@ -57,14 +53,14 @@ spring.ai:
         model: ${WB_EMBEDDING_MODEL:text-embedding-v4}
 
 workbench:
-  # 记忆仓库挂接现有目录（阶段 1 起由 NioMemoryReader 使用，不搬迁）
   # 对象存储 local 根目录
   oss:
     local-root: ${WB_OSS_ROOT:${user.home}/Documents/workbench-oss}
   # 股票工作台（行情/全维度/AI报告按日落盘）：容器内由 compose 指向命名卷 /app/stock-data
   stock:
     data-dir: ${WB_STOCK_DATA_DIR:${user.home}/Documents/workbench-oss/stock}
-  memory-root: ${WB_MEMORY_ROOT:${user.home}/Documents/workbench-memory}
+  # 个人 Wiki 根目录（可选）
+  wiki-root: ${WB_WIKI_ROOT:}
   # 联网搜索（Tavily）：key 走环境变量，未配置时对话内联网工具降级为提示文本
   web-search:
     tavily:
@@ -72,21 +68,8 @@ workbench:
       base-url: ${WB_WEB_SEARCH_TAVILY_BASE_URL:https://api.tavily.com}
     max-results: 5
     max-chars: 4000
-  # 面板导入源（首次启动 panels 表为空时导入一次）
-  import:
-    scenarios-dir: ${WB_SCENARIOS_DIR:${user.home}/Documents/workbench-legacy/scenarios}
-    # 旧系统存量数据根（acts/dispatch-ledger/想法库/评分卡，各表空时幂等导入）
-    legacy-dir: ${WB_LEGACY_DIR:${user.home}/Documents/workbench-legacy}
-  # 书架（阅读场景）：书条目目录
+  # 书架（Obsidian 导入源，可选）：书条目目录
   books-dir: ${WB_BOOKS_DIR:${user.home}/Documents/Books}
-  # 主动型 Agent（阶段 D）
-  agent:
-    # 晨间巡检 cron（默认每天 08:30 上海）；设 "-" 可在代码外用空实现，此处仍走 Scheduled
-    patrol-cron: ${WB_AGENT_PATROL_CRON:0 30 8 * * *}
-    # 巡检场景，逗号分隔；空=全部场景
-    patrol-scenes: ${WB_AGENT_PATROL_SCENES:}
-    # 无头运行归属用户 id（管理员）
-    runner-user-id: ${WB_AGENT_RUNNER_USER_ID:1}
 
 
 # tianai-captcha 文字点选验证码（登录）

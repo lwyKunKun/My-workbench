@@ -3,8 +3,6 @@ package com.workbench.api.admin;
 import com.workbench.common.constant.Constants;
 import com.workbench.common.core.TableDataInfo;
 import com.workbench.common.exception.ServiceException;
-import com.workbench.domain.user.User;
-import com.workbench.domain.user.UserRepository;
 import com.workbench.infra.sys.SysUserEntity;
 import com.workbench.infra.sys.SysUserJpa;
 import org.springframework.data.domain.Page;
@@ -21,18 +19,16 @@ import java.util.List;
 import java.util.Map;
 import java.util.regex.Pattern;
 
-/** 用户管理：sys_user 为主；同步场景 users 表，保证场景壳能登录。 */
+/** 用户管理：sys_user 为唯一用户表。 */
 @Service
 public class SysUserService {
     private static final Pattern PHONE = Pattern.compile("^1\\d{10}$");
 
     private final SysUserJpa users;
-    private final UserRepository sceneUsers;
     private final BCryptPasswordEncoder encoder = new BCryptPasswordEncoder();
 
-    public SysUserService(SysUserJpa users, UserRepository sceneUsers) {
+    public SysUserService(SysUserJpa users) {
         this.users = users;
-        this.sceneUsers = sceneUsers;
     }
 
     public SysUserEntity selectByUserName(String username) {
@@ -122,16 +118,6 @@ public class SysUserService {
         e.remark = remark;
         e.createTime = Instant.now();
         users.save(e);
-
-        if (sceneUsers.findByUsername(e.userName).isEmpty()) {
-            String role = isAdminRemark(e) ? "admin" : "user";
-            sceneUsers.save(new User(null, e.userName, hash, role, e.nickName, Instant.now()));
-        } else {
-            // 软删后重建同名用户：同步新密码/角色/昵称到场景账号，避免场景端仍是被删者的旧密码旧角色
-            var su = sceneUsers.findByUsername(e.userName).get();
-            String role = isAdminRemark(e) ? "admin" : "user";
-            sceneUsers.save(new User(su.id(), su.username(), hash, role, e.nickName, su.createdAt()));
-        }
     }
 
     /**
@@ -184,9 +170,6 @@ public class SysUserService {
         }
         e.updateTime = Instant.now();
         users.save(e);
-        sceneUsers.findByUsername(e.userName).ifPresent(su ->
-                sceneUsers.save(new User(su.id(), su.username(), su.passwordHash(), su.role(),
-                        e.nickName, su.createdAt())));
     }
 
     private static String strObj(Object o) {
@@ -203,8 +186,6 @@ public class SysUserService {
         e.nickName = nickName;
         e.updateTime = Instant.now();
         users.save(e);
-        sceneUsers.findByUsername(e.userName).ifPresent(su ->
-                sceneUsers.save(new User(su.id(), su.username(), su.passwordHash(), su.role(), e.nickName, su.createdAt())));
     }
 
     /** 个人中心：自助改密（验证旧密码；后台与场景两侧同步生效）。 */
@@ -225,8 +206,6 @@ public class SysUserService {
         e.password = hash;
         e.updateTime = Instant.now();
         users.save(e);
-        sceneUsers.findByUsername(e.userName).ifPresent(su ->
-                sceneUsers.save(new User(su.id(), su.username(), hash, su.role(), su.displayName(), su.createdAt())));
     }
 
     private static String cleanEmail(String email) {
@@ -285,8 +264,6 @@ public class SysUserService {
         String hash = encoder.encode(raw);
         e.password = hash;
         users.save(e);
-        sceneUsers.findByUsername(e.userName).ifPresent(su ->
-                sceneUsers.save(new User(su.id(), su.username(), hash, su.role(), su.displayName(), su.createdAt())));
         return raw;
     }
 
