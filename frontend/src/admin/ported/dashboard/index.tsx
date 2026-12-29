@@ -71,9 +71,9 @@ export function Dashboard() {
     {
       title: 'CPU 使用率',
       icon: Cpu,
-      value: `${server?.cpu?.used ?? 0}%`,
-      desc: `${server?.cpu?.cpuNum ?? '-'} 核 · 系统 ${server?.cpu?.sys ?? 0}%`,
-      bar: <UsageBar value={server?.cpu?.used} />,
+      value: `${server?.cpu?.total ?? 0}%`,
+      desc: `${server?.cpu?.cpuNum ?? '-'} 核 · Docker 容器环境`,
+      bar: <UsageBar value={server?.cpu?.total} />,
     },
     {
       title: '内存使用率',
@@ -86,7 +86,7 @@ export function Dashboard() {
       title: 'JVM 使用率',
       icon: Server,
       value: `${server?.jvm?.usageRate ?? 0}%`,
-      desc: `${server?.jvm?.javaVersion ?? '-'} · 已运行 ${server?.jvm?.runDuration ?? '-'}`,
+      desc: `已用 ${server?.jvm?.used ?? '-'} / 最大 ${server?.jvm?.max ?? '-'}`,
       bar: <UsageBar value={server?.jvm?.usageRate} />,
     },
     {
@@ -119,7 +119,10 @@ export function Dashboard() {
             </CardHeader>
             <CardContent>
               <div className='text-2xl font-bold'>{s.value}</div>
-              <p className='mt-1 truncate text-xs text-muted-foreground'>
+              <p
+                title={s.desc}
+                className='mt-1 truncate text-xs text-muted-foreground'
+              >
                 {s.desc}
               </p>
               {s.bar && <div className='mt-3'>{s.bar}</div>}
@@ -157,20 +160,22 @@ export function Dashboard() {
             </div>
             <Separator />
             <div className='flex justify-between py-1'>
-              <span className='text-muted-foreground'>服务器厂商</span>
-              <span className='max-w-56 truncate'>
-                {server?.sys?.computerManufacturer ?? '-'}{' '}
-                {server?.sys?.computerModel ?? ''}
-              </span>
-            </div>
-            <Separator />
-            <div className='flex justify-between py-1'>
-              <span className='text-muted-foreground'>磁盘</span>
-              <span className='max-w-56 truncate text-xs'>
-                {(server?.files ?? [])
-                  .map((f) => `${f.dirName}(${f.usageRate ?? 0}%)`)
-                  .join(', ') || '-'}
-              </span>
+              <span className='text-muted-foreground'>容器磁盘</span>
+              {server?.files?.[0] ? (
+                <span
+                  className='max-w-60 truncate text-right text-xs'
+                  title={(server.files ?? [])
+                    .map(
+                      (f) =>
+                        `${f.dirName}：已用 ${f.used} / 共 ${f.total}（剩余 ${f.free}）`
+                    )
+                    .join('\n')}
+                >
+                  已用 {server.files[0].usageRate ?? 0}%（剩 {server.files[0].free}）
+                </span>
+              ) : (
+                <span>-</span>
+              )}
             </div>
           </CardContent>
         </Card>

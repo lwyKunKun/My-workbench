@@ -283,24 +283,26 @@ export interface ServerInfo {
     free?: number
   }
   mem: {
-    total?: number
-    used?: number
-    free?: number
+    total?: string
+    used?: string
+    free?: string
     usageRate?: number
   }
   jvm: {
-    total?: number
-    max?: number
-    used?: number
-    free?: number
+    total?: string
+    max?: string
+    used?: string
+    free?: string
+    maxFree?: string
     usageRate?: number
     javaVersion?: string
     javaHome?: string
-    startTime?: string
+    startTime?: number
     runDuration?: string
   }
   sys: {
     osName?: string
+    osArch?: string
     computerName?: string
     computerIp?: string
     computerManufacturer?: string
@@ -308,6 +310,8 @@ export interface ServerInfo {
   }
   files: Array<{
     dirName?: string
+    scope?: string
+    fsDesc?: string
     sysTypeName?: string
     typeName?: string
     total?: string

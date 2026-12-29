@@ -35,11 +35,33 @@ function UsageBar({ value }: { value?: number }) {
   )
 }
 
-function InfoRow({ label, value }: { label: string; value: React.ReactNode }) {
+
+function InfoRow({
+  label,
+  value,
+  titleText,
+  wrap = false,
+}: {
+  label: string
+  value: React.ReactNode
+  titleText?: string
+  wrap?: boolean
+}) {
+  const text =
+    titleText ?? (typeof value === 'string' || typeof value === 'number' ? String(value) : undefined)
   return (
-    <div className='flex justify-between py-1 text-sm'>
-      <span className='text-muted-foreground'>{label}</span>
-      <span className='max-w-[60%] truncate text-right'>{value}</span>
+    <div className='flex items-start justify-between gap-3 py-1 text-sm'>
+      <span className='shrink-0 text-muted-foreground'>{label}</span>
+      <span
+        title={text}
+        className={
+          wrap
+            ? 'break-all text-right text-xs leading-5'
+            : 'max-w-[60%] truncate text-right'
+        }
+      >
+        {value}
+      </span>
     </div>
   )
 }
@@ -59,7 +81,7 @@ export function ServerMonitor() {
   return (
     <PageShell
       title='服务监控'
-      description='CPU/内存/JVM/磁盘实时状态(30 秒自动刷新)'
+      description='Docker 容器环境 · CPU/内存/JVM/磁盘实时状态（30 秒自动刷新）'
       actions={
         <Button
           variant='outline'
@@ -86,13 +108,18 @@ export function ServerMonitor() {
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className='text-2xl font-bold'>{cpu?.used ?? 0}%</div>
+                <div className='text-2xl font-bold'>{cpu?.total ?? 0}%</div>
                 <div className='mt-3'>
-                  <UsageBar value={cpu?.used} />
+                  <UsageBar value={cpu?.total} />
                 </div>
-                <p className='mt-2 text-xs text-muted-foreground'>
-                  {cpu?.cpuNum ?? '-'} 核 · 用户 {cpu?.used ?? 0}% · 系统{' '}
-                  {cpu?.sys ?? 0}% · 空闲 {cpu?.free ?? 0}%
+                <p className='mt-2 flex flex-wrap gap-x-1 text-xs text-muted-foreground'>
+                  <span className='whitespace-nowrap'>{cpu?.cpuNum ?? '-'} 核</span>
+                  <span>·</span>
+                  <span className='whitespace-nowrap'>用户 {cpu?.used ?? 0}%</span>
+                  <span>·</span>
+                  <span className='whitespace-nowrap'>系统 {cpu?.sys ?? 0}%</span>
+                  <span>·</span>
+                  <span className='whitespace-nowrap'>空闲 {cpu?.free ?? 0}%</span>
                 </p>
               </CardContent>
             </Card>
@@ -109,9 +136,12 @@ export function ServerMonitor() {
                 <div className='mt-3'>
                   <UsageBar value={mem?.usageRate} />
                 </div>
-                <p className='mt-2 text-xs text-muted-foreground'>
-                  总量 {mem?.total ?? '-'} · 已用 {mem?.used ?? '-'} · 空闲{' '}
-                  {mem?.free ?? '-'}
+                <p className='mt-2 flex flex-wrap gap-x-1 text-xs text-muted-foreground'>
+                  <span className='whitespace-nowrap'>总量 {mem?.total ?? '-'}</span>
+                  <span>·</span>
+                  <span className='whitespace-nowrap'>已用 {mem?.used ?? '-'}</span>
+                  <span>·</span>
+                  <span className='whitespace-nowrap'>可用 {mem?.free ?? '-'}</span>
                 </p>
               </CardContent>
             </Card>
@@ -129,8 +159,7 @@ export function ServerMonitor() {
                   <UsageBar value={jvm?.usageRate} />
                 </div>
                 <p className='mt-2 text-xs text-muted-foreground'>
-                  {jvm?.javaVersion ?? '-'} · 启动于{' '}
-                  {formatDate(jvm?.startTime)}
+                  已用 {jvm?.used ?? '-'} / 最大 {jvm?.max ?? '-'}
                 </p>
               </CardContent>
             </Card>
@@ -142,13 +171,18 @@ export function ServerMonitor() {
                   磁盘
                 </CardTitle>
               </CardHeader>
-              <CardContent className='space-y-2'>
+              <CardContent className='space-y-2.5'>
                 {(data?.files ?? []).map((f) => (
                   <div key={f.dirName}>
-                    <div className='flex justify-between text-xs'>
-                      <span>{f.dirName}</span>
-                      <span className='text-muted-foreground'>
-                        {f.usageRate ?? 0}% · 剩余 {f.free}
+                    <div className='flex items-center justify-between gap-3 text-xs'>
+                      <span
+                        className='min-w-0 flex-1 truncate'
+                        title={`${f.scope === 'mac' ? 'Mac 挂载盘（Mac 本机磁盘）' : '容器系统盘'}：${f.dirName ?? ''}`}
+                      >
+                        {f.scope === 'mac' ? 'Mac 挂载盘' : '容器系统盘 (/)'}
+                      </span>
+                      <span className='shrink-0 whitespace-nowrap text-muted-foreground'>
+                        {f.usageRate ?? 0}% · 剩 {f.free}
                       </span>
                     </div>
                     <div className='mt-1'>
@@ -166,47 +200,58 @@ export function ServerMonitor() {
           <div className='grid grid-cols-1 gap-4 lg:grid-cols-2'>
             <Card>
               <CardHeader>
-                <CardTitle className='text-base'>服务器信息</CardTitle>
-                <CardDescription>主机与操作系统</CardDescription>
+                <CardTitle className='text-base'>运行环境信息</CardTitle>
+                <CardDescription>Docker 容器主机与操作系统参数</CardDescription>
               </CardHeader>
               <CardContent>
-                <InfoRow label='操作系统' value={sys?.osName ?? '-'} />
+                <InfoRow label='运行环境' value='Docker 容器' />
                 <Separator />
-                <InfoRow label='主机名称' value={sys?.computerName ?? '-'} />
+                <InfoRow label='操作系统' value={sys?.osName ?? '-'} wrap />
+                <Separator />
+                <InfoRow label='系统架构' value={sys?.osArch ?? '-'} />
+                <Separator />
+                <InfoRow label='容器主机名' value={sys?.computerName ?? '-'} />
                 <Separator />
                 <InfoRow
-                  label='主机 IP'
+                  label='容器 IP'
                   value={
                     <span className='font-mono text-xs'>
                       {sys?.computerIp ?? '-'}
                     </span>
                   }
                 />
-                <Separator />
-                <InfoRow
-                  label='服务器型号'
-                  value={`${sys?.computerManufacturer ?? '-'} ${sys?.computerModel ?? ''}`}
-                />
-                <Separator />
-                <InfoRow label='Java 版本' value={jvm?.javaVersion ?? '-'} />
-                <Separator />
-                <InfoRow label='已运行时长' value={jvm?.runDuration ?? '-'} />
               </CardContent>
             </Card>
 
             <Card>
               <CardHeader>
                 <CardTitle className='text-base'>JVM 内存</CardTitle>
-                <CardDescription>Java 虚拟机堆内存</CardDescription>
+                <CardDescription>使用率 = 已用堆 ÷ 最大堆</CardDescription>
               </CardHeader>
               <CardContent>
-                <InfoRow label='总内存' value={jvm?.total ?? '-'} />
+                <InfoRow label='最大堆内存' value={jvm?.max ?? '-'} />
                 <Separator />
-                <InfoRow label='最大内存' value={jvm?.max ?? '-'} />
+                <InfoRow label='已用堆内存' value={jvm?.used ?? '-'} />
                 <Separator />
-                <InfoRow label='已用内存' value={jvm?.used ?? '-'} />
+                <InfoRow label='剩余可用堆' value={jvm?.maxFree ?? '-'} />
                 <Separator />
-                <InfoRow label='空闲内存' value={jvm?.free ?? '-'} />
+                <InfoRow
+                  label='当前已分配堆'
+                  value={jvm?.total ?? '-'}
+                  titleText='JVM 当前已向系统申请的堆大小，运行中会按需扩容，最大不超过最大堆'
+                />
+                <Separator />
+                <InfoRow
+                  label='JVM 运行时长'
+                  value={
+                    jvm?.startTime
+                      ? `${jvm.runDuration ?? '-'}（启动于 ${formatDate(jvm.startTime)}）`
+                      : (jvm?.runDuration ?? '-')
+                  }
+                  wrap
+                />
+                <Separator />
+                <InfoRow label='Java 版本' value={jvm?.javaVersion ?? '-'} />
                 <Separator />
                 <InfoRow label='JAVA_HOME' value={jvm?.javaHome ?? '-'} />
               </CardContent>
@@ -221,9 +266,9 @@ export function ServerMonitor() {
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead>挂载点</TableHead>
+                    <TableHead>挂载位置</TableHead>
+                    <TableHead>磁盘来源</TableHead>
                     <TableHead>文件系统</TableHead>
-                    <TableHead>类型</TableHead>
                     <TableHead>总容量</TableHead>
                     <TableHead>已用</TableHead>
                     <TableHead>可用</TableHead>
@@ -233,9 +278,13 @@ export function ServerMonitor() {
                 <TableBody>
                   {(data?.files ?? []).map((f) => (
                     <TableRow key={f.dirName}>
-                      <TableCell className='font-medium'>{f.dirName}</TableCell>
-                      <TableCell>{f.sysTypeName}</TableCell>
-                      <TableCell>{f.typeName}</TableCell>
+                      <TableCell className='max-w-56 truncate font-medium' title={f.dirName}>
+                        {f.dirName}
+                      </TableCell>
+                      <TableCell>
+                        {f.scope === 'mac' ? 'Mac 挂载目录' : 'Docker 容器盘'}
+                      </TableCell>
+                      <TableCell>{f.fsDesc ?? f.sysTypeName ?? '-'}</TableCell>
                       <TableCell>{f.total}</TableCell>
                       <TableCell>{f.used}</TableCell>
                       <TableCell>{f.free}</TableCell>

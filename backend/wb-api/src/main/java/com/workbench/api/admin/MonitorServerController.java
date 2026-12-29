@@ -40,15 +40,20 @@ public class MonitorServerController {
         Thread.sleep(400);
         double busy = p.getSystemCpuLoadBetweenTicks(prev);
         long[] ticks = p.getSystemCpuLoadTicks();
-        long total = 0;
-        for (long t : ticks) total += t;
+        // 各分项按同一 400ms 采样窗口的 tick 增量计算，避免把开机以来累计均值当成实时占用展示
+        long[] delta = new long[ticks.length];
+        long deltaTotal = 0;
+        for (int i = 0; i < ticks.length; i++) {
+            delta[i] = Math.max(0L, ticks[i] - prev[i]);
+            deltaTotal += delta[i];
+        }
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("cpuNum", p.getLogicalProcessorCount());
         m.put("total", round(busy * 100));
-        m.put("sys", round(pct(ticks[TickType.SYSTEM.getIndex()], total)));
-        m.put("used", round(pct(ticks[TickType.USER.getIndex()], total)));
-        m.put("wait", round(pct(ticks[TickType.IOWAIT.getIndex()], total)));
-        m.put("free", round(pct(ticks[TickType.IDLE.getIndex()], total)));
+        m.put("sys", round(pct(delta[TickType.SYSTEM.getIndex()], deltaTotal)));
+        m.put("used", round(pct(delta[TickType.USER.getIndex()], deltaTotal)));
+        m.put("wait", round(pct(delta[TickType.IOWAIT.getIndex()], deltaTotal)));
+        m.put("free", round(pct(delta[TickType.IDLE.getIndex()], deltaTotal)));
         return m;
     }
 
@@ -76,7 +81,9 @@ public class MonitorServerController {
         m.put("used", fmtSize(used));
         m.put("free", fmtSize(free));
         m.put("max", fmtSize(max));
-        m.put("usageRate", round(used * 100.0 / total));
+        m.put("maxFree", fmtSize(Math.max(0L, max - used)));
+        // 堆使用率以最大堆为分母：JVM 会先把已分配堆用满再 GC/扩容，used/total 长期偏高无参考价值
+        m.put("usageRate", max > 0 ? round(used * 100.0 / max) : 0);
         m.put("name", System.getProperty("java.vm.name"));
         m.put("version", System.getProperty("java.version"));
         m.put("home", System.getProperty("java.home"));
@@ -105,13 +112,24 @@ public class MonitorServerController {
 
     private List<Map<String, Object>> files(OperatingSystem os) {
         List<Map<String, Object>> list = new ArrayList<>();
+        Set<Long> seenTotal = new HashSet<>();
+        Set<String> pseudoTypes = Set.of(
+                "tmpfs", "devtmpfs", "proc", "sysfs", "devpts", "cgroup", "cgroup2", "mqueue", "securityfs", "fusectl");
         for (OSFileStore fs : os.getFileSystem().getFileStores()) {
             long total = fs.getTotalSpace();
+            if (total <= 0) continue;
+            if (pseudoTypes.contains(fs.getType())) continue;
+            // 容器内大量挂载点（如 /、/app/stock-data、/etc/resolv.conf）共享同一块底层盘，
+            // 按底层盘总容量去重，避免同一磁盘百分比重复出现
+            if (!seenTotal.add(total)) continue;
             long free = fs.getUsableSpace();
             long used = total - free;
-            if (total <= 0) continue;
+            String mount = fs.getMount();
+            boolean macMount = mount.startsWith("/Users") || "fakeowner".equals(fs.getType());
             Map<String, Object> m = new LinkedHashMap<>();
-            m.put("dirName", fs.getMount());
+            m.put("dirName", mount);
+            m.put("scope", macMount ? "mac" : "container");
+            m.put("fsDesc", macMount ? "目录挂载 (bind mount)" : fs.getType());
             m.put("sysTypeName", fs.getType());
             m.put("typeName", fs.getName());
             m.put("total", fmtSize(total));
@@ -121,6 +139,8 @@ public class MonitorServerController {
             m.put("usageRate", round(used * 100.0 / total));
             list.add(m);
         }
+        // 容器自身磁盘排在前面，Mac 挂载目录排在后面，保证首页 files[0] 取到容器盘
+        list.sort(Comparator.comparing(m -> "mac".equals(m.get("scope")) ? 1 : 0));
         return list;
     }
 
