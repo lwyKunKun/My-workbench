@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Database, KeyRound, RefreshCw } from 'lucide-react'
+import { Database, Eye, KeyRound, RefreshCw } from 'lucide-react'
+import { toast } from 'sonner'
 import {
   getCacheInfo,
   getCacheKeys,
@@ -36,7 +37,21 @@ import { cn } from '@/admin/pw-lib/utils'
 
 function prettyValue(value: unknown): string {
   if (value === null || value === undefined) return '-'
-  if (typeof value === 'string') return value
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    // JSON 字符串自动格式化缩进，查看会话类键值更清晰
+    if (
+      (trimmed.startsWith('{') && trimmed.endsWith('}')) ||
+      (trimmed.startsWith('[') && trimmed.endsWith(']'))
+    ) {
+      try {
+        return JSON.stringify(JSON.parse(trimmed), null, 2)
+      } catch {
+        return value
+      }
+    }
+    return value
+  }
   try {
     return JSON.stringify(value, null, 2)
   } catch {
@@ -47,6 +62,7 @@ function prettyValue(value: unknown): string {
 export function CacheMonitor() {
   const [cacheName, setCacheName] = useState('')
   const [selectedKey, setSelectedKey] = useState('')
+  const [detailOpen, setDetailOpen] = useState(false)
 
   const { data: infoData, isLoading, isFetching, refetch } = useQuery({
     queryKey: ['cache-info'],
@@ -58,6 +74,14 @@ export function CacheMonitor() {
     queryFn: getCacheNames,
   })
 
+  // 默认选中缓存名列表的第一项（登录令牌），进入页面即可直接看到键
+  useEffect(() => {
+    if (!cacheName && names) {
+      const first = Object.keys(names)[0]
+      if (first) setCacheName(first)
+    }
+  }, [names, cacheName])
+
   const { data: keys, isFetching: keysLoading } = useQuery({
     queryKey: ['cache-keys', cacheName],
     queryFn: () => getCacheKeys(cacheName),
@@ -67,10 +91,15 @@ export function CacheMonitor() {
   const valueMutation = useMutation({
     mutationFn: ({ name, key }: { name: string; key: string }) =>
       getCacheValue(name, key),
-    onSuccess: (_data, vars) => {
-      setSelectedKey(vars.key)
-    },
   })
+
+  function openKeyValue(key: string) {
+    if (!cacheName || !key) return
+    setSelectedKey(key)
+    setDetailOpen(true)
+    valueMutation.reset()
+    valueMutation.mutate({ name: cacheName, key })
+  }
 
   const infoEntries = Object.entries(infoData?.info ?? {})
 
@@ -145,7 +174,7 @@ export function CacheMonitor() {
           </CardContent>
         </Card>
 
-        <Card>
+        <Card className='flex flex-col'>
           <CardHeader className='flex flex-row items-center justify-between'>
             <div>
               <CardTitle className='flex items-center gap-2 text-base'>
@@ -159,6 +188,7 @@ export function CacheMonitor() {
               onValueChange={(v) => {
                 setCacheName(v)
                 setSelectedKey('')
+                setDetailOpen(false)
               }}
             >
               <SelectTrigger className='w-40'>
@@ -173,54 +203,78 @@ export function CacheMonitor() {
               </SelectContent>
             </Select>
           </CardHeader>
-          <CardContent>
+          <CardContent className='flex flex-1 flex-col'>
             {!cacheName ? (
-              <p className='py-12 text-center text-sm text-muted-foreground'>
+              <div className='flex min-h-72 flex-1 items-center justify-center text-sm text-muted-foreground'>
                 请先选择缓存名称
-              </p>
+              </div>
             ) : keysLoading ? (
-              <p className='py-12 text-center text-sm text-muted-foreground'>
+              <div className='flex min-h-72 flex-1 items-center justify-center text-sm text-muted-foreground'>
                 加载中...
-              </p>
+              </div>
             ) : (keys ?? []).length === 0 ? (
-              <p className='py-12 text-center text-sm text-muted-foreground'>
+              <div className='flex min-h-72 flex-1 items-center justify-center text-sm text-muted-foreground'>
                 该缓存下暂无键
-              </p>
+              </div>
             ) : (
-              <ScrollArea className='h-72'>
-                <div className='space-y-1'>
+              <ScrollArea className='h-72 rounded-md border'>
+                <div className='space-y-1 p-1.5'>
                   {(keys ?? []).map((key) => (
                     <button
                       key={key}
                       type='button'
-                      onClick={() => {
-                        // 先切换选中键并清掉上一个键的旧值，避免新值返回前弹窗张冠李戴
-                        setSelectedKey(key)
-                        valueMutation.reset()
-                        valueMutation.mutate({ name: cacheName, key })
-                      }}
+                      onClick={() => openKeyValue(key)}
                       className={cn(
-                        'block w-full truncate rounded px-2 py-1.5 text-start font-mono text-xs hover:bg-muted',
+                        'flex w-full cursor-pointer items-center justify-between gap-2 rounded px-2 py-1.5 text-start font-mono text-xs hover:bg-muted',
                         selectedKey === key && 'bg-muted font-medium'
                       )}
-                      title={key}
+                      title={`点击查看值：${key}`}
                     >
-                      {key}
+                      <span className='truncate'>{key}</span>
+                      <Eye className='size-3.5 shrink-0 text-muted-foreground' />
                     </button>
                   ))}
                 </div>
               </ScrollArea>
             )}
-            <p className='mt-2 text-xs text-muted-foreground'>
-              共 {(keys ?? []).length} 个键,点击查看值
-            </p>
+            {/* 底部统计与查看入口固定在卡片最底部；整行可点击 */}
+            <div className='mt-auto pt-3'>
+              <button
+                type='button'
+                onClick={() => {
+                  const list = keys ?? []
+                  if (list.length === 0) {
+                    toast.info('当前缓存下暂无键可查看')
+                    return
+                  }
+                  const target =
+                    selectedKey && list.includes(selectedKey)
+                      ? selectedKey
+                      : list[0]
+                  openKeyValue(target)
+                }}
+                className='flex w-full cursor-pointer items-center justify-between border-t pt-2.5 text-left text-xs text-muted-foreground transition-colors hover:text-foreground'
+              >
+                <span>共 {(keys ?? []).length} 个键</span>
+                <span className='inline-flex items-center gap-1 font-medium'>
+                  点击查看值
+                  <Eye className='size-3.5' />
+                </span>
+              </button>
+            </div>
           </CardContent>
         </Card>
       </div>
 
       <Dialog
-        open={!!selectedKey}
-        onOpenChange={(open) => !open && setSelectedKey('')}
+        open={detailOpen}
+        onOpenChange={(open) => {
+          setDetailOpen(open)
+          if (!open) {
+            setSelectedKey('')
+            valueMutation.reset()
+          }
+        }}
       >
         <DialogContent className='max-h-[80svh] overflow-y-auto sm:max-w-2xl'>
           <DialogHeader>
@@ -229,12 +283,17 @@ export function CacheMonitor() {
             </DialogTitle>
             <DialogDescription>缓存键的值</DialogDescription>
           </DialogHeader>
-          <pre className='rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap'>
-            {valueMutation.data === undefined
-              ? valueMutation.isPending
-                ? '加载中...'
-                : '-'
-              : prettyValue(valueMutation.data)}
+          <pre
+            className={cn(
+              'rounded-md bg-muted p-3 font-mono text-xs whitespace-pre-wrap',
+              valueMutation.isError && 'text-destructive'
+            )}
+          >
+            {valueMutation.isPending
+              ? '加载中...'
+              : valueMutation.isError
+                ? `加载失败：${valueMutation.error instanceof Error ? valueMutation.error.message : '请稍后重试'}`
+                : prettyValue(valueMutation.data)}
           </pre>
         </DialogContent>
       </Dialog>
