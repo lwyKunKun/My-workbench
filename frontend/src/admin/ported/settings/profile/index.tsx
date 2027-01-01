@@ -140,7 +140,7 @@ export function SettingsProfile() {
 
       <ContentSection
         title='修改密码'
-        desc='修改后后台与场景工作台两侧同步生效。'
+        desc='修改后立即生效。'
       >
         <Form {...pwdForm}>
           <form

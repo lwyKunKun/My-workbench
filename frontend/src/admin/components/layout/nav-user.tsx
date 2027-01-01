@@ -1,4 +1,4 @@
-import { ChevronsUpDown, LogOut, LayoutDashboard } from 'lucide-react'
+import { ChevronsUpDown, LogOut } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
 import { Avatar, AvatarFallback } from '@/admin/components/ui/avatar'
 import {
@@ -74,11 +74,6 @@ export function NavUser({ user }: NavUserProps) {
                 </div>
               </div>
             </DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            <DropdownMenuItem onClick={() => { location.href = '/' }}>
-              <LayoutDashboard />
-              场景工作台
-            </DropdownMenuItem>
             <DropdownMenuSeparator />
             <DropdownMenuItem onClick={logout}>
               <LogOut />

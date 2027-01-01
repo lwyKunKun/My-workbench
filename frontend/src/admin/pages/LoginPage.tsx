@@ -167,7 +167,7 @@ export default function AdminLoginPage() {
             location.href = '/'
           }}
         >
-          ← 返回场景工作台
+          ← 返回工作台
         </button>
       </div>
     </div>
