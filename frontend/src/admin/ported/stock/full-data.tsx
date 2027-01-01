@@ -277,7 +277,7 @@ export function StockFullDataPage() {
     if (c === routeCode) {
       void startCollect(c, false)
     } else {
-      navigate(`/stock/data/${encodeURIComponent(c)}`)
+      navigate(`/astock/data/${encodeURIComponent(c)}`)
     }
   }
 
@@ -354,7 +354,7 @@ export function StockFullDataPage() {
                 <button
                   type='button'
                   className='hover:text-primary'
-                  onClick={() => navigate(`/stock/data/${h.code}`)}
+                  onClick={() => navigate(`/astock/data/${h.code}`)}
                 >
                   {h.name} {h.code}
                 </button>
@@ -392,7 +392,7 @@ export function StockFullDataPage() {
           <button
             type='button'
             className='font-medium underline underline-offset-2'
-            onClick={() => navigate('/stock/archive')}
+            onClick={() => navigate('/astock/archive')}
           >
             前往报告归档查看
           </button>

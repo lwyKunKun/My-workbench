@@ -82,7 +82,7 @@ function Cover({ book, className }: { book: Book; className?: string }) {
   )
 }
 
-/** 阅读书架管理（管理后台）：增删改、进度打卡；工作台 /life/reading 为只读展示 */
+/** 阅读书架管理（管理后台）：增删改、进度打卡；工作台 /reading 为只读展示 */
 export function ReadingManagePage() {
   const queryClient = useQueryClient()
   const [tab, setTab] = useState<TabKey>('all')

@@ -10,22 +10,22 @@ import { getDatasourceSyncOverview } from '@/admin/pw-api/stock-datasource-sync'
 import { DatasourceSyncDialog } from '@/admin/ported/stock/components/datasource-sync-dialog'
 import { cn } from '@/admin/pw-lib/utils'
 
-/** A股数据看板的分区导航：与 /stock 子路由一一对应，URL 直跳自动高亮归属分区 */
+/** A股数据看板的分区导航：与 /astock 子路由一一对应，URL 直跳自动高亮归属分区 */
 const SECTIONS = [
-  { path: '/stock/data', label: '全维度数据', desc: '十二章全景采集（零 token）', icon: BarChart3 },
-  { path: '/stock/archive', label: '报告归档', desc: 'AI 点评报告筛选与回看', icon: Archive },
+  { path: '/astock/data', label: '全维度数据', desc: '十二章全景采集（零 token）', icon: BarChart3 },
+  { path: '/astock/archive', label: '报告归档', desc: 'AI 点评报告筛选与回看', icon: Archive },
 ]
 
 /**
  * 个股工作台布局：顶部通栏工具栏（吸顶常驻）+ 上游数据源同步提示条 + 左侧竖排分区导航 + 右侧内容区（Outlet）。
- * 访问 /stock 时自动改道 /stock/data（带 ?code= 深链则转 /stock/data/{code}，
+ * 访问 /astock 时自动改道 /astock/data（带 ?code= 深链则转 /stock/data/{code}，
  * 由全维度页在进入后自动发起采集）。
  */
 export function StockLayout() {
   const location = useLocation()
   const navigate = useNavigate()
   const [syncOpen, setSyncOpen] = useState(false)
-  const indexPath = resolvePath('/stock')
+  const indexPath = resolvePath('/astock')
   const isIndex = location.pathname === indexPath
 
   // 数据源同步状态：10 分钟轮询一次，有更新/健康异常时顶部提示条常驻
@@ -42,12 +42,12 @@ export function StockLayout() {
     if (!isIndex) return
     const qcode = (new URLSearchParams(location.search).get('code') || '').trim()
     navigate({
-      to: qcode ? `/stock/data/${encodeURIComponent(qcode)}` : '/stock/data',
+      to: qcode ? `/astock/data/${encodeURIComponent(qcode)}` : '/astock/data',
       replace: true,
     })
   }, [isIndex, location.search, navigate])
 
-  // 最长前缀命中：/stock/archive/xxx 归「报告归档」而非其余分区
+  // 最长前缀命中：/astock/archive/xxx 归「报告归档」而非其余分区
   const active = useMemo(() => {
     const hits = SECTIONS.map((s) => ({ ...s, target: resolvePath(s.path) })).filter(
       (s) => location.pathname === s.target || location.pathname.startsWith(`${s.target}/`)

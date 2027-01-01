@@ -12,7 +12,7 @@ export type WsNoticeMessage = {
   link?: string
 }
 
-type NoticeItem = WsNoticeMessage & { id: number }
+export type NoticeItem = WsNoticeMessage & { id: number }
 
 interface NoticeState {
   notice: {

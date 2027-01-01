@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
+import { Eye, Pencil, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { toast } from 'sonner'
 import { deleteNotice, listNotice } from '@/admin/pw-api/notice'
 import type { SysNotice } from '@/admin/pw-api/types'
@@ -26,15 +27,25 @@ import {
 import { ConfirmDialog } from '@/admin/components/confirm-dialog'
 import { ServerPagination } from '@/admin/components/data-table/server-pagination'
 import { PageShell } from '@/admin/components/layout/page-shell'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@/admin/components/ui/dialog'
 import { NoticeDialog } from './components/notice-dialog'
 
 export function NoticeManagement() {
   const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [search, setSearch] = useState({ noticeTitle: '', noticeType: '' })
   const [pagination, setPagination] = useState({ pageNum: 1, pageSize: 10 })
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editTarget, setEditTarget] = useState<SysNotice | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<SysNotice | null>(null)
+  const [detailTarget, setDetailTarget] = useState<SysNotice | null>(null)
 
   const { data, isLoading, isFetching } = useQuery({
     queryKey: ['notices', pagination, search],
@@ -49,6 +60,29 @@ export function NoticeManagement() {
 
   const rows = data?.rows ?? []
   const total = data?.total ?? 0
+
+  // 站内信点击跳转：?title=xxx&open=1 → 按标题定位并自动打开详情弹窗
+  const urlTitle = searchParams.get('title')
+  const urlOpen = searchParams.get('open') === '1'
+  const autoOpenDone = useRef(false)
+  useEffect(() => {
+    if (urlTitle) {
+      setSearch({ noticeTitle: urlTitle, noticeType: '' })
+      setPagination((p) => ({ ...p, pageNum: 1 }))
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
+  useEffect(() => {
+    if (!urlOpen || autoOpenDone.current || isLoading) return
+    const target = urlTitle
+      ? rows.find((r) => r.noticeTitle === urlTitle)
+      : rows[0]
+    if (target) {
+      autoOpenDone.current = true
+      setDetailTarget(target)
+      setSearchParams({}, { replace: true })
+    }
+  }, [rows, isLoading, urlOpen, urlTitle, setSearchParams])
 
   const deleteMutation = useMutation({
     mutationFn: (id: number) => deleteNotice(id),
@@ -121,7 +155,7 @@ export function NoticeManagement() {
                 <TableHead className='w-20'>状态</TableHead>
                 <TableHead>创建者</TableHead>
                 <TableHead>创建时间</TableHead>
-                <TableHead className='w-28 text-right'>操作</TableHead>
+                <TableHead className='w-40 text-center'>操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -142,7 +176,14 @@ export function NoticeManagement() {
                   <TableRow key={row.noticeId}>
                     <TableCell>{row.noticeId}</TableCell>
                     <TableCell className='font-medium'>
-                      {row.noticeTitle}
+                      <button
+                        type='button'
+                        onClick={() => setDetailTarget(row)}
+                        className='max-w-72 truncate text-left hover:text-primary hover:underline'
+                        title={`查看详情：${row.noticeTitle}`}
+                      >
+                        {row.noticeTitle}
+                      </button>
                     </TableCell>
                     <TableCell>
                       <Badge
@@ -169,8 +210,17 @@ export function NoticeManagement() {
                     </TableCell>
                     <TableCell>{row.createBy || '-'}</TableCell>
                     <TableCell>{formatDate(row.createTime)}</TableCell>
-                    <TableCell className='text-right'>
-                      <div className='flex justify-end gap-1'>
+                    <TableCell className='text-center'>
+                      <div className='inline-flex items-center justify-center gap-0.5'>
+                        <Button
+                          variant='ghost'
+                          size='sm'
+                          className='h-8 px-2 text-xs'
+                          onClick={() => setDetailTarget(row)}
+                        >
+                          <Eye className='size-3.5' />
+                          详情
+                        </Button>
                         <Button
                           variant='ghost'
                           size='sm'
@@ -220,6 +270,95 @@ export function NoticeManagement() {
         onOpenChange={setDialogOpen}
         notice={editTarget}
       />
+
+      {/* 公告详情 */}
+      <Dialog
+        open={!!detailTarget}
+        onOpenChange={(o) => !o && setDetailTarget(null)}
+      >
+        <DialogContent className='max-h-[85svh] overflow-y-auto sm:max-w-xl'>
+          {detailTarget && (
+            <>
+              <DialogHeader>
+                <div className='flex items-start gap-2 pt-1'>
+                  <Badge
+                    variant={
+                      detailTarget.noticeType === '2' ? 'default' : 'secondary'
+                    }
+                    className='mt-0.5 shrink-0'
+                  >
+                    {noticeTypeText[detailTarget.noticeType ?? '1']}
+                  </Badge>
+                  <DialogTitle className='text-left text-[15px] font-semibold leading-snug'>
+                    {detailTarget.noticeTitle}
+                  </DialogTitle>
+                </div>
+                <DialogDescription className='sr-only'>
+                  通知公告详情
+                </DialogDescription>
+              </DialogHeader>
+
+              <div className='space-y-4'>
+                <div className='flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground'>
+                  <span>
+                    状态：
+                    <span
+                      className={
+                        detailTarget.status === '0'
+                          ? 'font-medium text-emerald-600 dark:text-emerald-400'
+                          : ''
+                      }
+                    >
+                      {detailTarget.status === '1'
+                        ? '关闭'
+                        : statusText[detailTarget.status ?? '0']}
+                    </span>
+                  </span>
+                  <span>创建者：{detailTarget.createBy || '-'}</span>
+                  <span>创建时间：{formatDate(detailTarget.createTime)}</span>
+                </div>
+
+                <div className='rounded-lg border bg-muted/20 p-4'>
+                  <p className='mb-1.5 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/80'>
+                    内容
+                  </p>
+                  {detailTarget.noticeContent ? (
+                    <p className='whitespace-pre-wrap text-[13px] leading-relaxed text-foreground/90'>
+                      {detailTarget.noticeContent}
+                    </p>
+                  ) : (
+                    <p className='text-xs text-muted-foreground'>（无内容）</p>
+                  )}
+                </div>
+
+                {detailTarget.remark && (
+                  <div className='text-xs text-muted-foreground'>
+                    <span className='font-medium'>备注：</span>
+                    {detailTarget.remark}
+                  </div>
+                )}
+              </div>
+
+              <DialogFooter className='gap-2 sm:justify-end'>
+                <Button variant='outline' onClick={() => setDetailTarget(null)}>
+                  关闭
+                </Button>
+                <Button
+                  onClick={() => {
+                    const target = detailTarget
+                    setDetailTarget(null)
+                    setEditTarget(target)
+                    setDialogOpen(true)
+                  }}
+                >
+                  <Pencil /> 编辑
+                </Button>
+              </DialogFooter>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+
       <ConfirmDialog
         open={!!deleteTarget}
         onOpenChange={(open) => !open && setDeleteTarget(null)}

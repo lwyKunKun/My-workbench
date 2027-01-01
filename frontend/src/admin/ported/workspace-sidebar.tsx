@@ -96,8 +96,8 @@ const GROUPS: WsGroup[] = [
     label: '项目与生活',
     items: [
       { id: '/repos', to: '/repos', title: 'GitHub 项目', description: '收藏仓库与 README 归档', icon: FolderGit2 },
-      { id: '/life/property-fees', to: '/life/property-fees', title: '物业费档案', description: '收据上传归档（对象存储）', icon: Receipt },
-      { id: '/life/reading', to: '/life/reading', title: '阅读', description: '书架与阅读进度', icon: BookOpen },
+      { id: '/property-fees', to: '/property-fees', title: '物业费档案', description: '收据上传归档（对象存储）', icon: Receipt },
+      { id: '/reading', to: '/reading', title: '阅读', description: '书架与阅读进度', icon: BookOpen },
       { id: '/bookmarks', to: '/bookmarks', title: '网页收藏', description: '网址书签汇总与分类检索', icon: Bookmark },
     ],
   },
@@ -105,7 +105,7 @@ const GROUPS: WsGroup[] = [
     id: 'invest',
     label: '投资',
     items: [
-      { id: '/stock', to: '/stock', title: 'A股数据看板', description: '行情 · 全维度 · AI 报告 · 归档', icon: TrendingUp },
+      { id: '/astock', to: '/astock', title: 'A股数据看板', description: '行情 · 全维度 · AI 报告 · 归档', icon: TrendingUp },
     ],
   },
 ]
@@ -145,14 +145,14 @@ export function WorkspaceSidebar() {
   const handleClearContext = () => {
     clearContext()
     setOpenMobile(false)
-    void navigate({ to: '/admin' })
+    void navigate({ to: '/' })
   }
 
   const isActiveLink = (to: string) => {
     const target = resolvePath(to)
     const matches = (t: string) => pathname === t || pathname.startsWith(`${t}/`)
     if (!matches(target)) return false
-    // 存在更精确（更长）的菜单前缀命中时只高亮最精确项，避免 /stock 与 /stock/data 同时高亮
+    // 存在更精确（更长）的菜单前缀命中时只高亮最精确项，避免 /astock 与 /astock/data 同时高亮
     const best = GROUPS.flatMap((g) => g.items)
       .map((i) => (i.to ? resolvePath(i.to) : ''))
       .filter((t) => t && matches(t))
@@ -176,7 +176,7 @@ export function WorkspaceSidebar() {
       <SidebarHeader className='gap-3 border-b border-sidebar-border p-3 group-data-[collapsible=icon]:px-2'>
         <div className='flex items-center gap-2 group-data-[collapsible=icon]:justify-center'>
           <Link
-            to='/admin'
+            to='/'
             aria-label='My Workbench 工作台'
             className='flex min-w-0 items-center gap-2'
             onClick={() => setOpenMobile(false)}

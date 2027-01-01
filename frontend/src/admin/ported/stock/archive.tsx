@@ -63,10 +63,10 @@ export function StockArchivePage() {
     <ArchiveDetailView
       code={queryCode}
       date={queryDate}
-      onBack={() => navigate('/stock/archive')}
+      onBack={() => navigate('/astock/archive')}
     />
   ) : (
-    <ArchiveListView onSelect={(item) => navigate(`/stock/archive?code=${encodeURIComponent(item.code)}&date=${encodeURIComponent(item.date)}`)} />
+    <ArchiveListView onSelect={(item) => navigate(`/astock/archive?code=${encodeURIComponent(item.code)}&date=${encodeURIComponent(item.date)}`)} />
   )
 }
 
@@ -127,7 +127,7 @@ function ArchiveListView({ onSelect }: { onSelect: (item: ReportListItem) => voi
             <RotateCw className={`mr-1.5 size-4 ${loading ? 'animate-spin' : ''}`} />
             刷新
           </Button>
-          <Button onClick={() => navigate('/stock/data')}>
+          <Button onClick={() => navigate('/astock/data')}>
             <Plus className='mr-1.5 size-4' />
             生成新报告
           </Button>

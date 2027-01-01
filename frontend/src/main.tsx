@@ -8,13 +8,7 @@ import { createRoot } from 'react-dom/client';
 const root = document.getElementById('root')!;
 
 async function boot() {
-  // 场景 OS 工作台（总览 / 场景卡）已下线：非 /admin 路径一律进管理后台
-  if (!location.pathname.startsWith('/admin')) {
-    const target = '/admin' + location.search + location.hash;
-    location.replace(target || '/admin');
-    return;
-  }
-
+  // 单应用双壳：`/` 工作台（对话首页），`/admin` 管理后台（控制台）
   await import('./admin/styles/admin.css');
   const { default: AdminApp } = await import('./admin/AdminApp');
   createRoot(root).render(

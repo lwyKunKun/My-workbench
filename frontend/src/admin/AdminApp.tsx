@@ -1,5 +1,5 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
-import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom'
+import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { ThemeProvider } from '@/admin/context/theme-provider'
 import { FontProvider } from '@/admin/context/font-provider'
@@ -147,7 +147,7 @@ function NotesRoute() {
   )
 }
 
-/** /admin 索引 = 对话工作台（对齐 personal-work 默认入口）；控制台挪至 /admin/dashboard */
+/** 工作台首页（`/`）= 对话工作台；管理后台首页（/admin）= 控制台 */
 function AdminHomeRoute() {
   return <WorkspaceChat />
 }
@@ -155,6 +155,12 @@ function AdminHomeRoute() {
 /** 控制台（服务器与运行状态总览） */
 function AdminHomeDashboard() {
   return <Dashboard />
+}
+
+/** 旧前缀路径整段搬家：/admin/stock/data/:code → /astock/data/:code 等 */
+function MovePrefix({ from, to }: { from: string; to: string }) {
+  const { pathname, search } = useLocation()
+  return <Navigate to={to + pathname.slice(from.length) + search} replace />
 }
 
 
@@ -216,12 +222,13 @@ export default function AdminApp() {
               <Route path="/admin/404" element={<NotFoundError />} />
               <Route path="/admin/500" element={<GeneralError />} />
               <Route path="/admin/503" element={<MaintenanceError />} />
-              <Route path="/admin" element={<AdminLayout />}>
-                <Route index element={<AdminHomeRoute />} />
-                <Route path="dashboard" element={<AdminHomeDashboard />} />
-                <Route path="today" element={<TodayPage />} />
-                <Route path="tasks" element={<TasksWorkspace />} />
-                <Route path="settings" element={<Settings />}>
+
+              {/* ============ 工作台（根路径，日常使用） ============ */}
+              <Route element={<AdminLayout />}>
+                <Route path="/" element={<AdminHomeRoute />} />
+                <Route path="/today" element={<TodayPage />} />
+                <Route path="/tasks" element={<TasksWorkspace />} />
+                <Route path="/settings" element={<Settings />}>
                   <Route index element={<SettingsProfile />} />
                   <Route path="appearance" element={<SettingsAppearance />} />
                   <Route
@@ -230,42 +237,69 @@ export default function AdminApp() {
                   />
                   <Route path="display" element={<SettingsDisplay />} />
                 </Route>
-                {/* 生活 / 知识工作台（场景内容迁入） */}
-                <Route path="life/property-fees" element={<PropertyFeesPage />} />
-                <Route path="life/reading" element={<ReadingPage />} />
-                <Route path="reading/manage" element={<ReadingManagePage />} />
-                <Route path="bookmarks" element={<BookmarksPage />} />
-                <Route path="bookmark/manage" element={<BookmarkManagePage />} />
-                <Route path="knowledge/wiki" element={<WikiPage />} />
-                {/* 股票工作台（a-stock-data-desktop 能力移植）：/stock 自动改道全维度数据 */}
-                <Route path="stock" element={<StockLayout />}>
+                {/* 生活 / 知识工作台 */}
+                <Route path="/property-fees" element={<PropertyFeesPage />} />
+                <Route path="/reading" element={<ReadingPage />} />
+                <Route path="/bookmarks" element={<BookmarksPage />} />
+                <Route path="/knowledge/wiki" element={<WikiPage />} />
+                <Route path="/repos" element={<GitHubRepoWorkspace />} />
+                {/* A股数据看板（stock 是后端 API 前缀，页面用 /astock 避让） */}
+                <Route path="/astock" element={<StockLayout />}>
                   <Route index element={null} />
                   <Route path="data" element={<StockFullDataPage />} />
                   <Route path="data/:code" element={<StockFullDataPage />} />
-                  <Route path="report" element={<Navigate to="/admin/stock/data" replace />} />
-                  <Route path="report/:code" element={<Navigate to="/admin/stock/data" replace />} />
+                  <Route path="report" element={<Navigate to="/astock/data" replace />} />
+                  <Route path="report/:code" element={<Navigate to="/astock/data" replace />} />
                   <Route path="archive" element={<StockArchivePage />} />
                 </Route>
-                <Route path="notes/flash" element={<FlashNotesPage mode='flash' />} />
-                <Route path="notes/note" element={<NotesRoute />} />
-                <Route path="flash/flash" element={<FlashNotesPage mode='flash' />} />
-                <Route path="flash/note" element={<NotesRoute />} />
+                <Route path="/notes/flash" element={<FlashNotesPage mode='flash' />} />
+                <Route path="/notes" element={<NotesRoute />} />
+                <Route path="/mindmaps" element={<MindMapWorkspace />} />
+              </Route>
+
+              {/* ============ 管理后台（/admin，系统配置与监控） ============ */}
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<Navigate to="/admin/dashboard" replace />} />
+                <Route path="dashboard" element={<AdminHomeDashboard />} />
+                {/* 旧工作台路径搬家重定向 */}
+                <Route path="today" element={<Navigate to="/today" replace />} />
+                <Route path="tasks" element={<Navigate to="/tasks" replace />} />
+                <Route path="settings" element={<Navigate to="/settings" replace />} />
+                <Route path="settings/*" element={<Navigate to="/settings" replace />} />
+                <Route path="notes/flash" element={<Navigate to="/notes/flash" replace />} />
+                <Route path="notes/note" element={<Navigate to="/notes" replace />} />
+                <Route path="flash/flash" element={<Navigate to="/notes/flash" replace />} />
+                <Route path="flash/note" element={<Navigate to="/notes" replace />} />
+                <Route path="mindmaps" element={<Navigate to="/mindmaps" replace />} />
                 <Route path="mind/graph" element={<KnowledgeGraphListPage />} />
                 <Route path="mind/graph/:graphId" element={<GraphCanvasPage />} />
                 <Route path="mind/plan" element={<GraphPlanRoute />} />
                 <Route path="mind/mindmap" element={<MindMapManagement />} />
-                <Route path="mindmaps" element={<MindMapWorkspace />} />
                 <Route path="mind/mindmap/editor" element={<MindMapEditor />} />
+                <Route path="repos" element={<Navigate to="/repos" replace />} />
+                <Route path="knowledge/wiki" element={<Navigate to="/knowledge/wiki" replace />} />
                 <Route path="knowledge-graph/:graphId" element={<KnowledgeGraphCanvasRoute />} />
                 <Route path="security/vault" element={<VaultPage />} />
-                <Route path="vault" element={<VaultPage />} />
+                <Route path="vault" element={<Navigate to="/admin/security/vault" replace />} />
+                <Route path="life/property-fees" element={<Navigate to="/property-fees" replace />} />
+                <Route path="life/reading" element={<Navigate to="/reading" replace />} />
+                <Route path="bookmarks" element={<Navigate to="/bookmarks" replace />} />
+                <Route path="stock" element={<Navigate to="/astock" replace />} />
+                <Route path="stock/data" element={<Navigate to="/astock/data" replace />} />
+                <Route path="stock/data/:code" element={<MovePrefix from="/admin/stock/data" to="/astock/data" />} />
+                <Route path="stock/report" element={<Navigate to="/astock/data" replace />} />
+                <Route path="stock/report/:code" element={<Navigate to="/astock/data" replace />} />
+                <Route path="stock/archive" element={<Navigate to="/astock/archive" replace />} />
+                {/* 管理页 */}
+                <Route path="reading/manage" element={<ReadingManagePage />} />
+                <Route path="bookmark/manage" element={<BookmarkManagePage />} />
                 <Route path="github/repo" element={<GitHubRoute />} />
-                <Route path="repos" element={<GitHubRepoWorkspace />} />
                 <Route path="task/list" element={<TaskRoute />} />
                 <Route path="task" element={<TaskRoute />} />
                 <Route path="kb/space" element={<KbSpaceManagement />} />
                 <Route path="kb/document" element={<KbDocumentManagement />} />
-                <Route path="kb/chat" element={<WorkspaceChat />} />
+                {/* 知识问答归工作台（/），旧路径重定向 */}
+                <Route path="kb/chat" element={<Navigate to="/" replace />} />
                 <Route path="models/library" element={<AiModelLibrary />} />
                 <Route path="models/features" element={<AiFeatureModels />} />
                 <Route path="models/skills" element={<AiSkillsPage />} />
@@ -292,7 +326,11 @@ export default function AdminApp() {
                 <Route path="tool/job" element={<JobManagement />} />
                 <Route path="*" element={<AdminPlaceholderPage />} />
               </Route>
-              <Route path="*" element={<Navigate to="/admin" replace />} />
+              <Route path="/security/vault" element={<Navigate to="/admin/security/vault" replace />} />
+              <Route path="/mind/graph" element={<Navigate to="/admin/mind/graph" replace />} />
+              <Route path="/mind/plan" element={<Navigate to="/admin/mind/plan" replace />} />
+              <Route path="/mind/mindmap/editor" element={<Navigate to="/admin/mind/mindmap/editor" replace />} />
+              <Route path="*" element={<Navigate to="/" replace />} />
             </Routes>
           </BrowserRouter>
         </QueryClientProvider>

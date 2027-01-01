@@ -32,30 +32,10 @@ export default function AdminLayout() {
   // 刷新后恢复登录用户信息（pw /getInfo 注水 auth-store + 未读提醒）
   useSessionBootstrap()
   const [err, setErr] = useState('')
-  // 双布局（对齐 personal-work）：工作台路径用 WorkspaceSidebar + 工具抽屉，其余路径用后台菜单侧栏
+  // 双布局：工作台（根路径）用 WorkspaceSidebar + 工具抽屉，管理后台（/admin）用后台菜单侧栏
   const location = useLocation()
   const isWorkspace = useMemo(() => {
-    const p = location.pathname
-    // 控制台（/admin/dashboard）与密码箱（/admin/vault、/admin/security/vault）已归入管理后台菜单，使用后台侧栏
-    return (
-      p === '/admin' ||
-      p.startsWith('/admin/today') ||
-      p.startsWith('/admin/tasks') ||
-      p.startsWith('/admin/flash/') ||
-      p.startsWith('/admin/notes/') ||
-      p === '/admin/mindmaps' ||
-      p.startsWith('/admin/mindmaps/') ||
-      p === '/admin/repos' ||
-      p.startsWith('/admin/repos/') ||
-      p === '/admin/task' ||
-      p.startsWith('/admin/task/') ||
-      // 生活 / 知识工作台页（物业费 / 阅读 / 网页收藏 / 个人 Wiki）
-      p.startsWith('/admin/life/') ||
-      p.startsWith('/admin/bookmarks') ||
-      p.startsWith('/admin/knowledge/wiki') ||
-      // 投资工作台（行情看板 / 全维度数据）
-      p.startsWith('/admin/stock')
-    )
+    return !location.pathname.startsWith('/admin')
   }, [location.pathname])
   const routersQuery = useQuery({
     queryKey: ['routers'],
@@ -93,7 +73,7 @@ export default function AdminLayout() {
     const onKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === 'f') {
         event.preventDefault()
-        nav('/admin/notes/flash')
+        nav('/notes/flash')
       }
     }
     window.addEventListener('keydown', onKeyDown)

@@ -22,24 +22,26 @@ import {
 
 export { Outlet } from 'react-router-dom'
 
-/** friend 路径 → workbench /admin 路径映射（已是 /admin 的原样放行） */
+/** friend 路径 → 本应用真实路径映射（工作台在根路径，管理后台在 /admin） */
 const PATH_MAP: Record<string, string> = {
   '/': '/',
   '/dashboard': '/admin/dashboard',
-  '/settings': '/admin/settings',
-  '/today': '/admin/today',
-  '/tasks': '/admin/tasks',
+  '/settings': '/settings',
+  '/today': '/today',
+  '/tasks': '/tasks',
   '/task': '/admin/task/list',
-  '/flash': '/admin/notes/flash',
-  '/notes': '/admin/notes/note',
-  '/mindmaps': '/admin/mindmaps',
+  '/flash': '/notes/flash',
+  '/notes': '/notes',
+  '/mindmaps': '/mindmaps',
   '/mindmap': '/admin/mind/mindmap',
   '/mindmap/editor': '/admin/mind/mindmap/editor',
   '/knowledge-graph': '/admin/mind/graph',
   '/knowledge-graph/plan': '/admin/mind/plan',
-  '/repos': '/admin/repos',
-  '/github': '/admin/github/repo',
+  '/repos': '/repos',
   '/vault': '/admin/security/vault',
+  '/life/property-fees': '/property-fees',
+  '/life/reading': '/reading',
+  '/github': '/admin/github/repo',
   '/models': '/admin/models/library',
   '/models/library': '/admin/models/library',
   '/models/features': '/admin/models/features',
@@ -50,14 +52,18 @@ const PATH_MAP: Record<string, string> = {
   '/monitor/logininfor': '/admin/monitor/log/logininfor',
   '/monitor/jobLog': '/admin/monitor/jobLog',
   '/dict/manage': '/admin/system/dict',
-  '/kb/chat': '/admin/kb/chat',
+  '/kb/chat': '/',
+  '/kb/space': '/admin/kb/space',
+  '/kb/document': '/admin/kb/document',
+  '/prompt/info': '/admin/prompt/info',
+  '/prompt/category': '/admin/prompt/category',
+  '/dev/template': '/admin/dev/template',
+  '/dev/resource': '/admin/dev/resource',
 }
 
-/** 解析 friend 路径到本应用真实路径；未命中映射时按规则补 /admin 前缀 */
+/** 解析 friend 路径到本应用真实路径；未命中映射时原样放行（工作台即根路径） */
 export function resolvePath(to: string): string {
   if (PATH_MAP[to] != null) return PATH_MAP[to]
-  if (to.startsWith('/admin')) return to
-  if (to.startsWith('/')) return `/admin${to}`.replace(/\/+/g, '/')
   return to
 }
 
@@ -120,11 +126,6 @@ export function useNavigate() {
     const qIdx = interpolated.indexOf('?')
     const inlineQuery = qIdx >= 0 ? interpolated.slice(qIdx + 1) : ''
     const target = resolvePath(qIdx >= 0 ? interpolated.slice(0, qIdx) : interpolated)
-    // 跳出管理壳（场景 OS /）走整页跳转
-    if (target === '/' || !target.startsWith('/admin')) {
-      window.location.href = inlineQuery ? `${target}?${inlineQuery}` : target
-      return
-    }
     let searchStr = inlineQuery ? `?${inlineQuery}` : ''
     if (typeof opts === 'object' && opts.search != null) {
       const next =
@@ -167,11 +168,6 @@ export const Link = forwardRef<HTMLAnchorElement, LinkOwnProps>(
     const qIdx = interpolated.indexOf('?')
     const inlineQuery = qIdx >= 0 ? interpolated.slice(qIdx + 1) : ''
     const target = resolvePath(qIdx >= 0 ? interpolated.slice(0, qIdx) : interpolated)
-    if (target === '/' || !target.startsWith('/admin')) {
-      // 场景 OS：整页跳转，交还浏览器原生行为
-      const href = inlineQuery ? `${target}?${inlineQuery}` : target
-      return <a ref={ref} href={href} {...(rest as AnchorHTMLAttributes<HTMLAnchorElement>)} />
-    }
     let searchStr: string | undefined
     if (search != null) {
       const next =

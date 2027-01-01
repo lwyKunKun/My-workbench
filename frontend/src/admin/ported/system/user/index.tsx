@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
-  Ellipsis,
   KeyRound,
   Pencil,
   Plus,
@@ -24,10 +23,6 @@ import { Button } from '@/admin/components/ui/button'
 import { Checkbox } from '@/admin/components/ui/checkbox'
 import { Switch } from '@/admin/components/ui/switch'
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
 } from '@/admin/components/ui/dropdown-menu'
 import { Input } from '@/admin/components/ui/input'
 import {
@@ -204,7 +199,7 @@ export function UserManagement() {
                 <TableHead>性别</TableHead>
                 <TableHead>状态</TableHead>
                 <TableHead>创建时间</TableHead>
-                <TableHead className='w-24 text-right'>操作</TableHead>
+                <TableHead className='w-44 text-center'>操作</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -259,37 +254,38 @@ export function UserManagement() {
                       </div>
                     </TableCell>
                     <TableCell>{formatDate(row.createTime)}</TableCell>
-                    <TableCell className='text-right'>
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button variant='ghost' size='icon' className='size-8'>
-                            <Ellipsis className='size-4' />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align='end'>
-                          <DropdownMenuItem
-                            onClick={() => setDialog({ type: 'edit', user: row })}
-                          >
-                            <Pencil />
-                            编辑
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => setDialog({ type: 'resetPwd', user: row })}
-                          >
-                            <KeyRound />
-                            重置密码
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            variant='destructive'
-                            onClick={() =>
-                              setDialog({ type: 'delete', users: [row] })
-                            }
-                          >
-                            <Trash2 />
-                            删除
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
+                    <TableCell className='text-center'>
+                      <div className='inline-flex items-center justify-center gap-0.5'>
+                        <Button
+                          variant='ghost'
+                          size='sm'
+                          className='h-8 px-2 text-xs'
+                          onClick={() => setDialog({ type: 'edit', user: row })}
+                        >
+                          <Pencil className='size-3.5' />
+                          编辑
+                        </Button>
+                        <Button
+                          variant='ghost'
+                          size='sm'
+                          className='h-8 px-2 text-xs'
+                          onClick={() => setDialog({ type: 'resetPwd', user: row })}
+                        >
+                          <KeyRound className='size-3.5' />
+                          重置密码
+                        </Button>
+                        <Button
+                          variant='ghost'
+                          size='sm'
+                          className='h-8 px-2 text-xs text-destructive hover:bg-destructive/10 hover:text-destructive'
+                          onClick={() =>
+                            setDialog({ type: 'delete', users: [row] })
+                          }
+                        >
+                          <Trash2 className='size-3.5' />
+                          删除
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))
