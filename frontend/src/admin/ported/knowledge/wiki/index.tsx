@@ -212,7 +212,7 @@ export function WikiPage() {
       description={
         activeRoot
           ? `真源「${activeRoot.name}」· 检索空间「${activeRoot.spaceName}」· 多根互不混库`
-          : 'Obsidian 知识真源：多 Wiki 根各自同步到独立检索空间'
+          : '知识真源存于数据库（PostgreSQL），多根各自同步到独立检索空间'
       }
       actions={
         <div className='flex flex-wrap items-center gap-2'>
@@ -702,19 +702,9 @@ function WikiRootsManageDialog({
                   {r.spaceId != null ? ` (#${r.spaceId})` : '（未创建）'}
                 </span>
               </div>
-              <Input
-                className='h-8 font-mono text-[11px]'
-                defaultValue={r.rootPath}
-                onBlur={(e) => {
-                  const v = e.target.value.trim()
-                  if (v && v !== r.rootPath && r.id != null) {
-                    patchMut.mutate({
-                      id: r.id,
-                      data: { ...r, rootPath: v },
-                    })
-                  }
-                }}
-              />
+              <p className='font-mono text-[11px] text-muted-foreground'>
+                存储：数据库 pw_wiki_page（真源在 PostgreSQL，不再依赖磁盘路径）
+              </p>
               <div className='flex flex-wrap gap-2'>
                 {!r.isDefault && r.id != null && (
                   <Button
@@ -759,14 +749,6 @@ function WikiRootsManageDialog({
                 className='h-8 text-xs'
                 value={form.name}
                 onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
-              />
-              <Input
-                placeholder='磁盘路径（~/Documents/...）'
-                className='h-8 font-mono text-xs sm:col-span-2'
-                value={form.rootPath}
-                onChange={(e) =>
-                  setForm((f) => ({ ...f, rootPath: e.target.value }))
-                }
               />
               <Input
                 placeholder='检索空间名（默认=显示名）'

@@ -10,8 +10,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -74,27 +72,6 @@ public class WikiRootService {
                 .orElseGet(this::fallbackEntity);
     }
 
-    public Path requirePath(WikiRootEntity root) {
-        Path p = resolvePath(root.rootPath);
-        if (!Files.isDirectory(p)) {
-            throw new ServiceException("Wiki 根目录不存在：" + p + "（code=" + root.code + "）");
-        }
-        return p;
-    }
-
-    public Path resolvePath(String configured) {
-        String pr = configured == null ? "" : configured.trim();
-        if (pr.isBlank()) pr = StringUtils.hasText(envWikiRoot) ? envWikiRoot : FALLBACK_PATH;
-        if (pr.startsWith("~")) {
-            // 容器内 user.home 常为 /root；优先 HOST_HOME / WORKBENCH_HOST_HOME（compose 注入宿主机 $HOME）
-            String hostHome = System.getenv("HOST_HOME");
-            if (!StringUtils.hasText(hostHome)) hostHome = System.getenv("WORKBENCH_HOST_HOME");
-            if (!StringUtils.hasText(hostHome)) hostHome = System.getProperty("user.home");
-            pr = hostHome + pr.substring(1);
-        }
-        return Path.of(pr).normalize();
-    }
-
     /** 确保对应检索空间存在并返回 id */
     @Transactional
     public Long ensureSpace(WikiRootEntity root, String createBy) {
@@ -123,7 +100,6 @@ public class WikiRootService {
             throw new ServiceException("code 须为 2-32 位小写字母开头(字母/数字/_/-)");
         }
         if (!StringUtils.hasText(body.name)) throw new ServiceException("名称必填");
-        if (!StringUtils.hasText(body.rootPath)) throw new ServiceException("根路径必填");
         if (!StringUtils.hasText(body.spaceName)) body.spaceName = body.name.trim();
         body.code = body.code.trim();
         body.name = body.name.trim();
@@ -242,15 +218,8 @@ public class WikiRootService {
         m.put("enabled", r.enabled);
         m.put("isDefault", Boolean.TRUE.equals(r.isDefault));
         m.put("remark", r.remark);
-        Path resolved = null;
-        try {
-            resolved = resolvePath(r.rootPath);
-            m.put("resolvedPath", resolved.toString());
-            m.put("pathExists", Files.isDirectory(resolved));
-        } catch (Exception e) {
-            m.put("resolvedPath", r.rootPath);
-            m.put("pathExists", false);
-        }
+        m.put("resolvedPath", "(数据库存储)");
+        m.put("pathExists", true);
         // 关联空间 id（若已创建）
         Long spaceId = null;
         for (KbSpaceEntity s : spaces.findAllByOrderByIdAsc()) {

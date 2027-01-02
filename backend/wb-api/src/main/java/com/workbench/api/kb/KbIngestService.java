@@ -61,6 +61,24 @@ public class KbIngestService {
     /** Wiki 同步摄取结果：skipped=true 表示同空间同 hash 已存在（增量跳过，未重新 embedding） */
     public record WikiIngestOutcome(KbDocumentEntity doc, boolean skipped) {}
 
+    /** Wiki 同步摄取（内容来自数据库 pw_wiki_page）：hash 增量跳过语义同文件版 */
+    public WikiIngestOutcome ingestWikiText(Long spaceId, String relPath, String content, String createBy,
+                                              String sourceType, String wikiRootCode) {
+        KbSpaceEntity space = requireSpace(spaceId);
+        if (!StringUtils.hasText(content)) {
+            throw new ServiceException("内容为空");
+        }
+        String hash = sha256(content.getBytes(StandardCharsets.UTF_8));
+        KbDocumentEntity dup = documents.findBySpaceIdAndFileHash(spaceId, hash).orElse(null);
+        if (dup != null) {
+            return new WikiIngestOutcome(dup, true);
+        }
+        return new WikiIngestOutcome(
+                doIngest(space, relPath, content.getBytes(StandardCharsets.UTF_8).length, hash,
+                        null, content, createBy, sourceType, relPath, wikiRootCode),
+                false);
+    }
+
     /** Wiki 同步摄取：带来源标记（sourceType=wiki_sync/raw_sync），fileName 即相对路径；同 hash 幂等跳过 */
     public WikiIngestOutcome ingestWikiFile(Long spaceId, String relPath, InputStream in, String createBy,
                                               String sourceType, String wikiRootCode) {

@@ -32,18 +32,17 @@ public class LifeWorkspaceController {
     private final com.workbench.infra.m4.FlashNoteJpa flashNotes;
     private final KbSpaceJpa spaces;
     private final WikiRootService wikiRoots;
+    private final WikiPageService wikiPages;
 
     public LifeWorkspaceController(KbIngestService ingest, com.workbench.infra.kb.KbDocumentJpa documents,
                                    com.workbench.infra.m4.FlashNoteJpa flashNotes,
-                                   KbSpaceJpa spaces, WikiRootService wikiRoots) {
+                                   KbSpaceJpa spaces, WikiRootService wikiRoots, WikiPageService wikiPages) {
         this.ingest = ingest;
         this.documents = documents;
         this.flashNotes = flashNotes;
         this.spaces = spaces;
         this.wikiRoots = wikiRoots;
-    }
-
-    public record FsEntry(String name, String relPath, boolean dir, long size, long modifiedAt) {
+        this.wikiPages = wikiPages;
     }
 
     /** 启用中的 Wiki 根列表（选择器） */
@@ -81,58 +80,35 @@ public class LifeWorkspaceController {
     }
 
     @GetMapping("/wiki/list")
-    public R<List<FsEntry>> wikiList(@RequestParam(required = false, defaultValue = "") String dir,
+    public R<List<WikiPageService.FsEntry>> wikiList(@RequestParam(required = false, defaultValue = "") String dir,
                                      @RequestParam(required = false) String rootCode) {
         SecurityUtils.getLoginUser();
-        Path root = wikiRoot(rootCode);
-        Path target = safeResolve(root, dir == null ? "" : dir);
-        if (!Files.isDirectory(target)) {
-            throw new ServiceException("目录不存在");
-        }
-        List<FsEntry> out = new ArrayList<>();
-        try (Stream<Path> stream = Files.list(target)) {
-            stream.filter(p -> !p.getFileName().toString().startsWith("."))
-                    .forEach(p -> {
-                        try {
-                            boolean isDir = Files.isDirectory(p);
-                            long size = isDir ? 0L : Files.size(p);
-                            long mtime = Files.getLastModifiedTime(p).toMillis();
-                            String rel = root.relativize(p).toString().replace('\\', '/');
-                            out.add(new FsEntry(p.getFileName().toString(), rel, isDir, size, mtime));
-                        } catch (IOException ignored) {
-                            // 跳过无法读取的条目
-                        }
-                    });
-        } catch (IOException e) {
-            throw new ServiceException("读取 Wiki 目录失败：" + e.getMessage());
-        }
-        out.sort(Comparator
-                .comparing(FsEntry::dir).reversed()
-                .thenComparing(e -> e.name().toLowerCase()));
-        return R.ok(out);
+        WikiRootEntity rootEnt = wikiRoots.require(rootCode);
+        wikiPages.ensureSeed(rootEnt.code, SecurityUtils.getLoginUser().getUsername());
+        return R.ok(wikiPages.listTree(rootEnt.code, dir));
     }
 
     @GetMapping("/wiki/raw")
     public org.springframework.http.ResponseEntity<byte[]> wikiRaw(@RequestParam String path,
                                                                     @RequestParam(required = false) String rootCode) {
         SecurityUtils.getLoginUser();
-        Path root = wikiRoot(rootCode);
-        Path file = safeResolve(root, path);
-        if (!Files.isRegularFile(file)) {
-            throw new ServiceException("文件不存在");
+        WikiRootEntity rootEnt = wikiRoots.require(rootCode);
+        String content = wikiPages.readContentOrNull(rootEnt.code, path);
+        if (content == null) {
+            throw new ServiceException("文件不存在：" + path);
         }
-        try {
-            byte[] bytes = Files.readAllBytes(file);
-            String name = file.getFileName().toString().toLowerCase();
-            String ct = name.endsWith(".md") || name.endsWith(".txt")
-                    ? "text/plain; charset=utf-8"
-                    : "application/octet-stream";
-            return org.springframework.http.ResponseEntity.ok()
-                    .header("Content-Type", ct)
-                    .body(bytes);
-        } catch (IOException e) {
-            throw new ServiceException("读取文件失败：" + e.getMessage());
-        }
+        return org.springframework.http.ResponseEntity.ok()
+                .header("Content-Type", "text/plain; charset=utf-8")
+                .body(content.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+    }
+
+    /** 删除 Wiki 页面（管理/纠错用；同步后索引会一并清理） */
+    @DeleteMapping("/wiki/page")
+    public R<Void> wikiPageDelete(@RequestParam String rootCode, @RequestParam String path) {
+        SecurityUtils.getLoginUser();
+        WikiRootEntity rootEnt = wikiRoots.require(rootCode);
+        wikiPages.delete(rootEnt.code, path);
+        return R.ok();
     }
 
     @PostMapping("/wiki/ingest")
@@ -149,48 +125,32 @@ public class LifeWorkspaceController {
                 : String.valueOf(body.get("rootCode")).trim();
         WikiRootEntity rootEnt = wikiRoots.require(rootCode);
         Long spaceId = wikiRoots.ensureSpace(rootEnt, by);
-        Path root = wikiRoots.requirePath(rootEnt);
-        Path scan = "main".equals(subdir) ? root : root.resolve(subdir).normalize();
-        if (!Files.isDirectory(scan)) {
-            throw new ServiceException("Wiki 目录不存在：" + scan.getFileName());
-        }
+        // 页面真源在数据库 pw_wiki_page：main=知识树（排除 raw/log/audit/outputs），raw=仅素材区
+        var pageList = wikiPages.pagesForSync(rootEnt.code, subdir);
         String sourceType = "raw".equals(subdir) ? "raw_sync" : "wiki_sync";
         final int[] ok = {0}, failed = {0}, skipped = {0}, removed = {0};
         List<String> errors = new java.util.concurrent.CopyOnWriteArrayList<>();
         java.util.Set<String> seenPaths = new java.util.HashSet<>();
-        try (Stream<Path> stream = Files.walk(scan)) {
-            List<Path> files = stream.filter(Files::isRegularFile)
-                    .filter(p -> {
-                        String n = p.getFileName().toString().toLowerCase();
-                        return n.endsWith(".md") || n.endsWith(".txt");
-                    })
-                    // main 模式排除辅助目录（原文/日志/反馈/问答沉淀不进检索索引）
-                    .filter(p -> !"main".equals(subdir) || !underAuxDir(root, p))
-                    .toList();
-            for (Path f : files) {
-                String rel = root.relativize(f).toString();
-                seenPaths.add(rel);
-                try {
-                    var outcome = ingest.ingestWikiFile(spaceId, rel, Files.newInputStream(f), by, sourceType, rootEnt.code);
-                    if (outcome.skipped()) skipped[0]++;
-                    else ok[0]++;
-                } catch (Exception e) {
-                    String msg = e.getMessage() == null ? "" : e.getMessage();
-                    if (msg.contains("内容为空")) skipped[0]++;
-                    else {
-                        failed[0]++;
-                        if (errors.size() < 10) errors.add(rel + ": " + abbreviate(msg));
-                    }
+        for (var pg : pageList) {
+            String rel = pg.path;
+            seenPaths.add(rel);
+            try {
+                var outcome = ingest.ingestWikiText(spaceId, rel, pg.content, by, sourceType, rootEnt.code);
+                if (outcome.skipped()) skipped[0]++;
+                else ok[0]++;
+            } catch (Exception e) {
+                String msg = e.getMessage() == null ? "" : e.getMessage();
+                if (msg.contains("内容为空")) skipped[0]++;
+                else {
+                    failed[0]++;
+                    if (errors.size() < 10) errors.add(rel + ": " + abbreviate(msg));
                 }
             }
-        } catch (IOException e) {
-            throw new ServiceException("读取 Wiki 目录失败：" + e.getMessage());
         }
-        // 镜像清理：本次范围（wiki_sync/raw_sync）里磁盘已不存在的文档 → 删除向量与记录
+        // 镜像清理：本根范围内数据库已删除的文档 → 删除向量与记录
         for (var d : documents.findBySpaceIdAndSourceType(spaceId, sourceType)) {
             if (d.wikiRootCode != null && !d.wikiRootCode.equals(rootEnt.code)) continue;
             if (d.wikiRootCode == null && !"personal".equals(rootEnt.code) && sourceType.equals("wiki_sync")) {
-                // 历史无 root code 的文档仅由默认 personal 根清理
                 continue;
             }
             if (!seenPaths.contains(d.fileName)) {
@@ -330,27 +290,19 @@ public class LifeWorkspaceController {
         if (content.isBlank()) throw new ServiceException("内容不能为空");
         String rootCode = body == null || body.get("rootCode") == null ? null
                 : String.valueOf(body.get("rootCode")).trim();
-        Path root = wikiRoot(rootCode);
-        Path dir = root.resolve("outputs").resolve("queries");
-        try {
-            Files.createDirectories(dir);
-        } catch (IOException e) {
-            throw new ServiceException("创建目录失败：" + e.getMessage());
-        }
+        WikiRootEntity rootEnt = wikiRoots.require(rootCode);
         String slug = slugOf(title.isBlank() ? content : title);
         String date = java.time.LocalDate.now().toString();
-        Path file = uniqueFile(dir, date + "-" + slug + ".md");
+        String path = wikiPages.uniquePath(rootEnt.code,
+                "outputs/queries/" + date + "-" + slug + ".md");
         String header = "# " + (title.isBlank() ? firstLine(content) : title) + "\n\n"
                 + "> 沉淀自工作台对话 · " + java.time.LocalDateTime.now()
                         .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + "\n\n";
-        try {
-            Files.writeString(file, header + content.strip() + "\n", java.nio.charset.StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new ServiceException("写入草稿失败：" + e.getMessage());
-        }
+        wikiPages.write(rootEnt.code, path, header + content.strip() + "\n", "draft",
+                loginUser.getUsername(), true);
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("path", root.relativize(file).toString());
-        out.put("rootCode", wikiRoots.require(rootCode).code);
+        out.put("path", path);
+        out.put("rootCode", rootEnt.code);
         out.put("chars", content.length());
         return R.ok(out);
     }
@@ -369,32 +321,23 @@ public class LifeWorkspaceController {
         } catch (NumberFormatException e) {
             throw new ServiceException("flashId 不合法");
         }
+        String by = SecurityUtils.getLoginUser().getUsername();
         var note = flashNotes.findById(flashId).orElseThrow(() -> new ServiceException("闪念不存在"));
         String rootCode = body.get("rootCode") == null ? null : String.valueOf(body.get("rootCode")).trim();
-        Path root = wikiRoot(rootCode);
-        Path dir = root.resolve("raw").resolve("notes");
-        try {
-            Files.createDirectories(dir);
-        } catch (IOException e) {
-            throw new ServiceException("创建目录失败：" + e.getMessage());
-        }
+        WikiRootEntity rootEnt = wikiRoots.require(rootCode);
         String slug = slugOf(note.title == null || note.title.isBlank() ? note.content : note.title);
         String date = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd"));
-        Path file = uniqueFile(dir, date + "-" + slug + ".md");
+        String path = wikiPages.uniquePath(rootEnt.code, "raw/notes/" + date + "-" + slug + ".md");
         StringBuilder sb = new StringBuilder();
         if (note.title != null && !note.title.isBlank()) sb.append("# ").append(note.title.strip()).append("\n\n");
         sb.append("> 提升自闪念/笔记 #").append(note.id)
                 .append(" · ").append(java.time.LocalDateTime.now()
                         .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))).append("\n\n");
         sb.append(note.content == null ? "" : note.content.strip()).append("\n");
-        try {
-            Files.writeString(file, sb.toString(), java.nio.charset.StandardCharsets.UTF_8);
-        } catch (IOException e) {
-            throw new ServiceException("写入失败：" + e.getMessage());
-        }
+        wikiPages.write(rootEnt.code, path, sb.toString(), "promote", by, true);
         Map<String, Object> out = new LinkedHashMap<>();
-        out.put("path", root.relativize(file).toString());
-        out.put("rootCode", wikiRoots.require(rootCode).code);
+        out.put("path", path);
+        out.put("rootCode", rootEnt.code);
         out.put("flashId", note.id);
         return R.ok(out);
     }
@@ -413,23 +356,6 @@ public class LifeWorkspaceController {
         return line.length() > 40 ? line.substring(0, 40) : line;
     }
 
-    /** 同名文件自动加序号 -2、-3…（永不覆盖已有草稿） */
-    private static Path uniqueFile(Path dir, String fileName) {
-        Path f = dir.resolve(fileName);
-        if (!Files.exists(f)) return f;
-        String name = fileName;
-        String ext = "";
-        int dot = fileName.lastIndexOf('.');
-        if (dot > 0) {
-            name = fileName.substring(0, dot);
-            ext = fileName.substring(dot);
-        }
-        for (int i = 2; ; i++) {
-            Path candidate = dir.resolve(name + "-" + i + ext);
-            if (!Files.exists(candidate)) return candidate;
-        }
-    }
-
     /** main 同步时排除的辅助目录名（raw 原文 / 日志 / 反馈 / 问答沉淀） */
     private static final List<String> AUX_DIRS = List.of("raw", "log", "audit", "outputs");
 
@@ -438,20 +364,6 @@ public class LifeWorkspaceController {
             if (AUX_DIRS.contains(part.toString())) return true;
         }
         return false;
-    }
-
-    private Path wikiRoot(String rootCode) {
-        return wikiRoots.requirePath(wikiRoots.require(rootCode));
-    }
-
-    private Path safeResolve(Path root, String rel) {
-        String r = rel == null ? "" : rel.trim();
-        while (r.startsWith("/")) r = r.substring(1);
-        Path p = root.resolve(r).normalize();
-        if (!p.startsWith(root)) {
-            throw new ServiceException("路径越界");
-        }
-        return p;
     }
 
     private static String abbreviate(String s) {

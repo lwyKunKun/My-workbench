@@ -36,16 +36,18 @@ public class KnowledgeGraphService {
     private final AiChatModelResolver chatResolver;
     private final AiUsageService usageService;
     private final WikiRootService wikiRoots;
+    private final WikiPageService wikiPages;
 
     public KnowledgeGraphService(KnowledgeGraphJpa graphs, KnowledgeNodeJpa nodes,
                                  FlashNoteJpa flashNotes, AiChatModelResolver chatResolver,
-                                 AiUsageService usageService, WikiRootService wikiRoots) {
+                                 AiUsageService usageService, WikiRootService wikiRoots, WikiPageService wikiPages) {
         this.graphs = graphs;
         this.nodes = nodes;
         this.flashNotes = flashNotes;
         this.chatResolver = chatResolver;
         this.usageService = usageService;
         this.wikiRoots = wikiRoots;
+        this.wikiPages = wikiPages;
     }
 
     public List<Map<String, Object>> list() {
@@ -151,12 +153,7 @@ public class KnowledgeGraphService {
         if (!StringUtils.hasText(relative)) return false;
         try {
             var ent = wikiRoots.require(rootCode);
-            Path root = wikiRoots.resolvePath(ent.rootPath);
-            if (!Files.isDirectory(root)) return false;
-            String rel = relative.trim().replace('\\', '/');
-            while (rel.startsWith("/")) rel = rel.substring(1);
-            Path file = root.resolve(rel).normalize();
-            return file.startsWith(root) && Files.isRegularFile(file);
+            return wikiPages.readContentOrNull(ent.code, relative) != null;
         } catch (Exception e) {
             return false;
         }
