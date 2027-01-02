@@ -36,6 +36,9 @@ public class KbDocumentEntity {
     /** Wiki 相对路径（用于按路径回读重建索引） */
     @Column(name = "source_path", length = 500)
     public String sourcePath;
+    /** 来自哪个 Wiki 根 code（upload 为空） */
+    @Column(name = "wiki_root_code", length = 32)
+    public String wikiRootCode;
     @Column(name = "error_msg", length = 500)
     public String errorMsg;
     @Column(length = 500)

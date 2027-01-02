@@ -668,6 +668,8 @@ export interface KbCitation {
   fileName?: string
   /** Wiki 同步来源标记：存在即可跳转个人 Wiki 浏览（值为相对路径） */
   wikiPath?: string
+  /** 多 Wiki 根 code */
+  wikiRootCode?: string
   sectionPath?: string
   chunkNo?: string
   content?: string

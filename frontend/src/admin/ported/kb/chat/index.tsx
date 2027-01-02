@@ -13,6 +13,7 @@ import { SidebarTrigger } from '@/admin/components/ui/sidebar'
 import { ModeSwitch } from '@/admin/components/layout/mode-switch'
 import { ThemeSwitch } from '@/admin/components/theme-switch'
 import { ChatComposer } from './components/chat-composer'
+import { listWikiRoots } from '@/admin/pw-api/life'
 import { ChatEmptyState } from './components/chat-empty-state'
 import { ChatMessage } from './components/chat-message'
 import { useKbChat } from './use-kb-chat'
@@ -82,9 +83,18 @@ export function WorkspaceChat() {
         ? '当前模型不支持工具调用，无法开启联网搜索'
         : undefined
   const spaces = spacesQuery.data?.rows ?? []
-  // 默认空间：优先「个人 Wiki」（编译库索引），其次第一个普通空间；
-  // 内部空间(闪念/思维导图)只参与检索合并，不作为默认
+  const wikiRootsQuery = useQuery({
+    queryKey: ['wikiRoots'],
+    queryFn: listWikiRoots,
+    staleTime: 60_000,
+  })
+  const defaultWikiSpaceName =
+    wikiRootsQuery.data?.find((r) => r.isDefault)?.spaceName ||
+    wikiRootsQuery.data?.[0]?.spaceName ||
+    '个人 Wiki'
+  // 默认空间：优先默认 Wiki 根绑定的检索空间，其次第一个普通空间
   const defaultSpace =
+    spaces.find((space) => space.name === defaultWikiSpaceName && (!space.internal || space.internal === '0')) ??
     spaces.find((space) => space.name === '个人 Wiki' && (!space.internal || space.internal === '0')) ??
     spaces.find((space) => !space.internal || space.internal === '0') ??
     spaces[0]

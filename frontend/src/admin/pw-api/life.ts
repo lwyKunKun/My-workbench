@@ -28,16 +28,54 @@ export interface FsEntry {
   modifiedAt: number
 }
 
-export function listWiki(dir = '') {
+/** 多 Wiki 根（编译库实例） */
+export interface WikiRoot {
+  id?: number
+  code: string
+  name: string
+  rootPath: string
+  spaceName: string
+  sortOrder?: number
+  enabled?: string
+  isDefault?: boolean
+  remark?: string
+  resolvedPath?: string
+  pathExists?: boolean
+  spaceId?: number | null
+}
+
+export function listWikiRoots() {
+  return request<WikiRoot[]>({ url: '/life/wiki/roots', method: 'get' })
+}
+
+export function listWikiRootsAll() {
+  return request<WikiRoot[]>({ url: '/life/wiki/roots/all', method: 'get' })
+}
+
+export function addWikiRoot(data: Partial<WikiRoot>) {
+  return request<WikiRoot>({ url: '/life/wiki/roots', method: 'post', data })
+}
+
+export function updateWikiRoot(id: number, data: Partial<WikiRoot>) {
+  return request<WikiRoot>({ url: `/life/wiki/roots/${id}`, method: 'put', data })
+}
+
+export function deleteWikiRoot(id: number) {
+  return request<void>({ url: `/life/wiki/roots/${id}`, method: 'delete' })
+}
+
+export function listWiki(dir = '', rootCode?: string) {
   return request<FsEntry[]>({
     url: '/life/wiki/list',
     method: 'get',
-    params: { dir },
+    params: { dir, rootCode: rootCode || undefined },
   })
 }
 
-export async function fetchWikiRaw(path: string): Promise<Blob> {
-  const res = await fetch(`/life/wiki/raw?path=${encodeURIComponent(path)}`, {
+export async function fetchWikiRaw(path: string, rootCode?: string): Promise<Blob> {
+  const q = new URLSearchParams({ path })
+  if (rootCode) q.set('rootCode', rootCode)
+  const res = await fetch(`/life/wiki/raw?${q}`, {
     headers: authHeaders(),
   })
   if (!res.ok) throw new Error(`读取文件失败(${res.status})`)
@@ -67,10 +105,11 @@ export interface WikiHealth {
   removed?: string
 }
 
-export function wikiHealth() {
-  return request<WikiHealth>({
+export function wikiHealth(rootCode?: string) {
+  return request<WikiHealth & { rootCode?: string; rootName?: string }>({
     url: '/life/wiki/health',
     method: 'get',
+    params: { rootCode: rootCode || undefined },
   })
 }
 
@@ -95,16 +134,17 @@ export interface WikiEvalReport {
 }
 
 /** 对「个人 Wiki」跑黄金评测集（固定问题回归） */
-export function wikiEval() {
+export function wikiEval(rootCode?: string) {
   return request<WikiEvalReport>({
     url: '/life/wiki/eval',
     method: 'post',
+    data: rootCode ? { rootCode } : {},
   })
 }
 
 /** P2 对话沉淀草稿：写入 outputs/queries/YYYY-MM-DD-<slug>.md */
-export function wikiDraft(data: { content: string; title?: string }) {
-  return request<{ path: string; chars: number }>({
+export function wikiDraft(data: { content: string; title?: string; rootCode?: string }) {
+  return request<{ path: string; chars: number; rootCode?: string }>({
     url: '/life/wiki/draft',
     method: 'post',
     data,
@@ -112,19 +152,19 @@ export function wikiDraft(data: { content: string; title?: string }) {
 }
 
 /** P2 闪念提升：闪念原文落进 raw/notes/YYYYMMDD-<slug>.md */
-export function wikiPromoteFlash(flashId: number) {
-  return request<{ path: string; flashId: number }>({
+export function wikiPromoteFlash(flashId: number, rootCode?: string) {
+  return request<{ path: string; flashId: number; rootCode?: string }>({
     url: '/life/wiki/promote-flash',
     method: 'post',
-    data: { flashId },
+    data: { flashId, rootCode },
   })
 }
 
-export function ingestWiki(subdir: 'main' | 'wiki' | 'raw' | 'kb') {
-  return request<WikiIngestResult>({
+export function ingestWiki(subdir: 'main' | 'wiki' | 'raw' | 'kb', rootCode?: string) {
+  return request<WikiIngestResult & { rootCode?: string }>({
     url: '/life/wiki/ingest',
     method: 'post',
-    data: { subdir },
+    data: { subdir, rootCode },
   })
 }
 

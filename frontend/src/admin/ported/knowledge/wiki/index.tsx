@@ -9,9 +9,14 @@ import {
   ingestWiki,
   wikiHealth,
   wikiEval,
+  listWikiRoots,
+  listWikiRootsAll,
+  addWikiRoot,
+  updateWikiRoot,
+  deleteWikiRoot,
   type FsEntry,
+  type WikiRoot,
 } from '@/admin/pw-api/life'
-import { listKbSpaces } from '@/admin/pw-api/kb'
 import { PageShell } from '@/admin/components/layout/page-shell'
 import { Button } from '@/admin/components/ui/button'
 import { Input } from '@/admin/components/ui/input'
@@ -25,43 +30,64 @@ import {
   DialogTitle,
 } from '@/admin/components/ui/dialog'
 import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/admin/components/ui/select'
+import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/admin/components/ui/table'
 
 const ROOT_LABEL = 'wiki-kb'
 
 /**
- * 个人 Wiki（编译库）：浏览 Obsidian Wiki 真源目录 + 同步到检索索引。
- * 默认只同步知识树（main：排除 raw/log/audit/outputs）；raw 原文为高级操作需二次确认。
- * 磁盘是真源，知识库空间「个人 Wiki」只是检索索引。
+ * 个人 Wiki（编译库）：多 Wiki 根浏览 + 同步到各自绑定的检索空间。
+ * 默认只同步知识树（main）；raw 原文为高级操作需二次确认。
  */
 export function WikiPage() {
   const [dir, setDir] = useState('')
   const [keyword, setKeyword] = useState('')
   const [rawConfirmOpen, setRawConfirmOpen] = useState(false)
+  const [rootManageOpen, setRootManageOpen] = useState(false)
   const [searchParams, setSearchParams] = useSearchParams()
+  const [rootCode, setRootCode] = useState<string>(() => searchParams.get('root') || '')
 
-  // 引用跳转深链：?path=<目录>&file=<文件名> → 定位目录并自动打开文件预览
+  const rootsQuery = useQuery({
+    queryKey: ['wikiRoots'],
+    queryFn: listWikiRoots,
+    staleTime: 30_000,
+  })
+  const roots = rootsQuery.data ?? []
+  const activeRoot: WikiRoot | undefined =
+    roots.find((r) => r.code === rootCode) ||
+    roots.find((r) => r.isDefault) ||
+    roots[0]
+  const activeCode = activeRoot?.code || rootCode || 'personal'
+
+  // 深链：?root=&path=&file=
   const deepLinkDone = useRef(false)
   useEffect(() => {
     if (deepLinkDone.current) return
+    const root = searchParams.get('root')
     const path = searchParams.get('path')
     const file = searchParams.get('file')
-    if (path == null && file == null) {
+    if (root == null && path == null && file == null) {
       deepLinkDone.current = true
       return
     }
+    if (root) setRootCode(root)
     if (path) setDir(path)
     deepLinkDone.current = true
     if (file) {
-      // 等 dir 查询返回后拿到条目再打开（blob 预览需要 relPath 等元数据）
       const timer = window.setTimeout(() => {
         const target = (entriesRef.current ?? []).find(
           (e) => !e.dir && e.name === file
         )
         if (target) void openFileRef.current?.(target)
         setSearchParams({}, { replace: true })
-      }, 800)
+      }, 900)
       void timer
     } else {
       setSearchParams({}, { replace: true })
@@ -69,52 +95,60 @@ export function WikiPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
 
+  // 根列表到达后若尚未选中，落到默认根
+  useEffect(() => {
+    if (!rootCode && activeRoot?.code) setRootCode(activeRoot.code)
+  }, [rootCode, activeRoot?.code])
+
   const { data, isLoading } = useQuery({
-    queryKey: ['wikiFiles', dir],
-    queryFn: () => listWiki(dir),
+    queryKey: ['wikiFiles', activeCode, dir],
+    queryFn: () => listWiki(dir, activeCode),
+    enabled: Boolean(activeCode),
   })
 
-  // 「个人 Wiki」空间的同步摘要（remark: syncedAt=...;subdir=...;ingested=...;skipped=...;failed=...）
-  const spacesQuery = useQuery({
-    queryKey: ['kbSpacesForWiki'],
-    queryFn: () => listKbSpaces({ pageNum: 1, pageSize: 50 }),
-    staleTime: 10_000,
-  })
-  // 知识健康：文档数/切片数/失败数 + 最近同步摘要
   const healthQuery = useQuery({
-    queryKey: ['wikiHealth'],
-    queryFn: wikiHealth,
+    queryKey: ['wikiHealth', activeCode],
+    queryFn: () => wikiHealth(activeCode),
     staleTime: 15_000,
+    enabled: Boolean(activeCode),
   })
   const health = healthQuery.data
-  // 黄金评测
   const [evalOpen, setEvalOpen] = useState(false)
   const evalMutation = useMutation({
-    mutationFn: wikiEval,
+    mutationFn: () => wikiEval(activeCode),
     onSuccess: () => void healthQuery.refetch(),
   })
-  const wikiSpace = (spacesQuery.data?.rows ?? []).find((s) => s.name === '个人 Wiki')
-  const syncInfo = useMemo(() => parseSyncRemark(wikiSpace?.remark), [wikiSpace?.remark])
+  const syncInfo = useMemo(
+    () => parseSyncRemark(
+      health?.syncedAt
+        ? `syncedAt=${health.syncedAt};subdir=${health.subdir ?? ''};ingested=${health.ingested ?? ''};skipped=${health.skipped ?? ''};failed=${health.failed ?? ''};removed=${health.removed ?? ''}`
+        : undefined
+    ),
+    [health]
+  )
 
-  const onSynced = (res: { ingested: number; skipped: number; failed: number; errors: string[] }, label: string) => {
+  const onSynced = (res: { ingested: number; skipped: number; failed: number; errors: string[]; removed?: number }, label: string) => {
     if (res.failed > 0) {
       toast.warning(
         `同步完成：新增 ${res.ingested}，跳过 ${res.skipped}，失败 ${res.failed}` +
           (res.errors.length ? `；首个失败：${res.errors[0]}` : '')
       )
     } else {
-      toast.success(`已同步到检索索引（${label}）：新增 ${res.ingested}，跳过 ${res.skipped}`)
+      toast.success(
+        `已同步到检索索引（${label}）：新增 ${res.ingested}，跳过 ${res.skipped}` +
+          (res.removed ? `，清理 ${res.removed}` : '')
+      )
     }
-    void spacesQuery.refetch()
     void healthQuery.refetch()
+    void rootsQuery.refetch()
   }
 
   const mainSync = useMutation({
-    mutationFn: () => ingestWiki('main'),
+    mutationFn: () => ingestWiki('main', activeCode),
     onSuccess: (res) => onSynced(res, '知识树'),
   })
   const rawSync = useMutation({
-    mutationFn: () => ingestWiki('raw'),
+    mutationFn: () => ingestWiki('raw', activeCode),
     onSuccess: (res) => onSynced(res, 'raw 原文'),
   })
 
@@ -147,7 +181,7 @@ export function WikiPage() {
 
   const openFile = async (entry: FsEntry) => {
     try {
-      const blob = await fetchWikiRaw(entry.relPath)
+      const blob = await fetchWikiRaw(entry.relPath, activeCode)
       const url = URL.createObjectURL(blob)
       window.open(url, '_blank')
       setTimeout(() => URL.revokeObjectURL(url), 60_000)
@@ -161,22 +195,53 @@ export function WikiPage() {
   return (
     <PageShell
       title='个人 Wiki（编译库）'
-      description='Obsidian 知识真源：在这里浏览与整理；同步后可在工作台对话中检索（检索库空间「个人 Wiki」）'
+      description={
+        activeRoot
+          ? `真源「${activeRoot.name}」· 检索空间「${activeRoot.spaceName}」· 多根互不混库`
+          : 'Obsidian 知识真源：多 Wiki 根各自同步到独立检索空间'
+      }
       actions={
-        <div className='flex items-center gap-2'>
+        <div className='flex flex-wrap items-center gap-2'>
+          <Select
+            value={activeCode}
+            onValueChange={(v) => {
+              setRootCode(v)
+              setDir('')
+            }}
+          >
+            <SelectTrigger className='h-8 w-[160px] text-xs'>
+              <SelectValue placeholder='选择 Wiki 根' />
+            </SelectTrigger>
+            <SelectContent>
+              {roots.map((r) => (
+                <SelectItem key={r.code} value={r.code}>
+                  {r.name}
+                  {r.isDefault ? ' · 默认' : ''}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            variant='outline'
+            size='sm'
+            className='h-8 text-xs'
+            onClick={() => setRootManageOpen(true)}
+          >
+            管理根…
+          </Button>
           <div className='relative'>
             <Search className='absolute start-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground' />
             <Input
               value={keyword}
               onChange={(e) => setKeyword(e.target.value)}
               placeholder='搜索当前目录…'
-              className='w-52 pl-8'
+              className='h-8 w-44 pl-8 text-xs'
             />
           </div>
           <Button
             size='sm'
             disabled={mainSync.isPending}
-            title='把整个知识树（排除 raw/log/audit/outputs）同步到检索索引'
+            title='把整个知识树（排除 raw/log/audit/outputs）同步到本根绑定的检索空间'
             onClick={() => mainSync.mutate()}
           >
             {mainSync.isPending ? (
@@ -231,7 +296,7 @@ export function WikiPage() {
             title='用固定问题集对「个人 Wiki」检索做回归评测'
             onClick={() => {
               setEvalOpen(true)
-              if (!evalMutation.data) evalMutation.mutate()
+              evalMutation.mutate()
             }}
           >
             {evalMutation.isPending ? (
@@ -265,7 +330,7 @@ export function WikiPage() {
             <span>尚未同步过。点击右上角「同步到检索索引」后，对话即可检索 Wiki 内容。</span>
           )}
           <span className='ml-auto'>
-            磁盘为真源 · 索引在知识库空间「个人 Wiki」
+            {`磁盘为真源 · 索引空间「${activeRoot?.spaceName ?? '—'}」`}
           </span>
         </div>
 
@@ -431,6 +496,12 @@ export function WikiPage() {
         </DialogContent>
       </Dialog>
 
+      <WikiRootsManageDialog
+        open={rootManageOpen}
+        onOpenChange={setRootManageOpen}
+        onChanged={() => void rootsQuery.refetch()}
+      />
+
       <ConfirmDialog
         open={rawConfirmOpen}
         onOpenChange={setRawConfirmOpen}
@@ -470,4 +541,187 @@ function fmtTime(ts: number): string {
   const d = new Date(ts)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+
+/** 简易多 Wiki 根管理：新增 / 改路径 / 设默认 / 删除 */
+function WikiRootsManageDialog({
+  open,
+  onOpenChange,
+  onChanged,
+}: {
+  open: boolean
+  onOpenChange: (o: boolean) => void
+  onChanged: () => void
+}) {
+  const allQuery = useQuery({
+    queryKey: ['wikiRootsAll'],
+    queryFn: listWikiRootsAll,
+    enabled: open,
+  })
+  const [form, setForm] = useState({
+    code: '',
+    name: '',
+    rootPath: '',
+    spaceName: '',
+  })
+  const saveMut = useMutation({
+    mutationFn: async () => {
+      if (!form.code.trim() || !form.name.trim() || !form.rootPath.trim()) {
+        throw new Error('code / 名称 / 路径必填')
+      }
+      return addWikiRoot({
+        code: form.code.trim(),
+        name: form.name.trim(),
+        rootPath: form.rootPath.trim(),
+        spaceName: form.spaceName.trim() || form.name.trim(),
+        enabled: '0',
+        isDefault: false,
+        sortOrder: 10,
+      })
+    },
+    onSuccess: () => {
+      toast.success('已新增 Wiki 根')
+      setForm({ code: '', name: '', rootPath: '', spaceName: '' })
+      void allQuery.refetch()
+      onChanged()
+    },
+    onError: (e: Error) => toast.error(e.message || '新增失败'),
+  })
+  const patchMut = useMutation({
+    mutationFn: (vars: { id: number; data: Partial<WikiRoot> }) =>
+      updateWikiRoot(vars.id, vars.data),
+    onSuccess: () => {
+      toast.success('已更新')
+      void allQuery.refetch()
+      onChanged()
+    },
+  })
+  const delMut = useMutation({
+    mutationFn: (id: number) => deleteWikiRoot(id),
+    onSuccess: () => {
+      toast.success('已删除')
+      void allQuery.refetch()
+      onChanged()
+    },
+  })
+  const rows = allQuery.data ?? []
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className='max-h-[85svh] overflow-y-auto sm:max-w-2xl'>
+        <DialogHeader>
+          <DialogTitle>管理 Wiki 根</DialogTitle>
+          <DialogDescription>
+            每个根对应独立磁盘目录与检索空间，互不混库。code 创建后请保持稳定（工具/深链会用到）。
+          </DialogDescription>
+        </DialogHeader>
+        <div className='space-y-3'>
+          {rows.map((r) => (
+            <div
+              key={r.code}
+              className='rounded-lg border p-3 text-xs space-y-2'
+            >
+              <div className='flex flex-wrap items-center gap-2'>
+                <span className='font-semibold text-foreground'>{r.name}</span>
+                <Badge variant='outline' className='font-mono'>
+                  {r.code}
+                </Badge>
+                {r.isDefault && <Badge>默认</Badge>}
+                {r.pathExists === false && (
+                  <Badge variant='outline' className='text-destructive'>
+                    路径不存在
+                  </Badge>
+                )}
+                <span className='text-muted-foreground'>
+                  空间 · {r.spaceName}
+                  {r.spaceId != null ? ` (#${r.spaceId})` : '（未创建）'}
+                </span>
+              </div>
+              <Input
+                className='h-8 font-mono text-[11px]'
+                defaultValue={r.rootPath}
+                onBlur={(e) => {
+                  const v = e.target.value.trim()
+                  if (v && v !== r.rootPath && r.id != null) {
+                    patchMut.mutate({
+                      id: r.id,
+                      data: { ...r, rootPath: v },
+                    })
+                  }
+                }}
+              />
+              <div className='flex flex-wrap gap-2'>
+                {!r.isDefault && r.id != null && (
+                  <Button
+                    size='sm'
+                    variant='outline'
+                    className='h-7 text-xs'
+                    onClick={() =>
+                      patchMut.mutate({
+                        id: r.id!,
+                        data: { ...r, isDefault: true },
+                      })
+                    }
+                  >
+                    设为默认
+                  </Button>
+                )}
+                {r.id != null && !r.isDefault && (
+                  <Button
+                    size='sm'
+                    variant='ghost'
+                    className='h-7 text-xs text-destructive'
+                    onClick={() => delMut.mutate(r.id!)}
+                  >
+                    删除
+                  </Button>
+                )}
+              </div>
+            </div>
+          ))}
+
+          <div className='rounded-lg border border-dashed p-3 space-y-2'>
+            <p className='text-sm font-medium'>新增 Wiki 根</p>
+            <div className='grid gap-2 sm:grid-cols-2'>
+              <Input
+                placeholder='code（如 investing）'
+                className='h-8 font-mono text-xs'
+                value={form.code}
+                onChange={(e) => setForm((f) => ({ ...f, code: e.target.value }))}
+              />
+              <Input
+                placeholder='显示名（如 投资 Wiki）'
+                className='h-8 text-xs'
+                value={form.name}
+                onChange={(e) => setForm((f) => ({ ...f, name: e.target.value }))}
+              />
+              <Input
+                placeholder='磁盘路径（~/Documents/...）'
+                className='h-8 font-mono text-xs sm:col-span-2'
+                value={form.rootPath}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, rootPath: e.target.value }))
+                }
+              />
+              <Input
+                placeholder='检索空间名（默认=显示名）'
+                className='h-8 text-xs sm:col-span-2'
+                value={form.spaceName}
+                onChange={(e) =>
+                  setForm((f) => ({ ...f, spaceName: e.target.value }))
+                }
+              />
+            </div>
+            <Button
+              size='sm'
+              disabled={saveMut.isPending}
+              onClick={() => saveMut.mutate()}
+            >
+              {saveMut.isPending ? '提交中…' : '新增'}
+            </Button>
+          </div>
+        </div>
+      </DialogContent>
+    </Dialog>
+  )
 }

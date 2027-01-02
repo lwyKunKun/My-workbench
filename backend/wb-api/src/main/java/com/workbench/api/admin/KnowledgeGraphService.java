@@ -11,7 +11,6 @@ import com.workbench.infra.m4.KnowledgeGraphJpa;
 import com.workbench.infra.m4.KnowledgeNodeEntity;
 import com.workbench.infra.m4.KnowledgeNodeJpa;
 import org.springframework.ai.chat.client.ChatClient;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -36,18 +35,17 @@ public class KnowledgeGraphService {
     private final FlashNoteJpa flashNotes;
     private final AiChatModelResolver chatResolver;
     private final AiUsageService usageService;
-    private final String wikiRootConfig;
+    private final WikiRootService wikiRoots;
 
     public KnowledgeGraphService(KnowledgeGraphJpa graphs, KnowledgeNodeJpa nodes,
                                  FlashNoteJpa flashNotes, AiChatModelResolver chatResolver,
-                                 AiUsageService usageService,
-                                 @Value("${workbench.wiki-root:}") String wikiRootConfig) {
+                                 AiUsageService usageService, WikiRootService wikiRoots) {
         this.graphs = graphs;
         this.nodes = nodes;
         this.flashNotes = flashNotes;
         this.chatResolver = chatResolver;
         this.usageService = usageService;
-        this.wikiRootConfig = wikiRootConfig == null ? "" : wikiRootConfig.trim();
+        this.wikiRoots = wikiRoots;
     }
 
     public List<Map<String, Object>> list() {
@@ -129,7 +127,8 @@ public class KnowledgeGraphService {
             m.put("noteMode", StringUtils.hasText(n.noteMode) ? n.noteMode : "INLINE");
             m.put("linkedNoteId", n.linkedNoteId);
             m.put("wikiPath", StringUtils.hasText(n.wikiPath) ? n.wikiPath : null);
-            m.put("wikiPathExists", StringUtils.hasText(n.wikiPath) && wikiFileExists(n.wikiPath));
+            m.put("wikiRootCode", StringUtils.hasText(n.wikiRootCode) ? n.wikiRootCode : null);
+            m.put("wikiPathExists", StringUtils.hasText(n.wikiPath) && wikiFileExists(n.wikiRootCode, n.wikiPath));
             m.put("remark", n.remark);
             m.put("createTime", n.createTime);
             m.put("updateTime", n.updateTime);
@@ -148,10 +147,12 @@ public class KnowledgeGraphService {
     }
 
     /** 相对 Wiki 根路径是否存在（越界/未配置均视为不存在） */
-    private boolean wikiFileExists(String relative) {
-        Path root = wikiRootOrNull();
-        if (root == null || !StringUtils.hasText(relative)) return false;
+    private boolean wikiFileExists(String rootCode, String relative) {
+        if (!StringUtils.hasText(relative)) return false;
         try {
+            var ent = wikiRoots.require(rootCode);
+            Path root = wikiRoots.resolvePath(ent.rootPath);
+            if (!Files.isDirectory(root)) return false;
             String rel = relative.trim().replace('\\', '/');
             while (rel.startsWith("/")) rel = rel.substring(1);
             Path file = root.resolve(rel).normalize();
@@ -159,14 +160,6 @@ public class KnowledgeGraphService {
         } catch (Exception e) {
             return false;
         }
-    }
-
-    private Path wikiRootOrNull() {
-        if (!StringUtils.hasText(wikiRootConfig)) return null;
-        String pr = wikiRootConfig;
-        if (pr.startsWith("~")) pr = System.getProperty("user.home") + pr.substring(1);
-        Path root = Path.of(pr).normalize();
-        return Files.isDirectory(root) ? root : null;
     }
 
     @Transactional
@@ -292,6 +285,16 @@ public class KnowledgeGraphService {
                 if (rel.contains("..")) throw new ServiceException("Wiki 路径不能包含 ..");
                 if (rel.length() > 500) throw new ServiceException("Wiki 路径过长");
                 db.wikiPath = rel;
+            }
+        }
+        if (body.containsKey("wikiRootCode")) {
+            Object rc = body.get("wikiRootCode");
+            if (rc == null || !StringUtils.hasText(String.valueOf(rc))) {
+                db.wikiRootCode = null;
+            } else {
+                String code = String.valueOf(rc).trim();
+                wikiRoots.require(code); // 校验存在
+                db.wikiRootCode = code;
             }
         }
     }

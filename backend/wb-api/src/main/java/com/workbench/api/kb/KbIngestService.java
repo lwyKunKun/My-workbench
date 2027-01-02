@@ -55,14 +55,15 @@ public class KbIngestService {
         if (!StringUtils.hasText(content.strip())) {
             throw new ServiceException("文件内容为空或不是 UTF-8 文本（一期仅支持 md/txt）");
         }
-        return doIngest(space, fileName, bytes.length, sha256(bytes), null, content, createBy, "upload", null);
+        return doIngest(space, fileName, bytes.length, sha256(bytes), null, content, createBy, "upload", null, null);
     }
 
     /** Wiki 同步摄取结果：skipped=true 表示同空间同 hash 已存在（增量跳过，未重新 embedding） */
     public record WikiIngestOutcome(KbDocumentEntity doc, boolean skipped) {}
 
     /** Wiki 同步摄取：带来源标记（sourceType=wiki_sync/raw_sync），fileName 即相对路径；同 hash 幂等跳过 */
-    public WikiIngestOutcome ingestWikiFile(Long spaceId, String relPath, InputStream in, String createBy, String sourceType) {
+    public WikiIngestOutcome ingestWikiFile(Long spaceId, String relPath, InputStream in, String createBy,
+                                              String sourceType, String wikiRootCode) {
         KbSpaceEntity space = requireSpace(spaceId);
         byte[] bytes = readAll(in);
         String content = new String(bytes, StandardCharsets.UTF_8);
@@ -76,7 +77,7 @@ public class KbIngestService {
             return new WikiIngestOutcome(dup, true);
         }
         return new WikiIngestOutcome(
-                doIngest(space, relPath, bytes.length, hash, null, content, createBy, sourceType, relPath),
+                doIngest(space, relPath, bytes.length, hash, null, content, createBy, sourceType, relPath, wikiRootCode),
                 false);
     }
 
@@ -85,12 +86,12 @@ public class KbIngestService {
         KbSpaceEntity space = requireSpace(spaceId);
         if (!StringUtils.hasText(content)) throw new ServiceException("内容不能为空");
         byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
-        return doIngest(space, fileName, bytes.length, sha256(bytes), null, content, createBy, "upload", null);
+        return doIngest(space, fileName, bytes.length, sha256(bytes), null, content, createBy, "upload", null, null);
     }
 
     private KbDocumentEntity doIngest(KbSpaceEntity space, String fileName, long size,
                                       String hash, Long ossId, String content, String createBy,
-                                      String sourceType, String sourcePath) {
+                                      String sourceType, String sourcePath, String wikiRootCode) {
         String safeName = StringUtils.hasText(fileName) ? fileName.trim() : "未命名.txt";
         // 同空间同 hash → 覆盖更新（删旧向量与旧行）
         KbDocumentEntity dup = documents.findBySpaceIdAndFileHash(space.id, hash).orElse(null);
@@ -116,6 +117,7 @@ public class KbIngestService {
         doc.ingestStatus = "processing";
         doc.sourceType = StringUtils.hasText(sourceType) ? sourceType : "upload";
         doc.sourcePath = sourcePath;
+        doc.wikiRootCode = StringUtils.hasText(wikiRootCode) ? wikiRootCode : null;
         doc.createBy = createBy;
         doc.createTime = Instant.now();
         documents.save(doc);
@@ -225,9 +227,15 @@ public class KbIngestService {
 
     /** 从 workbench.wiki-root 读相对路径文件；越界或不存在返回 null */
     private String readWikiFile(String relative) {
-        if (!StringUtils.hasText(wikiRootConfig) || !StringUtils.hasText(relative)) return null;
+        return readWikiFile(relative, null);
+    }
+
+    /** rootPathOverride 非空时用该根；否则回落 env wiki-root */
+    public String readWikiFile(String relative, String rootPathOverride) {
+        if (!StringUtils.hasText(relative)) return null;
         try {
-            String rootStr = wikiRootConfig;
+            String rootStr = StringUtils.hasText(rootPathOverride) ? rootPathOverride : wikiRootConfig;
+            if (!StringUtils.hasText(rootStr)) return null;
             if (rootStr.startsWith("~")) {
                 rootStr = System.getProperty("user.home") + rootStr.substring(1);
             }

@@ -1,5 +1,7 @@
 package com.workbench.api.kb;
 
+import com.workbench.api.admin.WikiRootService;
+
 import com.workbench.api.ai.AiCatalog.AiFeature;
 import com.workbench.common.exception.ServiceException;
 import org.slf4j.Logger;
@@ -29,6 +31,7 @@ public class KbChatController {
 
     private final KbVectorService vectors;
     private final com.workbench.infra.kb.KbSpaceJpa spaces;
+    private final WikiRootService wikiRoots;
     private final AiChatModelResolver chatResolver;
     private final WebSearchTool webSearchTool;
     private final KbSkillLoaderTool skillLoaderTool;
@@ -38,7 +41,7 @@ public class KbChatController {
     private final com.workbench.api.admin.AiUsageService usageService;
     private final RagProperties ragProperties;
 
-    public KbChatController(KbVectorService vectors, com.workbench.infra.kb.KbSpaceJpa spaces,
+    public KbChatController(KbVectorService vectors, com.workbench.infra.kb.KbSpaceJpa spaces, WikiRootService wikiRoots,
                             AiChatModelResolver chatResolver,
                             WebSearchTool webSearchTool, KbSkillLoaderTool skillLoaderTool,
                             KbSkillRegistry skillRegistry, KbWikiTool wikiTool,
@@ -47,6 +50,7 @@ public class KbChatController {
                             RagProperties ragProperties) {
         this.vectors = vectors;
         this.spaces = spaces;
+        this.wikiRoots = wikiRoots;
         this.chatResolver = chatResolver;
         this.webSearchTool = webSearchTool;
         this.skillLoaderTool = skillLoaderTool;
@@ -112,11 +116,12 @@ public class KbChatController {
             c.put("chunkNo", String.valueOf(meta.getOrDefault("chunk_no", "")));
             c.put("sectionPath", "");
             c.put("spaceId", String.valueOf(meta.getOrDefault("kb_space_id", "")));
-            // Wiki 同步来源标记：命中「个人 Wiki」空间时下发 wikiPath，前端据此渲染跳转徽标
-            if (wikiSpaceId() != null
-                    && String.valueOf(wikiSpaceId()).equals(String.valueOf(meta.getOrDefault("kb_space_id", "")))
-                    && fn != null && !fn.isBlank()) {
+            // Wiki 同步来源：任意 Wiki 根绑定空间都下发 wikiPath + wikiRootCode
+            String spaceIdStr = String.valueOf(meta.getOrDefault("kb_space_id", ""));
+            String rootCode = wikiRootCodeForSpace(spaceIdStr);
+            if (rootCode != null && fn != null && !fn.isBlank()) {
                 c.put("wikiPath", fn);
+                c.put("wikiRootCode", rootCode);
             }
             c.put("content", abbreviate(d.getText(), 200));
             c.put("snippet", abbreviate(d.getText(), 160));
@@ -159,9 +164,9 @@ public class KbChatController {
             system.append("\n你可以调用 add_task / list_open_tasks / complete_task 管理用户的待办任务")
                     .append("（与「待办」工作台、后台任务管理同步）。用户要记事、列待办、勾完成时优先用工具，不要只口头答应。");
             // LLM-wiki 文件工具：配合 llm_wiki Skill 做编译/查询/整理；未配置 wiki-root 时工具会返回引导文本
-            system.append("\n你也可以调用 list_wiki / read_wiki / write_wiki / move_audit 直接操作用户的个人 Wiki")
-                    .append("（磁盘真源，限 Wiki 根目录内；raw/ 只读）。当用户要「编译进 Wiki / 整理 Wiki / 处理 Wiki 反馈」")
-                    .append("时先加载对应 Skill 再用这些工具落实修改。");
+            system.append("\n你也可以调用 list_wiki / read_wiki / write_wiki / move_audit 操作 Wiki 磁盘真源")
+                    .append("（可传 rootCode 选择根，默认根；raw/ 只读）。多 Wiki 根互不混库。")
+                    .append("用户要「编译进 Wiki / 整理 Wiki」时先 load_skill 再用工具落盘。");
         }
         String historyBlock = historyBlock(body.history());
         String promptText = context.isEmpty()
@@ -231,11 +236,26 @@ public class KbChatController {
         return emitter;
     }
 
-    /** 「个人 Wiki」空间 id（编译库索引；未创建时返回 null） */
-    private Long wikiSpaceId() {
-        for (var sp : spaces.findAll()) {
-            if ("个人 Wiki".equals(sp.name)) return sp.id;
-        }
+    /** 若 spaceId 属于某个 Wiki 根绑定空间，返回 root code */
+    private String wikiRootCodeForSpace(String spaceIdStr) {
+        if (spaceIdStr == null || spaceIdStr.isBlank() || "null".equals(spaceIdStr)) return null;
+        try {
+            for (var vo : wikiRoots.listEnabled()) {
+                Object sid = vo.get("spaceId");
+                if (sid != null && spaceIdStr.equals(String.valueOf(sid))) {
+                    return String.valueOf(vo.get("code"));
+                }
+                // 空间尚未 ensure 时按 name 匹配
+                Object sname = vo.get("spaceName");
+                if (sname != null) {
+                    for (var sp : spaces.findAll()) {
+                        if (sname.equals(sp.name) && spaceIdStr.equals(String.valueOf(sp.id))) {
+                            return String.valueOf(vo.get("code"));
+                        }
+                    }
+                }
+            }
+        } catch (Exception ignored) {}
         return null;
     }
 

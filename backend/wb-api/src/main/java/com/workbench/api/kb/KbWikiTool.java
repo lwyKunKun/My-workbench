@@ -4,7 +4,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.tool.annotation.Tool;
 import org.springframework.ai.tool.annotation.ToolParam;
-import org.springframework.beans.factory.annotation.Value;
+import com.workbench.api.admin.WikiRootService;
+import com.workbench.infra.kb.WikiRootEntity;
 import org.springframework.stereotype.Component;
 import org.springframework.util.StringUtils;
 
@@ -22,51 +23,41 @@ import java.util.List;
 import java.util.stream.Stream;
 
 /**
- * LLM-wiki 文件工具（主对话可用，对齐 llm_wiki Skill 的两层约定）：
- * 所有路径都限制在 workbench.wiki-root 内，raw/ 只读；
- * 可写范围：wiki/、outputs/、log/、audit/、CLAUDE.md；
- * audit 反馈处理用 move_audit 移入 audit/resolved/（不提供删除）。
- * 工具方法不抛异常，失败返回友好文本让模型降级。
+ * LLM-wiki 文件工具（主对话可用）：路径限制在指定 Wiki 根内，raw/ 只读。
+ * rootCode 可选，默认走 is_default 根。
  */
 @Component
 public class KbWikiTool {
 
     private static final Logger log = LoggerFactory.getLogger(KbWikiTool.class);
 
-    /** 允许写入的前缀（相对 wiki-root，正斜杠） */
-    private static final List<String> WRITABLE_PREFIXES = List.of("wiki/", "outputs/", "log/", "audit/");
-    /** 允许写入的根级文件 */
-    private static final List<String> WRITABLE_ROOT_FILES = List.of("CLAUDE.md");
-    /** 单次读取返回上限（字符） */
+    private static final List<String> WRITABLE_PREFIXES = List.of("wiki/", "outputs/", "log/", "audit/",
+            "personal-growth/", "ai-tools/", "investing/");
+    private static final List<String> WRITABLE_ROOT_FILES = List.of("CLAUDE.md", "index.md");
     private static final int READ_LIMIT = 24_000;
-    /** 单次列目录上限（条目） */
     private static final int LIST_LIMIT = 200;
 
-    private final String wikiRootConfig;
+    private final WikiRootService wikiRoots;
 
-    public KbWikiTool(@Value("${workbench.wiki-root:}") String wikiRootConfig) {
-        this.wikiRootConfig = wikiRootConfig == null ? "" : wikiRootConfig.trim();
+    public KbWikiTool(WikiRootService wikiRoots) {
+        this.wikiRoots = wikiRoots;
     }
 
-    // ---------- 路径解析与安全 ----------
-
-    private record RootOrError(Path root, String error) {
+    private record RootOrError(Path root, String code, String error) {
         boolean ok() { return error == null; }
     }
 
-    private RootOrError root() {
-        if (wikiRootConfig.isBlank()) {
-            return new RootOrError(null, "未配置 workbench.wiki-root（WB_WIKI_ROOT），Wiki 文件工具不可用。请先在部署环境配置 Wiki 根目录。");
+    private RootOrError root(String rootCode) {
+        try {
+            WikiRootEntity ent = wikiRoots.require(rootCode);
+            Path root = wikiRoots.resolvePath(ent.rootPath);
+            if (!Files.isDirectory(root)) {
+                return new RootOrError(null, ent.code, "Wiki 根目录不存在：" + root + "（code=" + ent.code + "）。请先创建目录结构。");
+            }
+            return new RootOrError(root, ent.code, null);
+        } catch (Exception e) {
+            return new RootOrError(null, null, e.getMessage() == null ? "Wiki 根不可用" : e.getMessage());
         }
-        String p = wikiRootConfig;
-        if (p.startsWith("~")) {
-            p = System.getProperty("user.home") + p.substring(1);
-        }
-        Path root = Path.of(p).normalize();
-        if (!Files.isDirectory(root)) {
-            return new RootOrError(null, "Wiki 根目录不存在：" + root + "。请先在 Obsidian 建立 llm-wiki 目录结构（CLAUDE.md / raw/ / wiki/ 等）。");
-        }
-        return new RootOrError(root, null);
     }
 
     /** 相对路径 → root 下绝对路径；越界/非法返回 null（errMsg 非空时优先返回错误文本） */
@@ -110,10 +101,11 @@ public class KbWikiTool {
             列出个人 Wiki 根目录下某个子目录的内容（文件与子目录名、大小、修改时间）。
             path 传空或 "." 列根目录。用于编译/查询前了解 Wiki 结构，如列 wiki/、raw/articles/。""")
     public String listWiki(
-            @ToolParam(description = "相对于 Wiki 根目录的路径，如 wiki/concepts；空或 . 表示根目录", required = false) String path) {
+            @ToolParam(description = "相对于 Wiki 根目录的路径，如 wiki/concepts；空或 . 表示根目录", required = false) String path,
+            @ToolParam(description = "Wiki 根 code（如 personal）；可空，默认根", required = false) String rootCode) {
         try {
             StringBuilder err = new StringBuilder();
-            RootOrError r = root();
+            RootOrError r = root(rootCode);
             Path dir = resolve(r, path == null || path.isBlank() ? "." : path, false, err);
             if (dir == null) return err.toString();
             if (!Files.isDirectory(dir)) return "该路径不是目录：" + path;
@@ -157,10 +149,11 @@ public class KbWikiTool {
             读取个人 Wiki 中的一个 Markdown/文本文件全文（超长会截断）。
             用于读 CLAUDE.md、wiki/index.md、既有概念页、raw 素材与 audit 反馈。""")
     public String readWiki(
-            @ToolParam(description = "相对于 Wiki 根目录的文件路径，如 wiki/index.md", required = true) String path) {
+            @ToolParam(description = "相对于 Wiki 根目录的文件路径，如 wiki/index.md 或 index.md", required = true) String path,
+            @ToolParam(description = "Wiki 根 code；可空，默认根", required = false) String rootCode) {
         try {
             StringBuilder err = new StringBuilder();
-            RootOrError r = root();
+            RootOrError r = root(rootCode);
             Path file = resolve(r, path, false, err);
             if (file == null) return err.toString();
             if (!Files.isRegularFile(file)) return "文件不存在：" + path;
@@ -184,11 +177,12 @@ public class KbWikiTool {
             raw/ 只读不可覆盖。content 为完整文件内容（Markdown）。追加 log 用今天日期文件 log/YYYYMMDD.md，
             先 read_wiki 读旧内容再拼接新条目后整体写回。""")
     public String writeWiki(
-            @ToolParam(description = "相对于 Wiki 根目录的目标路径，如 wiki/concepts/Foo.md、log/20270101.md", required = true) String path,
-            @ToolParam(description = "完整文件内容（UTF-8 Markdown 文本）", required = true) String content) {
+            @ToolParam(description = "相对于 Wiki 根目录的目标路径，如 concepts/Foo.md、log/20270101.md", required = true) String path,
+            @ToolParam(description = "完整文件内容（UTF-8 Markdown 文本）", required = true) String content,
+            @ToolParam(description = "Wiki 根 code；可空，默认根", required = false) String rootCode) {
         try {
             StringBuilder err = new StringBuilder();
-            RootOrError r = root();
+            RootOrError r = root(rootCode);
             Path file = resolve(r, path, true, err);
             if (file == null) return err.toString();
             if (!StringUtils.hasText(content)) return "内容不能为空（如需清空文件请改为给出最小占位内容或删除页面的 compile 方案）。";
@@ -212,10 +206,11 @@ public class KbWikiTool {
             仅允许 audit/ 开头且目标位于 audit/resolved/ 内。处理 audit op 的收尾动作。""")
     public String moveAudit(
             @ToolParam(description = "audit/ 下的源文件路径，如 audit/20270101-093000-foo.md", required = true) String from,
-            @ToolParam(description = "目标路径，必须是 audit/resolved/ 下的同名文件", required = true) String to) {
+            @ToolParam(description = "目标路径，必须是 audit/resolved/ 下的同名文件", required = true) String to,
+            @ToolParam(description = "Wiki 根 code；可空，默认根", required = false) String rootCode) {
         try {
             StringBuilder err = new StringBuilder();
-            RootOrError r = root();
+            RootOrError r = root(rootCode);
             Path src = resolve(r, from, false, err);
             if (src == null) return err.toString();
             Path dst = resolve(r, to, true, err);

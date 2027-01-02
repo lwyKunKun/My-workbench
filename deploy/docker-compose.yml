@@ -61,7 +61,9 @@ services:
       WB_OSS_ROOT: ${HOME}/Documents/workbench-oss
       # 个人 Wiki（llm-wiki）磁盘真源：浏览/入库/对话文件工具共用；目录挂载来自上方 ~/Documents
       WB_WIKI_ROOT: ${HOME}/Documents/Obsidian Vault/03-LLM-wiki
-      # 股票工作台数据目录（快照/报告归档落盘命名卷，重启不丢）
+      # 多 Wiki 根路径里的 ~ 展开用宿主机 home（容器 user.home 常为 /root）
+      HOST_HOME: ${HOME}
+      WORKBENCH_HOST_HOME: ${HOME}      # 股票工作台数据目录（快照/报告归档落盘命名卷，重启不丢）
       WB_STOCK_DATA_DIR: /app/stock-data
       TZ: Asia/Shanghai
     ports:

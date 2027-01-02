@@ -5,7 +5,7 @@ import com.workbench.common.core.R;
 import com.workbench.common.exception.ServiceException;
 import com.workbench.infra.kb.KbSpaceEntity;
 import com.workbench.infra.kb.KbSpaceJpa;
-import org.springframework.beans.factory.annotation.Value;
+import com.workbench.infra.kb.WikiRootEntity;
 import org.springframework.web.bind.annotation.*;
 
 import java.io.IOException;
@@ -20,39 +20,71 @@ import java.util.stream.Stream;
 
 /**
  * 工作台「生活 / 知识」BFF（Sa-Token 登录）：
- * 个人 Wiki 目录浏览 + ingest 到固定 kb_space。
+ * 多 Wiki 根浏览 + ingest 到各根绑定的 kb_space。
  * 阅读书架见 ReadingController；物业费见 OSS + property-fees 页。
  */
 @RestController
 @RequestMapping("/life")
 public class LifeWorkspaceController {
 
-    private static final String WIKI_SPACE_NAME = "个人 Wiki";
-
     private final KbIngestService ingest;
     private final com.workbench.infra.kb.KbDocumentJpa documents;
     private final com.workbench.infra.m4.FlashNoteJpa flashNotes;
     private final KbSpaceJpa spaces;
-    private final String wikiRootConfig;
+    private final WikiRootService wikiRoots;
 
     public LifeWorkspaceController(KbIngestService ingest, com.workbench.infra.kb.KbDocumentJpa documents,
                                    com.workbench.infra.m4.FlashNoteJpa flashNotes,
-                                   KbSpaceJpa spaces,
-                                   @Value("${workbench.wiki-root:}") String wikiRootConfig) {
+                                   KbSpaceJpa spaces, WikiRootService wikiRoots) {
         this.ingest = ingest;
         this.documents = documents;
         this.flashNotes = flashNotes;
         this.spaces = spaces;
-        this.wikiRootConfig = wikiRootConfig == null ? "" : wikiRootConfig.trim();
+        this.wikiRoots = wikiRoots;
     }
 
     public record FsEntry(String name, String relPath, boolean dir, long size, long modifiedAt) {
     }
 
-    @GetMapping("/wiki/list")
-    public R<List<FsEntry>> wikiList(@RequestParam(required = false, defaultValue = "") String dir) {
+    /** 启用中的 Wiki 根列表（选择器） */
+    @GetMapping("/wiki/roots")
+    public R<List<Map<String, Object>>> wikiRoots() {
         SecurityUtils.getLoginUser();
-        Path root = wikiRoot();
+        return R.ok(wikiRoots.listEnabled());
+    }
+
+    /** 全部 Wiki 根（含停用，管理用） */
+    @GetMapping("/wiki/roots/all")
+    public R<List<Map<String, Object>>> wikiRootsAll() {
+        SecurityUtils.getLoginUser();
+        return R.ok(wikiRoots.listAll());
+    }
+
+    @PostMapping("/wiki/roots")
+    public R<Map<String, Object>> wikiRootAdd(@RequestBody WikiRootEntity body) {
+        SecurityUtils.getLoginUser();
+        return R.ok(wikiRoots.toVo(wikiRoots.save(body, true)));
+    }
+
+    @PutMapping("/wiki/roots/{id:\\d+}")
+    public R<Map<String, Object>> wikiRootEdit(@PathVariable Long id, @RequestBody WikiRootEntity body) {
+        SecurityUtils.getLoginUser();
+        body.id = id;
+        return R.ok(wikiRoots.toVo(wikiRoots.save(body, false)));
+    }
+
+    @DeleteMapping("/wiki/roots/{id:\\d+}")
+    public R<Void> wikiRootRemove(@PathVariable Long id) {
+        SecurityUtils.getLoginUser();
+        wikiRoots.delete(id);
+        return R.ok();
+    }
+
+    @GetMapping("/wiki/list")
+    public R<List<FsEntry>> wikiList(@RequestParam(required = false, defaultValue = "") String dir,
+                                     @RequestParam(required = false) String rootCode) {
+        SecurityUtils.getLoginUser();
+        Path root = wikiRoot(rootCode);
         Path target = safeResolve(root, dir == null ? "" : dir);
         if (!Files.isDirectory(target)) {
             throw new ServiceException("目录不存在");
@@ -81,9 +113,10 @@ public class LifeWorkspaceController {
     }
 
     @GetMapping("/wiki/raw")
-    public org.springframework.http.ResponseEntity<byte[]> wikiRaw(@RequestParam String path) {
+    public org.springframework.http.ResponseEntity<byte[]> wikiRaw(@RequestParam String path,
+                                                                    @RequestParam(required = false) String rootCode) {
         SecurityUtils.getLoginUser();
-        Path root = wikiRoot();
+        Path root = wikiRoot(rootCode);
         Path file = safeResolve(root, path);
         if (!Files.isRegularFile(file)) {
             throw new ServiceException("文件不存在");
@@ -112,8 +145,11 @@ public class LifeWorkspaceController {
         if (!List.of("main", "wiki", "raw", "kb").contains(subdir)) {
             throw new ServiceException("subdir 只能是 main / wiki / raw / kb");
         }
-        Long spaceId = ensureWikiSpace(by);
-        Path root = wikiRoot();
+        String rootCode = body == null || body.get("rootCode") == null ? null
+                : String.valueOf(body.get("rootCode")).trim();
+        WikiRootEntity rootEnt = wikiRoots.require(rootCode);
+        Long spaceId = wikiRoots.ensureSpace(rootEnt, by);
+        Path root = wikiRoots.requirePath(rootEnt);
         Path scan = "main".equals(subdir) ? root : root.resolve(subdir).normalize();
         if (!Files.isDirectory(scan)) {
             throw new ServiceException("Wiki 目录不存在：" + scan.getFileName());
@@ -135,7 +171,7 @@ public class LifeWorkspaceController {
                 String rel = root.relativize(f).toString();
                 seenPaths.add(rel);
                 try {
-                    var outcome = ingest.ingestWikiFile(spaceId, rel, Files.newInputStream(f), by, sourceType);
+                    var outcome = ingest.ingestWikiFile(spaceId, rel, Files.newInputStream(f), by, sourceType, rootEnt.code);
                     if (outcome.skipped()) skipped[0]++;
                     else ok[0]++;
                 } catch (Exception e) {
@@ -152,6 +188,11 @@ public class LifeWorkspaceController {
         }
         // 镜像清理：本次范围（wiki_sync/raw_sync）里磁盘已不存在的文档 → 删除向量与记录
         for (var d : documents.findBySpaceIdAndSourceType(spaceId, sourceType)) {
+            if (d.wikiRootCode != null && !d.wikiRootCode.equals(rootEnt.code)) continue;
+            if (d.wikiRootCode == null && !"personal".equals(rootEnt.code) && sourceType.equals("wiki_sync")) {
+                // 历史无 root code 的文档仅由默认 personal 根清理
+                continue;
+            }
             if (!seenPaths.contains(d.fileName)) {
                 ingest.deleteDocuments(java.util.List.of(d.id));
                 removed[0]++;
@@ -159,6 +200,7 @@ public class LifeWorkspaceController {
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("spaceId", spaceId);
+        out.put("rootCode", rootEnt.code);
         out.put("subdir", subdir);
         out.put("ingested", ok[0]);
         out.put("skipped", skipped[0]);
@@ -168,7 +210,7 @@ public class LifeWorkspaceController {
         out.put("syncedAt", java.time.Instant.now().toString());
         // 同步摘要固化到空间备注，页头/健康条随时可读
         spaces.findById(spaceId).ifPresent(s -> {
-            s.remark = "syncedAt=" + out.get("syncedAt") + ";subdir=" + subdir
+            s.remark = "syncedAt=" + out.get("syncedAt") + ";rootCode=" + rootEnt.code + ";subdir=" + subdir
                     + ";ingested=" + ok[0] + ";skipped=" + skipped[0] + ";failed=" + failed[0] + ";removed=" + removed[0];
             s.updateTime = java.time.Instant.now();
             spaces.save(s);
@@ -178,11 +220,14 @@ public class LifeWorkspaceController {
 
     /** 知识健康：索引规模 + 最近同步摘要（P1 健康条数据源） */
     @GetMapping("/wiki/health")
-    public R<Map<String, Object>> wikiHealth() {
-        SecurityUtils.getLoginUser();
-        Long spaceId = ensureWikiSpace(SecurityUtils.getLoginUser().getUsername());
+    public R<Map<String, Object>> wikiHealth(@RequestParam(required = false) String rootCode) {
+        var login = SecurityUtils.getLoginUser();
+        WikiRootEntity rootEnt = wikiRoots.require(rootCode);
+        Long spaceId = wikiRoots.ensureSpace(rootEnt, login.getUsername());
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("spaceId", spaceId);
+        out.put("rootCode", rootEnt.code);
+        out.put("rootName", rootEnt.name);
         out.put("completedDocs", documents.countBySpaceIdAndIngestStatus(spaceId, "completed"));
         out.put("failedDocs", documents.countBySpaceIdAndIngestStatus(spaceId, "failed"));
         out.put("totalChunks", documents.sumChunkCountBySpaceId(spaceId));
@@ -214,9 +259,12 @@ public class LifeWorkspaceController {
 
     /** 对「个人 Wiki」跑黄金评测集：检索命中期望文档即通过，输出逐条结果与汇总 */
     @PostMapping("/wiki/eval")
-    public R<Map<String, Object>> wikiEval() {
-        SecurityUtils.getLoginUser();
-        Long spaceId = ensureWikiSpace(SecurityUtils.getLoginUser().getUsername());
+    public R<Map<String, Object>> wikiEval(@RequestBody(required = false) Map<String, Object> body) {
+        var login = SecurityUtils.getLoginUser();
+        String rootCode = body == null || body.get("rootCode") == null ? null
+                : String.valueOf(body.get("rootCode")).trim();
+        WikiRootEntity rootEnt = wikiRoots.require(rootCode);
+        Long spaceId = wikiRoots.ensureSpace(rootEnt, login.getUsername());
         KbSpaceEntity space = spaces.findById(spaceId).orElse(null);
         int topK = space == null || space.topK == null || space.topK <= 0 ? 5 : space.topK;
         long start = System.currentTimeMillis();
@@ -280,7 +328,9 @@ public class LifeWorkspaceController {
         String title = body == null || body.get("title") == null ? ""
                 : String.valueOf(body.get("title")).trim();
         if (content.isBlank()) throw new ServiceException("内容不能为空");
-        Path root = wikiRoot();
+        String rootCode = body == null || body.get("rootCode") == null ? null
+                : String.valueOf(body.get("rootCode")).trim();
+        Path root = wikiRoot(rootCode);
         Path dir = root.resolve("outputs").resolve("queries");
         try {
             Files.createDirectories(dir);
@@ -300,6 +350,7 @@ public class LifeWorkspaceController {
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("path", root.relativize(file).toString());
+        out.put("rootCode", wikiRoots.require(rootCode).code);
         out.put("chars", content.length());
         return R.ok(out);
     }
@@ -319,7 +370,8 @@ public class LifeWorkspaceController {
             throw new ServiceException("flashId 不合法");
         }
         var note = flashNotes.findById(flashId).orElseThrow(() -> new ServiceException("闪念不存在"));
-        Path root = wikiRoot();
+        String rootCode = body.get("rootCode") == null ? null : String.valueOf(body.get("rootCode")).trim();
+        Path root = wikiRoot(rootCode);
         Path dir = root.resolve("raw").resolve("notes");
         try {
             Files.createDirectories(dir);
@@ -342,6 +394,7 @@ public class LifeWorkspaceController {
         }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("path", root.relativize(file).toString());
+        out.put("rootCode", wikiRoots.require(rootCode).code);
         out.put("flashId", note.id);
         return R.ok(out);
     }
@@ -387,37 +440,8 @@ public class LifeWorkspaceController {
         return false;
     }
 
-    private Long ensureWikiSpace(String by) {
-        for (KbSpaceEntity s : spaces.findAllByOrderByIdAsc()) {
-            if (WIKI_SPACE_NAME.equals(s.name)) {
-                if (!"0".equals(s.status)) {
-                    throw new ServiceException("空间「" + WIKI_SPACE_NAME + "」已停用，请先在知识库启用");
-                }
-                return s.id;
-            }
-        }
-        KbSpaceEntity s = new KbSpaceEntity();
-        s.name = WIKI_SPACE_NAME;
-        s.description = "个人 Wiki 编译产物入库，工作台问答可检索";
-        s.status = "0";
-        s.createBy = by;
-        s.createTime = java.time.Instant.now();
-        return spaces.save(s).id;
-    }
-
-    private Path wikiRoot() {
-        if (wikiRootConfig.isBlank()) {
-            throw new ServiceException("未配置 workbench.wiki-root，无法浏览个人 Wiki");
-        }
-        String pr = wikiRootConfig;
-        if (pr.startsWith("~")) {
-            pr = System.getProperty("user.home") + pr.substring(1);
-        }
-        Path root = Path.of(pr).normalize();
-        if (!Files.isDirectory(root)) {
-            throw new ServiceException("Wiki 根目录不存在：" + root);
-        }
-        return root;
+    private Path wikiRoot(String rootCode) {
+        return wikiRoots.requirePath(wikiRoots.require(rootCode));
     }
 
     private Path safeResolve(Path root, String rel) {

@@ -93,6 +93,7 @@ const nodeFormSchema = z.object({
   linkedNoteId: z.string().regex(/^\d*$/, '关联笔记 id 须为数字'),
   /** 弱关联个人 Wiki 相对路径，可空 */
   wikiPath: z.string().max(500, 'Wiki 路径过长'),
+  wikiRootCode: z.string().max(32, 'Wiki 根 code 过长'),
 }).superRefine((values, ctx) => {
   if (
     values.noteMode === 'LINK' &&
@@ -120,6 +121,7 @@ const emptyFormValues: NodeFormValues = {
   noteMode: 'INLINE',
   linkedNoteId: '',
   wikiPath: '',
+  wikiRootCode: '',
 }
 
 function nodeToFormValues(node: KnowledgeNode): NodeFormValues {
@@ -135,6 +137,7 @@ function nodeToFormValues(node: KnowledgeNode): NodeFormValues {
     noteMode: node.noteMode ?? 'INLINE',
     linkedNoteId: node.linkedNoteId != null ? String(node.linkedNoteId) : '',
     wikiPath: node.wikiPath ?? '',
+    wikiRootCode: node.wikiRootCode ?? '',
   }
 }
 
@@ -281,6 +284,7 @@ export function NodeDetailSheet({
             ? parseLinkedNoteId(values.linkedNoteId)
             : null,
         wikiPath: values.wikiPath.trim() || null,
+        wikiRootCode: values.wikiRootCode.trim() || null,
         sortOrder:
           values.sortOrder.trim() === ''
             ? undefined
@@ -383,11 +387,12 @@ export function NodeDetailSheet({
   }
 
   /** 弱关联 Wiki：跳转个人 Wiki 深链浏览（path=目录 file=文件名） */
-  const openWikiPath = (wikiPath: string) => {
+  const openWikiPath = (wikiPath: string, rootCode?: string | null) => {
     const segments = wikiPath.replace(/^\/+/, '').split('/')
     const file = segments.pop() ?? ''
     const dir = segments.join('/')
-    const url = `/knowledge/wiki?path=${encodeURIComponent(dir)}&file=${encodeURIComponent(file)}`
+    const root = rootCode ? `&root=${encodeURIComponent(rootCode)}` : ''
+    const url = `/knowledge/wiki?path=${encodeURIComponent(dir)}&file=${encodeURIComponent(file)}${root}`
     window.open(url, '_blank', 'noopener,noreferrer')
   }
 
@@ -599,7 +604,7 @@ export function NodeDetailSheet({
                       variant='outline'
                       size='sm'
                       className='h-7 shrink-0 gap-1 px-2 text-xs'
-                      onClick={() => openWikiPath(initialNode.wikiPath!)}
+                      onClick={() => openWikiPath(initialNode.wikiPath!, initialNode.wikiRootCode)}
                     >
                       <ExternalLink className='size-3.5' />
                       打开
@@ -861,6 +866,24 @@ export function NodeDetailSheet({
 
                 <FormField
                   control={form.control}
+                  name='wikiRootCode'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Wiki 根 code（可选）</FormLabel>
+                      <FormControl>
+                        <Input
+                          maxLength={32}
+                          placeholder='空=默认根；如 personal / investing'
+                          className='font-mono text-xs'
+                          {...field}
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+                <FormField
+                  control={form.control}
                   name='wikiPath'
                   render={({ field }) => (
                     <FormItem>
@@ -880,7 +903,12 @@ export function NodeDetailSheet({
                             variant='outline'
                             size='sm'
                             className='h-9 shrink-0 gap-1 px-2 text-xs'
-                            onClick={() => openWikiPath(field.value.trim())}
+                            onClick={() =>
+                              openWikiPath(
+                                field.value.trim(),
+                                form.getValues('wikiRootCode') || null
+                              )
+                            }
                           >
                             <ExternalLink className='size-3.5' />
                             打开

@@ -47,6 +47,8 @@ export interface KnowledgeNode {
   linkedNoteTitle?: string | null
   /** 弱关联个人 Wiki 相对路径（磁盘真源） */
   wikiPath?: string | null
+  /** Wiki 根 code（空=默认根） */
+  wikiRootCode?: string | null
   /** Wiki 路径对应文件是否仍存在 */
   wikiPathExists?: boolean
 }
@@ -76,6 +78,7 @@ export interface KnowledgeNodeCreatePayload {
   linkedNoteId?: number | null
   /** 弱关联 Wiki 相对路径，空串清除 */
   wikiPath?: string | null
+  wikiRootCode?: string | null
 }
 
 export type KnowledgeNodeUpdatePayload = Omit<

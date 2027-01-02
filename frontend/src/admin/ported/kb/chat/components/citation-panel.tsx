@@ -31,7 +31,10 @@ function wikiLinkTarget(citation: KbCitation): string {
   const segments = path.split('/')
   const name = segments.pop() ?? ''
   const dir = segments.join('/')
-  return `/knowledge/wiki?path=${encodeURIComponent(dir)}&file=${encodeURIComponent(name)}`
+  const root = citation.wikiRootCode
+    ? `&root=${encodeURIComponent(citation.wikiRootCode)}`
+    : ''
+  return `/knowledge/wiki?path=${encodeURIComponent(dir)}&file=${encodeURIComponent(name)}${root}`
 }
 
 function openInWiki(citation: KbCitation) {

@@ -42,6 +42,9 @@ public class KnowledgeNodeEntity {
     /** 弱关联个人 Wiki 相对路径（磁盘真源；与笔记 LINK 模式正交） */
     @Column(name = "wiki_path", length = 500)
     public String wikiPath;
+    /** 弱关联 Wiki 根 code（空=默认根） */
+    @Column(name = "wiki_root_code", length = 32)
+    public String wikiRootCode;
     @Column(length = 500)
     public String remark;
     @Column(name = "create_by", length = 64)
