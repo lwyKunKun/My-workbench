@@ -85,7 +85,7 @@ const GROUPS: WsGroup[] = [
     label: '知识',
     items: [
       { id: '/mindmaps', to: '/mindmaps', title: '思维导图', description: '高专注度查看与复习', icon: Network },
-      { id: '/knowledge/wiki', to: '/knowledge/wiki', title: '个人 Wiki（编译库）', description: 'Obsidian 知识真源：浏览与同步索引', icon: Brain },
+      { id: '/knowledge/wiki', to: '/knowledge/wiki', title: '个人 Wiki（编译库）', description: '知识真源存于数据库：浏览与同步索引', icon: Brain },
       { id: 'tool:kb', tool: 'kb', title: '知识库（检索库）', description: '空间、文档与向量索引', icon: Library },
       { id: 'tool:prompt', tool: 'prompt', title: '提示词库', description: '挑选并插入提示词', icon: TerminalSquare },
       { id: 'tool:dev', tool: 'dev', title: '开发模板 / 工具收藏', description: '模板与 AI 工具资源', icon: Blocks },
