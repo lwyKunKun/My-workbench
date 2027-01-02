@@ -111,6 +111,42 @@ public class LifeWorkspaceController {
         return R.ok();
     }
 
+    /** 外部 Agent（如 Claude Code）写入 Wiki 页面：白名单/冲突语义与对话工具一致 */
+    @PostMapping("/wiki/page")
+    public R<Map<String, Object>> wikiPageWrite(@RequestBody Map<String, Object> body) {
+        var login = SecurityUtils.getLoginUser();
+        String by = "agent:" + login.getUsername();
+        String rootCode = strField(body, "rootCode");
+        WikiRootEntity rootEnt = wikiRoots.require(rootCode);
+        String path = strField(body, "path");
+        String content = body.get("content") == null ? "" : String.valueOf(body.get("content"));
+        String source = body.get("source") == null ? "compile" : String.valueOf(body.get("source")).trim();
+        boolean override = Boolean.TRUE.equals(body.get("override"));
+        var outcome = wikiPages.write(rootEnt.code, path, content, source, by, override);
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("path", outcome.page().path);
+        out.put("skipped", outcome.skipped());
+        out.put("rootCode", rootEnt.code);
+        out.put("chars", content.length());
+        return R.ok(out);
+    }
+
+    /** 外部 Agent 移动页面（audit 归档） */
+    @PostMapping("/wiki/page/move")
+    public R<Void> wikiPageMove(@RequestBody Map<String, Object> body) {
+        var login = SecurityUtils.getLoginUser();
+        String by = "agent:" + login.getUsername();
+        String rootCode = strField(body, "rootCode");
+        WikiRootEntity rootEnt = wikiRoots.require(rootCode);
+        wikiPages.move(rootEnt.code, strField(body, "from"), strField(body, "to"), by);
+        return R.ok();
+    }
+
+    private static String strField(Map<String, Object> body, String key) {
+        Object v = body == null ? null : body.get(key);
+        return v == null ? null : String.valueOf(v).trim();
+    }
+
     @PostMapping("/wiki/ingest")
     public R<Map<String, Object>> wikiIngest(@RequestBody(required = false) Map<String, Object> body) {
         var loginUser = SecurityUtils.getLoginUser();

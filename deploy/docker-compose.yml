@@ -55,6 +55,10 @@ services:
       # 密码经 env_file(../.env) 的 SPRING_DATASOURCE_PASSWORD 注入，不在此文件明文/插值写死
       # SQLPub 无 hstore/uuid-ossp 扩展；vector_store 表与索引已随迁移就位，关闭 Spring AI 自动建扩展
       SPRING_AI_VECTORSTORE_PGVECTOR_INITIALIZE_SCHEMA: "false"
+      # SQLPub 共享库对角色有连接数上限：收紧 Hikari 池，给 DBX 等客户端留余量
+      # （不设 maxLifetime：短周期强制重建在网络丢 FIN 时会造成服务端死连接泄漏）
+      SPRING_DATASOURCE_HIKARI_MAXIMUM_POOL_SIZE: "5"
+      SPRING_DATASOURCE_HIKARI_MINIMUM_IDLE: "2"
       REDIS_HOST: redis
       REDIS_PORT: "6379"
       # OSS 本地存储指向挂载进来的宿主机目录（路径与宿主机一致）
