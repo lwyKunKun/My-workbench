@@ -1,9 +1,11 @@
+import { SearchIcon } from 'lucide-react'
 import { cn } from '@/admin/pw-lib/utils'
 import { Header } from '@/admin/components/layout/header'
 import { Main } from '@/admin/components/layout/main'
 import { NoticeBell } from '@/admin/components/layout/notice-bell'
-import { Search } from '@/admin/components/search'
 import { ThemeSwitch } from '@/admin/components/theme-switch'
+import { useSearch } from '@/admin/context/search-provider'
+import { Button } from '@/admin/components/ui/button'
 
 type PageShellProps = {
   title: string
@@ -14,14 +16,14 @@ type PageShellProps = {
   fluid?: boolean
   /** 标题区与 children 共用的限宽容器类名(如 max-w-5xl),用于让标题和内容边界对齐 */
   contentClassName?: string
-  /** 是否渲染顶部工具栏(搜索/站内信/主题);由外层布局统一渲染时传 false 避免双工具栏 */
+  /** 是否渲染顶部工具栏(站内信/主题/搜索);由外层布局统一渲染时传 false 避免双工具栏 */
   toolbar?: boolean
   children: React.ReactNode
 }
 
 /**
- * 标准页面骨架:顶部工具栏(搜索/站内信/主题) + 标题区 + 内容。
- * 用户入口统一放在侧边栏底部,避免与顶部重复。
+ * 标准页面骨架：顶栏左侧为小字号页面标题+描述，右侧为
+ * 搜索图标(⌘K)/站内信/主题；操作按钮保留在内容区顶部右对齐。
  */
 export function PageShell({
   title,
@@ -32,23 +34,38 @@ export function PageShell({
   toolbar = true,
   children,
 }: PageShellProps) {
-  const header = (
-    <div className='flex flex-wrap items-end justify-between gap-2'>
-      <div>
-        <h2 className='text-2xl font-bold tracking-tight'>{title}</h2>
-        {description && <p className='text-muted-foreground'>{description}</p>}
-      </div>
-      {actions}
-    </div>
-  )
+  const { setOpen } = useSearch()
 
   return (
     <>
       {toolbar && (
         <Header fixed>
-          <Search className='me-auto' />
-          <NoticeBell />
-          <ThemeSwitch />
+          {/* 页面标题移入顶栏（原搜索栏位置），小字号 */}
+          <div className='min-w-0 flex-1'>
+            <h1 className='truncate text-sm leading-5 font-semibold tracking-tight'>
+              {title}
+            </h1>
+            {description && (
+              <p className='truncate text-xs leading-4 text-muted-foreground'>
+                {description}
+              </p>
+            )}
+          </div>
+          <div className='ms-auto flex shrink-0 items-center gap-1'>
+            <Button
+              variant='ghost'
+              size='icon'
+              className='size-8'
+              aria-keyshortcuts='Meta+K Control+K'
+              aria-label='搜索'
+              title='搜索 (⌘K)'
+              onClick={() => setOpen(true)}
+            >
+              <SearchIcon className='size-4' />
+            </Button>
+            <NoticeBell />
+            <ThemeSwitch />
+          </div>
         </Header>
       )}
 
@@ -60,12 +77,20 @@ export function PageShell({
               contentClassName
             )}
           >
-            {header}
+            {actions && (
+              <div className='flex flex-wrap items-center justify-end gap-2'>
+                {actions}
+              </div>
+            )}
             {children}
           </div>
         ) : (
           <>
-            {header}
+            {actions && (
+              <div className='flex flex-wrap items-center justify-end gap-2'>
+                {actions}
+              </div>
+            )}
             {children}
           </>
         )}
