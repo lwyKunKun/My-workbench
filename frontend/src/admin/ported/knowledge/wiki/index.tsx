@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Folder, FileText, ArrowLeft, ExternalLink, RefreshCw, Loader2, Search, FlaskConical, Activity } from 'lucide-react'
+import { Folder, FileText, ArrowLeft, RefreshCw, Loader2, Search, FlaskConical, Activity } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   listWiki,
@@ -18,6 +18,7 @@ import {
   type WikiRoot,
 } from '@/admin/pw-api/life'
 import { PageShell } from '@/admin/components/layout/page-shell'
+import { MarkdownViewer } from '@/admin/components/markdown-viewer'
 import { Button } from '@/admin/components/ui/button'
 import { Input } from '@/admin/components/ui/input'
 import { Badge } from '@/admin/components/ui/badge'
@@ -51,6 +52,11 @@ export function WikiPage() {
   const [keyword, setKeyword] = useState('')
   const [rawConfirmOpen, setRawConfirmOpen] = useState(false)
   const [rootManageOpen, setRootManageOpen] = useState(false)
+  const [previewOpen, setPreviewOpen] = useState(false)
+  const [previewLoading, setPreviewLoading] = useState(false)
+  const [previewTitle, setPreviewTitle] = useState('')
+  const [previewPath, setPreviewPath] = useState('')
+  const [previewContent, setPreviewContent] = useState('')
   const [searchParams, setSearchParams] = useSearchParams()
   const [rootCode, setRootCode] = useState<string>(() => searchParams.get('root') || '')
 
@@ -179,14 +185,22 @@ export function WikiPage() {
     return list
   }, [dir])
 
+  /** 弹窗预览 md/txt，不再新开浏览器标签 */
   const openFile = async (entry: FsEntry) => {
+    setPreviewTitle(entry.name)
+    setPreviewPath(entry.relPath)
+    setPreviewContent('')
+    setPreviewOpen(true)
+    setPreviewLoading(true)
     try {
       const blob = await fetchWikiRaw(entry.relPath, activeCode)
-      const url = URL.createObjectURL(blob)
-      window.open(url, '_blank')
-      setTimeout(() => URL.revokeObjectURL(url), 60_000)
+      const text = await blob.text()
+      setPreviewContent(text)
     } catch (e) {
+      setPreviewOpen(false)
       toast.error(String(e))
+    } finally {
+      setPreviewLoading(false)
     }
   }
   const openFileRef = useRef(openFile)
@@ -409,8 +423,8 @@ export function WikiPage() {
                   <TableCell className='text-muted-foreground'>{fmtTime(e.modifiedAt)}</TableCell>
                   <TableCell className='text-end'>
                     {!e.dir && (
-                      <Button variant='ghost' size='sm' onClick={() => openFile(e)} title='新窗口打开'>
-                        <ExternalLink className='size-4' />
+                      <Button variant='ghost' size='sm' onClick={() => openFile(e)} title='弹窗预览'>
+                        <FileText className='size-4' />
                         打开
                       </Button>
                     )}
@@ -493,6 +507,57 @@ export function WikiPage() {
               </div>
             </div>
           ) : null}
+        </DialogContent>
+      </Dialog>
+
+      {/* md 文件弹窗预览 */}
+      <Dialog
+        open={previewOpen}
+        onOpenChange={(o) => {
+          setPreviewOpen(o)
+          if (!o) {
+            setPreviewContent('')
+            setPreviewPath('')
+            setPreviewTitle('')
+          }
+        }}
+      >
+        <DialogContent className='flex max-h-[85svh] max-w-3xl flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl'>
+          <DialogHeader className='space-y-1 border-b px-6 py-4 text-left'>
+            <DialogTitle className='truncate pr-8 text-base'>
+              {previewTitle || '文件预览'}
+            </DialogTitle>
+            <DialogDescription className='truncate font-mono text-[11px]'>
+              {activeRoot?.name ? `${activeRoot.name} · ` : ''}
+              {previewPath || '—'}
+            </DialogDescription>
+          </DialogHeader>
+          <div className='min-h-0 flex-1 overflow-y-auto px-6 py-4'>
+            {previewLoading ? (
+              <div className='flex items-center justify-center gap-2 py-16 text-sm text-muted-foreground'>
+                <Loader2 className='size-4 animate-spin' />
+                加载中…
+              </div>
+            ) : previewContent ? (
+              <MarkdownViewer
+                content={previewContent}
+                className='text-[14px] leading-7 text-foreground'
+              />
+            ) : (
+              <p className='py-10 text-center text-sm text-muted-foreground'>
+                （文件为空）
+              </p>
+            )}
+          </div>
+          <div className='flex justify-end gap-2 border-t px-6 py-3'>
+            <Button
+              type='button'
+              variant='outline'
+              onClick={() => setPreviewOpen(false)}
+            >
+              关闭
+            </Button>
+          </div>
         </DialogContent>
       </Dialog>
 
