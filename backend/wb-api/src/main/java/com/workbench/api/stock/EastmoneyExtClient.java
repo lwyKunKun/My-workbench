@@ -318,7 +318,7 @@ public class EastmoneyExtClient {
         return rows;
     }
 
-    /** 股东户数变化。 */
+    /** 股东户数变化（v3.11.4 #75：RPT_HOLDERNUM_DET 多期含非季末披露；户均持股 AVG_HOLD_NUM 可空）。 */
     public List<Map<String, Object>> holderNumChange(String code, int pageSize) {
         String norm = TickerUtil.normTicker(code, true);
         String key = "holder_number:" + norm + ":" + pageSize;
@@ -326,7 +326,7 @@ public class EastmoneyExtClient {
         if (cached != null) {
             return cached;
         }
-        List<JsonNode> data = datacenter("RPT_HOLDERNUMLATEST",
+        List<JsonNode> data = datacenter("RPT_HOLDERNUM_DET",
                 String.format("(SECURITY_CODE=\"%s\")", norm), pageSize, "END_DATE", "-1");
         List<Map<String, Object>> rows = new ArrayList<>();
         for (JsonNode row : data) {
@@ -335,14 +335,15 @@ public class EastmoneyExtClient {
             m.put("holder_num", num0(row.get("HOLDER_NUM")));
             m.put("change_num", num0(row.get("HOLDER_NUM_CHANGE")));
             m.put("change_ratio", num0(row.get("HOLDER_NUM_RATIO")));
-            m.put("avg_shares", num0(row.get("AVG_FREE_SHARES")));
+            // 户均持股：DET 表为 AVG_HOLD_NUM，未披露时保持 null（上游语义）
+            m.put("avg_shares", SimpleHttp.numOrNull(row.get("AVG_HOLD_NUM")));
             rows.add(m);
         }
         cache.set(key, rows, cache.untilEod());
         return rows;
     }
 
-    /** 分红历史。 */
+    /** 分红历史（v3.11.4 #74：PRETAX_BONUS_RMB 为每10股口径，bonus_rmb 输出每股；转增改 IT_RATIO）。 */
     public List<Map<String, Object>> dividendHistory(String code, int pageSize) {
         String norm = TickerUtil.normTicker(code, true);
         String key = "dividend:" + norm + ":" + pageSize;
@@ -356,8 +357,16 @@ public class EastmoneyExtClient {
         for (JsonNode row : data) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("date", first10(row.path("EX_DIVIDEND_DATE").asText("")));
-            m.put("bonus_rmb", num0(row.get("PRETAX_BONUS_RMB")));
-            m.put("transfer_ratio", num0(row.get("TRANSFER_RATIO")));
+            // 东财 PRETAX_BONUS_RMB 按每10股披露 → 输出每股；显式空为 null（字段缺失回退 0，对齐上游 get(key,0)）
+            JsonNode cash = row.get("PRETAX_BONUS_RMB");
+            if (cash == null) {
+                m.put("bonus_rmb", 0);
+            } else if (cash.isNull()) {
+                m.put("bonus_rmb", null);
+            } else {
+                m.put("bonus_rmb", cash.decimalValue().divide(java.math.BigDecimal.TEN));
+            }
+            m.put("transfer_ratio", num0(row.get("IT_RATIO")));
             m.put("bonus_ratio", num0(row.get("BONUS_RATIO")));
             m.put("plan", row.path("ASSIGN_PROGRESS").asText(""));
             rows.add(m);
