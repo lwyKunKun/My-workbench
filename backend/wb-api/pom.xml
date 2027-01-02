@@ -15,6 +15,13 @@
   <description>启动模块：HTTP API、SSE、配置装配</description>
 
   <dependencies>
+    <!-- 申万行业变迁史（StockClassifyUse_stock.xls，BIFF 老格式，HSSF 解析） -->
+    <dependency>
+      <groupId>org.apache.poi</groupId>
+      <artifactId>poi</artifactId>
+      <version>5.2.5</version>
+    </dependency>
+
     <dependency>
       <groupId>com.workbench</groupId>
       <artifactId>wb-common</artifactId>

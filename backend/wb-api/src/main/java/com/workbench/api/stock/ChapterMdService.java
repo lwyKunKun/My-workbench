@@ -220,12 +220,55 @@ public class ChapterMdService {
         }
         out.add("### 资金流（近20日）\n\n" + table(new String[]{"日期", "主力", "超大单", "大单"}, flows));
 
-        List<String[]> lhb = new ArrayList<>();
-        for (Map<String, Object> r : asList(data.get("dragon_tiger"))) {
-            lhb.add(new String[]{str(r.get("date")), str(r.get("reason")),
-                    str(r.get("net_buy_wan")), v(r.get("turnover_pct")) + "%"});
+        // v3.11.4 §3.5：dragon_tiger 为 {records, seats, institution, boards}；旧数据是 List 兼容渲染
+        Object dtRaw = data.get("dragon_tiger");
+        if (dtRaw instanceof Map<?, ?> dt) {
+            List<String[]> lhb = new ArrayList<>();
+            for (Map<String, Object> r : asList(((Map<?, ?>) dt).get("records"))) {
+                lhb.add(new String[]{str(r.get("date")), str(r.get("reason")),
+                        str(r.get("net_buy")), v(r.get("turnover")) + "%"});
+            }
+            out.add("### 龙虎榜（近60日）\n\n" + table(new String[]{"日期", "上榜原因", "净买额(万)", "换手率"}, lhb));
+
+            Map<?, ?> inst = asMap(dt.get("institution"));
+            out.add("### 最近上榜机构净额\n\n"
+                    + table(new String[]{"机构买入(万)", "机构卖出(万)", "机构净额(万)"},
+                            java.util.Collections.singletonList(new String[]{
+                                    str(inst.get("buy_amt")), str(inst.get("sell_amt")), str(inst.get("net_amt"))})));
+
+            Map<?, ?> seats = asMap(dt.get("seats"));
+            List<String[]> seatRows = new ArrayList<>();
+            for (Map<String, Object> r : asList(seats.get("buy"))) {
+                seatRows.add(new String[]{"买入", str(r.get("name")), str(r.get("buy_amt")),
+                        str(r.get("sell_amt")), str(r.get("net"))});
+            }
+            for (Map<String, Object> r : asList(seats.get("sell"))) {
+                seatRows.add(new String[]{"卖出", str(r.get("name")), str(r.get("buy_amt")),
+                        str(r.get("sell_amt")), str(r.get("net"))});
+            }
+            if (!seatRows.isEmpty()) {
+                out.add("### 最近上榜席位（优先单日口径 TOP5）\n\n"
+                        + table(new String[]{"方向", "席位", "买入(万)", "卖出(万)", "净额(万)"}, seatRows));
+            }
+            List<Map<String, Object>> boards = asList(dt.get("boards"));
+            if (boards.size() > 1) {
+                List<String[]> boardRows = new ArrayList<>();
+                for (Map<String, Object> b : boards) {
+                    Map<?, ?> bi = asMap(b.get("institution"));
+                    boardRows.add(new String[]{str(b.get("reason")), str(bi.get("buy_amt")),
+                            str(bi.get("sell_amt")), str(bi.get("net_amt"))});
+                }
+                out.add("### 上榜原因分布\n\n"
+                        + table(new String[]{"上榜原因", "机构买入(万)", "机构卖出(万)", "机构净额(万)"}, boardRows));
+            }
+        } else {
+            List<String[]> lhb = new ArrayList<>();
+            for (Map<String, Object> r : asList(dtRaw)) {
+                lhb.add(new String[]{str(r.get("date")), str(r.get("reason")),
+                        str(r.get("net_buy_wan")), v(r.get("turnover_pct")) + "%"});
+            }
+            out.add("### 龙虎榜（近60日）\n\n" + table(new String[]{"日期", "上榜原因", "净买额(万)", "换手率"}, lhb));
         }
-        out.add("### 龙虎榜（近60日）\n\n" + table(new String[]{"日期", "上榜原因", "净买额(万)", "换手率"}, lhb));
 
         return String.join("\n\n", out);
     }

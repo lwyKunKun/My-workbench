@@ -241,6 +241,124 @@ public class EastmoneyExtClient {
         return rows;
     }
 
+    /**
+     * 龙虎榜聚合（v3.11.4 §3.5）：records/seats/institution + 按上榜原因拆分的 boards。
+     * seats/institution 取最近一次上榜，同日多原因时优先单日口径；机构净额按席位买卖两边去重统计。
+     */
+    public Map<String, Object> dragonTigerBoard(String code, String tradeDate, int lookBack) {
+        String norm = TickerUtil.normTicker(code, true);
+        String key = "dragon_tiger_board:" + norm + ":" + tradeDate + ":" + lookBack;
+        Map<String, Object> cached = cache.get(key, MAP_TYPE);
+        if (cached != null) {
+            return cached;
+        }
+        String start = LocalDate.parse(tradeDate, DAY_FMT).minusDays(lookBack).format(DAY_FMT);
+        List<JsonNode> data = datacenter(
+                "RPT_DAILYBILLBOARD_DETAILSNEW",
+                String.format("(TRADE_DATE>='%s')(TRADE_DATE<='%s')(SECURITY_CODE=\"%s\")", start, tradeDate, norm),
+                50, "TRADE_DATE", "-1");
+        List<Map<String, Object>> records = new ArrayList<>();
+        for (JsonNode row : data) {
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("date", first10(row.path("TRADE_DATE").asText("")));
+            m.put("reason", row.path("EXPLANATION").asText(""));
+            m.put("net_buy", SimpleHttp.round(row.path("BILLBOARD_NET_AMT").asDouble(0) / 10000.0, 1));
+            m.put("turnover", SimpleHttp.round(row.path("TURNOVERRATE").asDouble(0), 2));
+            records.add(m);
+        }
+
+        List<Map<String, Object>> boards = new ArrayList<>();
+        Map<String, Object> mainSeats = Map.of("buy", List.of(), "sell", List.of());
+        Map<String, Object> mainInstitution = Map.of("buy_amt", 0.0, "sell_amt", 0.0, "net_amt", 0.0);
+        if (!records.isEmpty()) {
+            String latestDate = records.get(0).get("date").toString();
+            List<JsonNode> buyData = datacenter("RPT_BILLBOARD_DAILYDETAILSBUY",
+                    String.format("(TRADE_DATE='%s')(SECURITY_CODE=\"%s\")", latestDate, norm),
+                    50, "BUY", "-1");
+            List<JsonNode> sellData = datacenter("RPT_BILLBOARD_DAILYDETAILSSELL",
+                    String.format("(TRADE_DATE='%s')(SECURITY_CODE=\"%s\")", latestDate, norm),
+                    50, "SELL", "-1");
+            for (JsonNode row : data) {
+                String d = first10(row.path("TRADE_DATE").asText(""));
+                if (!latestDate.equals(d)) continue;
+                String tradeId = row.path("TRADE_ID").asText("");
+                List<Map<String, Object>> buys = seatsOf(buyData, tradeId, 5);
+                List<Map<String, Object>> sells = seatsOf(sellData, tradeId, 5);
+                Map<String, Object> b = new LinkedHashMap<>();
+                b.put("reason", row.path("EXPLANATION").asText(""));
+                b.put("seats", Map.of("buy", buys, "sell", sells));
+                b.put("institution", institutionNet(buyData, sellData, tradeId));
+                boards.add(b);
+                boards.add(b);
+            }
+        }
+        // 选取主口径：优先单日口径那套；全为多日时取第一套
+        Map<String, Object> chosen = null;
+        for (Map<String, Object> b : boards) {
+            String reason = String.valueOf(b.get("reason"));
+            if (!reason.contains("连续") && !reason.contains("累计")) {
+                chosen = b;
+                break;
+            }
+        }
+        if (chosen == null && !boards.isEmpty()) chosen = boards.get(0);
+        if (chosen != null) {
+            mainSeats = (Map<String, Object>) chosen.get("seats");
+            mainInstitution = (Map<String, Object>) chosen.get("institution");
+        }
+        Map<String, Object> result = new LinkedHashMap<>();
+        result.put("records", records);
+        result.put("seats", mainSeats);
+        result.put("institution", mainInstitution);
+        result.put("boards", boards);
+        cache.set(key, result, cache.untilEod());
+        return result;
+    }
+
+    /** 某 TRADE_ID 的席位明细（买/卖榜各取前 limit 席） */
+    private List<Map<String, Object>> seatsOf(List<JsonNode> source, String tradeId, int limit) {
+        List<Map<String, Object>> out = new ArrayList<>();
+        for (JsonNode row : source) {
+            if (!tradeId.equals(row.path("TRADE_ID").asText(""))) continue;
+            Map<String, Object> m = new LinkedHashMap<>();
+            m.put("name", row.path("OPERATEDEPT_NAME").asText(""));
+            m.put("buy_amt", SimpleHttp.round(row.path("BUY").asDouble(0) / 10000.0, 1));
+            m.put("sell_amt", SimpleHttp.round(row.path("SELL").asDouble(0) / 10000.0, 1));
+            m.put("net", SimpleHttp.round(row.path("NET").asDouble(0) / 10000.0, 1));
+            out.add(m);
+            if (out.size() >= limit) break;
+        }
+        return out;
+    }
+
+    /**
+     * 机构专用席位（OPERATEDEPT_CODE="0"）净额：买、卖两榜每行的买卖额都计入，
+     * 同一席位（金额对相同）在两榜出现只算一次——对齐上游 Counter 去重语义。
+     */
+    private Map<String, Object> institutionNet(List<JsonNode> buyData, List<JsonNode> sellData, String tradeId) {
+        record Pair(Double buy, Double sell) {}
+        java.util.Set<Pair> seen = new java.util.HashSet<>();
+        List<double[]> amounts = new ArrayList<>();
+        for (List<JsonNode> rows : List.of(buyData, sellData)) {
+            for (JsonNode row : rows) {
+                if (!tradeId.equals(row.path("TRADE_ID").asText(""))) continue;
+                if (!"0".equals(row.path("OPERATEDEPT_CODE").asText(""))) continue;
+                double buy = row.path("BUY").asDouble(0);
+                double sell = row.path("SELL").asDouble(0);
+                Pair pair = new Pair(buy, sell);
+                if (!seen.add(pair)) continue;
+                amounts.add(new double[]{buy, sell});
+            }
+        }
+        double buy = amounts.stream().mapToDouble(a -> a[0]).sum();
+        double sell = amounts.stream().mapToDouble(a -> a[1]).sum();
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("buy_amt", SimpleHttp.round(buy / 10000.0, 1));
+        m.put("sell_amt", SimpleHttp.round(sell / 10000.0, 1));
+        m.put("net_amt", SimpleHttp.round((buy - sell) / 10000.0, 1));
+        return m;
+    }
+
     /** 限售解禁（历史 + 未来 forwardDays 天）。 */
     public Map<String, Object> lockupExpiry(String code, String tradeDate, int forwardDays) {
         String norm = TickerUtil.normTicker(code, true);
@@ -250,8 +368,10 @@ public class EastmoneyExtClient {
             return cached;
         }
         String end = LocalDate.parse(tradeDate, DAY_FMT).plusDays(forwardDays).format(DAY_FMT);
+        // 历史只取 tradeDate 之前（v3.11.4 §3.6：先限日期再取 15 条，避免待解禁批次挤掉历史记录）
+        String historyEnd = LocalDate.parse(tradeDate, DAY_FMT).minusDays(1).format(DAY_FMT);
         List<JsonNode> historyData = datacenter("RPT_LIFT_STAGE",
-                String.format("(SECURITY_CODE=\"%s\")", norm), 15, "FREE_DATE", "-1");
+                String.format("(SECURITY_CODE=\"%s\")(FREE_DATE<='%s')", norm, historyEnd), 15, "FREE_DATE", "-1");
         List<JsonNode> upcomingData = datacenter("RPT_LIFT_STAGE",
                 String.format("(SECURITY_CODE=\"%s\")(FREE_DATE>='%s')(FREE_DATE<='%s')", norm, tradeDate, end),
                 20, "FREE_DATE", "1");
@@ -612,15 +732,17 @@ public class EastmoneyExtClient {
         return h;
     }
 
+    /** v3.11.4 §3.6：shares=解除限售总量(ABLE_FREE_SHARES)，able_shares=实际可流通(CURRENT_FREE_SHARES)，
+     *  ratio=able_shares 占总股本(TOTAL_RATIO)；东财没给的为 null（FREE_SHARES/FREE_RATIO 旧列不再使用）。 */
     private List<Map<String, Object>> normalizeLockup(List<JsonNode> rows) {
         List<Map<String, Object>> out = new ArrayList<>();
         for (JsonNode row : rows) {
             Map<String, Object> m = new LinkedHashMap<>();
             m.put("date", first10(row.path("FREE_DATE").asText("")));
             m.put("type", row.path("FREE_SHARES_TYPE").asText(""));
-            m.put("shares", num0(row.get("FREE_SHARES")));
-            m.put("able_shares", num0(row.get("ABLE_FREE_SHARES")));
-            m.put("ratio", num0(row.get("FREE_RATIO")));
+            m.put("shares", SimpleHttp.numOrNull(row.get("ABLE_FREE_SHARES")));
+            m.put("able_shares", SimpleHttp.numOrNull(row.get("CURRENT_FREE_SHARES")));
+            m.put("ratio", SimpleHttp.numOrNull(row.get("TOTAL_RATIO")));
             out.add(m);
         }
         return out;

@@ -31,19 +31,22 @@ public class StockController {
     private final SnapshotService snapshot;
     private final StockCacheService cache;
     private final DataTaskService dataTask;
+    private final SwIndustryClient swIndustry;
 
     public StockController(TencentQuoteClient tencent,
                            EastmoneyClient eastmoney,
                            ValuationService valuation,
                            SnapshotService snapshot,
                            StockCacheService cache,
-                           DataTaskService dataTask) {
+                           DataTaskService dataTask,
+                           SwIndustryClient swIndustry) {
         this.tencent = tencent;
         this.eastmoney = eastmoney;
         this.valuation = valuation;
         this.snapshot = snapshot;
         this.cache = cache;
         this.dataTask = dataTask;
+        this.swIndustry = swIndustry;
     }
 
     /** 实时行情（腾讯，不封 IP，可批量）：/stock/quote?codes=600519,000300,510300 */
@@ -119,6 +122,14 @@ public class StockController {
     }
 
     /** 全维度快照 —— 个股详情页的数据底座（并发抓取，零 token）。 */
+    /** 申万行业归属（§6.7 消除前视偏差）：按查询日取最近生效的行业（v3.11.4）。 */
+    @GetMapping("/sw-industry/{code}")
+    public R<Map<String, Object>> swIndustry(@PathVariable String code,
+                                             @RequestParam(required = false) String asOf) {
+        getLoginUser();
+        return R.ok(swIndustry.industryAsOf(code, asOf));
+    }
+
     @GetMapping("/snapshot/{code}")
     public R<Map<String, Object>> snapshot(@PathVariable String code) {
         getLoginUser();

@@ -94,7 +94,7 @@ public class FullAggregatorService {
         jobs.put("margin", () -> ext.marginTrading(code, 10));
         jobs.put("block_trades", () -> ext.blockTrade(code, 20));
         jobs.put("dividends", () -> ext.dividendHistory(code, 5));
-        jobs.put("dragon_tiger", () -> ext.dragonTiger(code, today, 60));
+        jobs.put("dragon_tiger", () -> ext.dragonTigerBoard(code, today, 60));
         jobs.put("unlock", () -> ext.lockupExpiry(code, today, 180));
         jobs.put("reports", () -> ext.reports(code, 1));
         jobs.put("announcements", () -> cninfo.announcements(code, 30));
@@ -281,7 +281,7 @@ public class FullAggregatorService {
                 "fund_flow_rows", fundRows,
                 "fund_flow_windows", windows,
                 "fund_flow_source", fundSource,
-                "dragon_tiger", limitList(results.get("dragon_tiger"), 10)));
+                "dragon_tiger", results.getOrDefault("dragon_tiger", Map.of())));
 
         Map<String, Object> marketSentiment = new LinkedHashMap<>();
         for (Map.Entry<String, Object> en : sentiment.entrySet()) {
