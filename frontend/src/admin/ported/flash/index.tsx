@@ -23,6 +23,7 @@ import { cn } from '@/admin/pw-lib/utils'
 import { ModeSwitch } from '@/admin/components/layout/mode-switch'
 import { ThemeSwitch } from '@/admin/components/theme-switch'
 import { ConfirmDialog } from '@/admin/components/confirm-dialog'
+import { WikiRootPickDialog } from '@/admin/components/wiki-root-pick-dialog'
 import { Button } from '@/admin/components/ui/button'
 import { SidebarTrigger } from '@/admin/components/ui/sidebar'
 import { FlashComposer } from './components/flash-editor'
@@ -252,9 +253,14 @@ export function FlashNotesPage({
     },
   })
   const promoteWikiMutation = useMutation({
-    mutationFn: (id: number) => wikiPromoteFlash(id),
-    onSuccess: (res) => {
-      toast.success(`已提升到 Wiki:raw/notes/${res.path.split('/').pop()}，可对话编译或在 Obsidian 处理`)
+    mutationFn: (vars: { id: number; rootCode: string; rootName: string }) =>
+      wikiPromoteFlash(vars.id, vars.rootCode),
+    onSuccess: (res, vars) => {
+      const file = res.path.split('/').pop()
+      toast.success(
+        `已提升到「${vars.rootName}」: raw/notes/${file}，可对话编译或在 Obsidian 处理`
+      )
+      setPromoteTarget(null)
       invalidate()
     },
   })
@@ -528,16 +534,29 @@ export function FlashNotesPage({
         onSaved={invalidate}
       />
 
-      <ConfirmDialog
+      <WikiRootPickDialog
         open={promoteTarget !== null}
         onOpenChange={(open) => !open && setPromoteTarget(null)}
         title='提升到 Wiki'
-        desc={`把这条${promoteTarget && String(promoteTarget.noteType) === 'NOTE' ? '笔记' : '闪念'}原文写入个人 Wiki 的 raw/notes/ 素材区？写入后可对话编译进 wiki，或在 Obsidian 处理。`}
+        description={
+          <>
+            把这条
+            {promoteTarget && String(promoteTarget.noteType) === 'NOTE' ? '笔记' : '闪念'}
+            原文写入所选根的{' '}
+            <code className='rounded bg-muted px-1 text-[11px]'>raw/notes/</code>
+            {' '}
+            素材区。写入后可对话编译进 wiki，或在 Obsidian 处理。
+          </>
+        }
         confirmText='提升'
-        isLoading={promoteWikiMutation.isPending}
-        handleConfirm={() => {
-          if (promoteTarget?.id != null) promoteWikiMutation.mutate(promoteTarget.id)
-          setPromoteTarget(null)
+        loading={promoteWikiMutation.isPending}
+        onConfirm={(root) => {
+          if (promoteTarget?.id == null) return
+          promoteWikiMutation.mutate({
+            id: promoteTarget.id,
+            rootCode: root.code,
+            rootName: root.name,
+          })
         }}
       />
 

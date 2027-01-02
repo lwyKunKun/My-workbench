@@ -6,6 +6,7 @@ import { wikiDraft } from '@/admin/pw-api/life'
 import { addTask } from '@/admin/pw-api/task'
 import { stripMarkdownTitle } from '@/admin/pw-lib/markdown-title'
 import { Button } from '@/admin/components/ui/button'
+import { WikiRootPickDialog } from '@/admin/components/wiki-root-pick-dialog'
 import { MarkdownViewer } from '@/admin/components/markdown-viewer'
 import type { ChatMessage as ChatMessageData } from '../use-kb-chat'
 import { CitationBadge } from './citation-badge'
@@ -28,6 +29,7 @@ export function ChatMessage({
   const [savingFlash, setSavingFlash] = useState(false)
   const [savingTask, setSavingTask] = useState(false)
   const [savingWiki, setSavingWiki] = useState(false)
+  const [wikiPickOpen, setWikiPickOpen] = useState(false)
 
   if (message.role === 'user') {
     return (
@@ -69,14 +71,22 @@ export function ChatMessage({
     }
   }
 
-  /** P2 知识飞轮:沉淀为 Wiki 草稿(outputs/queries,是否 promote 由用户在 Obsidian 决定) */
-  const handleSaveWiki = async () => {
+  /** P2 知识飞轮:选 Wiki 根后沉淀为 outputs/queries 草稿 */
+  const handleSaveWikiToRoot = async (rootCode: string, rootName: string) => {
     if (savingWiki) return
     setSavingWiki(true)
     try {
       const title = stripMarkdownTitle(message.content).slice(0, 40)
-      const res = await wikiDraft({ content: message.content, title })
-      toast.success(`已沉淀为 Wiki 草稿:outputs/queries/${res.path.split('/').pop()}，可在个人 Wiki 页或 Obsidian 查看`)
+      const res = await wikiDraft({
+        content: message.content,
+        title,
+        rootCode,
+      })
+      const file = res.path.split('/').pop()
+      toast.success(
+        `已沉淀到「${rootName}」: outputs/queries/${file}，可在个人 Wiki 页切换该根查看`
+      )
+      setWikiPickOpen(false)
     } catch (e) {
       toast.error(e instanceof Error ? e.message : '沉淀失败')
     } finally {
@@ -145,7 +155,7 @@ export function ChatMessage({
       <CitationPanel citations={citations} />
 
       {!streaming && !message.error && message.content && (
-        <div className='mt-1.5 flex items-center gap-0.5'>
+        <div className='mt-1.5 flex flex-wrap items-center gap-0.5'>
           <Button
             type='button'
             variant='ghost'
@@ -183,9 +193,9 @@ export function ChatMessage({
             variant='ghost'
             size='sm'
             disabled={savingWiki}
-            onClick={() => void handleSaveWiki()}
+            onClick={() => setWikiPickOpen(true)}
             className='h-7 gap-1 rounded-md px-2 text-[11px] font-normal text-muted-foreground hover:bg-accent hover:text-accent-foreground'
-            title='写入个人 Wiki 的 outputs/queries/ 草稿区'
+            title='选择 Wiki 根后写入 outputs/queries/ 草稿区'
           >
             <NotebookPen className='size-3.5' />
             {savingWiki ? '沉淀中…' : '沉淀 Wiki'}
@@ -204,6 +214,24 @@ export function ChatMessage({
           )}
         </div>
       )}
+
+      <WikiRootPickDialog
+        open={wikiPickOpen}
+        onOpenChange={setWikiPickOpen}
+        title='沉淀到 Wiki 草稿'
+        description={
+          <>
+            将本回答写入所选根的{' '}
+            <code className='rounded bg-muted px-1 text-[11px]'>outputs/queries/</code>
+            。草稿默认不进检索索引；可在 Obsidian 或对话中再 compile。
+          </>
+        }
+        confirmText='沉淀'
+        loading={savingWiki}
+        onConfirm={(root) => {
+          void handleSaveWikiToRoot(root.code, root.name)
+        }}
+      />
     </div>
   )
 }
