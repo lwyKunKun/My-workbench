@@ -1,4 +1,5 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
 import { Folder, FileText, ArrowLeft, ExternalLink, RefreshCw, Loader2, Search } from 'lucide-react'
 import { toast } from 'sonner'
@@ -29,6 +30,35 @@ export function WikiPage() {
   const [dir, setDir] = useState('')
   const [keyword, setKeyword] = useState('')
   const [rawConfirmOpen, setRawConfirmOpen] = useState(false)
+  const [searchParams, setSearchParams] = useSearchParams()
+
+  // 引用跳转深链：?path=<目录>&file=<文件名> → 定位目录并自动打开文件预览
+  const deepLinkDone = useRef(false)
+  useEffect(() => {
+    if (deepLinkDone.current) return
+    const path = searchParams.get('path')
+    const file = searchParams.get('file')
+    if (path == null && file == null) {
+      deepLinkDone.current = true
+      return
+    }
+    if (path) setDir(path)
+    deepLinkDone.current = true
+    if (file) {
+      // 等 dir 查询返回后拿到条目再打开（blob 预览需要 relPath 等元数据）
+      const timer = window.setTimeout(() => {
+        const target = (entriesRef.current ?? []).find(
+          (e) => !e.dir && e.name === file
+        )
+        if (target) void openFileRef.current?.(target)
+        setSearchParams({}, { replace: true })
+      }, 800)
+      void timer
+    } else {
+      setSearchParams({}, { replace: true })
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [])
 
   const { data, isLoading } = useQuery({
     queryKey: ['wikiFiles', dir],
@@ -72,6 +102,9 @@ export function WikiPage() {
     return [...dirs, ...files]
   }, [data])
 
+  const entriesRef = useRef(entries)
+  entriesRef.current = entries
+
   const filtered = useMemo(() => {
     if (!keyword.trim()) return entries
     const k = keyword.trim().toLowerCase()
@@ -99,6 +132,8 @@ export function WikiPage() {
       toast.error(String(e))
     }
   }
+  const openFileRef = useRef(openFile)
+  openFileRef.current = openFile
 
   return (
     <PageShell

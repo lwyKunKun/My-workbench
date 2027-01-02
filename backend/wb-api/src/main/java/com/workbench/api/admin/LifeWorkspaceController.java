@@ -30,12 +30,15 @@ public class LifeWorkspaceController {
     private static final String WIKI_SPACE_NAME = "个人 Wiki";
 
     private final KbIngestService ingest;
+    private final com.workbench.infra.kb.KbDocumentJpa documents;
     private final KbSpaceJpa spaces;
     private final String wikiRootConfig;
 
-    public LifeWorkspaceController(KbIngestService ingest, KbSpaceJpa spaces,
+    public LifeWorkspaceController(KbIngestService ingest, com.workbench.infra.kb.KbDocumentJpa documents,
+                                   KbSpaceJpa spaces,
                                    @Value("${workbench.wiki-root:}") String wikiRootConfig) {
         this.ingest = ingest;
+        this.documents = documents;
         this.spaces = spaces;
         this.wikiRootConfig = wikiRootConfig == null ? "" : wikiRootConfig.trim();
     }
@@ -113,8 +116,9 @@ public class LifeWorkspaceController {
             throw new ServiceException("Wiki 目录不存在：" + scan.getFileName());
         }
         String sourceType = "raw".equals(subdir) ? "raw_sync" : "wiki_sync";
-        final int[] ok = {0}, failed = {0}, skipped = {0};
+        final int[] ok = {0}, failed = {0}, skipped = {0}, removed = {0};
         List<String> errors = new java.util.concurrent.CopyOnWriteArrayList<>();
+        java.util.Set<String> seenPaths = new java.util.HashSet<>();
         try (Stream<Path> stream = Files.walk(scan)) {
             List<Path> files = stream.filter(Files::isRegularFile)
                     .filter(p -> {
@@ -126,9 +130,11 @@ public class LifeWorkspaceController {
                     .toList();
             for (Path f : files) {
                 String rel = root.relativize(f).toString();
+                seenPaths.add(rel);
                 try {
-                    ingest.ingestWikiFile(spaceId, rel, Files.newInputStream(f), by, sourceType);
-                    ok[0]++;
+                    var outcome = ingest.ingestWikiFile(spaceId, rel, Files.newInputStream(f), by, sourceType);
+                    if (outcome.skipped()) skipped[0]++;
+                    else ok[0]++;
                 } catch (Exception e) {
                     String msg = e.getMessage() == null ? "" : e.getMessage();
                     if (msg.contains("内容为空")) skipped[0]++;
@@ -141,18 +147,26 @@ public class LifeWorkspaceController {
         } catch (IOException e) {
             throw new ServiceException("读取 Wiki 目录失败：" + e.getMessage());
         }
+        // 镜像清理：本次范围（wiki_sync/raw_sync）里磁盘已不存在的文档 → 删除向量与记录
+        for (var d : documents.findBySpaceIdAndSourceType(spaceId, sourceType)) {
+            if (!seenPaths.contains(d.fileName)) {
+                ingest.deleteDocuments(java.util.List.of(d.id));
+                removed[0]++;
+            }
+        }
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("spaceId", spaceId);
         out.put("subdir", subdir);
         out.put("ingested", ok[0]);
         out.put("skipped", skipped[0]);
         out.put("failed", failed[0]);
+        out.put("removed", removed[0]);
         out.put("errors", errors);
         out.put("syncedAt", java.time.Instant.now().toString());
         // 同步摘要固化到空间备注，页头/健康条随时可读
         spaces.findById(spaceId).ifPresent(s -> {
             s.remark = "syncedAt=" + out.get("syncedAt") + ";subdir=" + subdir
-                    + ";ingested=" + ok[0] + ";skipped=" + skipped[0] + ";failed=" + failed[0];
+                    + ";ingested=" + ok[0] + ";skipped=" + skipped[0] + ";failed=" + failed[0] + ";removed=" + removed[0];
             s.updateTime = java.time.Instant.now();
             spaces.save(s);
         });

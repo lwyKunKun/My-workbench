@@ -28,6 +28,7 @@ public class KbChatController {
     private static final Logger log = LoggerFactory.getLogger(KbChatController.class);
 
     private final KbVectorService vectors;
+    private final com.workbench.infra.kb.KbSpaceJpa spaces;
     private final AiChatModelResolver chatResolver;
     private final WebSearchTool webSearchTool;
     private final KbSkillLoaderTool skillLoaderTool;
@@ -37,13 +38,15 @@ public class KbChatController {
     private final com.workbench.api.admin.AiUsageService usageService;
     private final RagProperties ragProperties;
 
-    public KbChatController(KbVectorService vectors, AiChatModelResolver chatResolver,
+    public KbChatController(KbVectorService vectors, com.workbench.infra.kb.KbSpaceJpa spaces,
+                            AiChatModelResolver chatResolver,
                             WebSearchTool webSearchTool, KbSkillLoaderTool skillLoaderTool,
                             KbSkillRegistry skillRegistry, KbWikiTool wikiTool,
                             com.workbench.infra.m4.TaskJpa tasks,
                             com.workbench.api.admin.AiUsageService usageService,
                             RagProperties ragProperties) {
         this.vectors = vectors;
+        this.spaces = spaces;
         this.chatResolver = chatResolver;
         this.webSearchTool = webSearchTool;
         this.skillLoaderTool = skillLoaderTool;
@@ -109,6 +112,12 @@ public class KbChatController {
             c.put("chunkNo", String.valueOf(meta.getOrDefault("chunk_no", "")));
             c.put("sectionPath", "");
             c.put("spaceId", String.valueOf(meta.getOrDefault("kb_space_id", "")));
+            // Wiki 同步来源标记：命中「个人 Wiki」空间时下发 wikiPath，前端据此渲染跳转徽标
+            if (wikiSpaceId() != null
+                    && String.valueOf(wikiSpaceId()).equals(String.valueOf(meta.getOrDefault("kb_space_id", "")))
+                    && fn != null && !fn.isBlank()) {
+                c.put("wikiPath", fn);
+            }
             c.put("content", abbreviate(d.getText(), 200));
             c.put("snippet", abbreviate(d.getText(), 160));
             c.put("sourceType", "kb");
@@ -220,6 +229,14 @@ public class KbChatController {
             sendError(emitter, "模型装配失败：" + rootMessage(e));
         }
         return emitter;
+    }
+
+    /** 「个人 Wiki」空间 id（编译库索引；未创建时返回 null） */
+    private Long wikiSpaceId() {
+        for (var sp : spaces.findAll()) {
+            if ("个人 Wiki".equals(sp.name)) return sp.id;
+        }
+        return null;
     }
 
     /** 从流式响应提取真正的回答增量：跳过空文本与 tool_calls 中间帧（联网搜索/工具调用时会出现） */

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { ChevronDown, FileText } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { ChevronDown, ExternalLink, FileText } from 'lucide-react'
 import type { KbCitation } from '@/admin/pw-api/types'
 import { cn } from '@/admin/pw-lib/utils'
 import {
@@ -13,6 +14,30 @@ import {
   formatRrfScore,
   getCitationMode,
 } from '../lib/citation'
+
+/** Wiki 同步引用：后端下发 wikiPath 标记（来自「个人 Wiki」空间），可跳转 Wiki 浏览 */
+function isWikiSynced(citation: KbCitation): boolean {
+  return !!citation.wikiPath
+}
+
+function wikiBaseName(citation: KbCitation): string {
+  const path = citation.fileName ?? ''
+  const base = path.split('/').pop() || path
+  return citation.documentTitle === path ? base : citation.documentTitle || base
+}
+
+function wikiLinkTarget(citation: KbCitation): string {
+  const path = citation.wikiPath || citation.fileName || ''
+  const segments = path.split('/')
+  const name = segments.pop() ?? ''
+  const dir = segments.join('/')
+  return `/knowledge/wiki?path=${encodeURIComponent(dir)}&file=${encodeURIComponent(name)}`
+}
+
+function openInWiki(citation: KbCitation) {
+  const target = wikiLinkTarget(citation)
+  window.open(target, '_blank')
+}
 
 function CitationCard({
   citation,
@@ -29,9 +54,30 @@ function CitationCard({
         <span className='inline-flex size-5 items-center justify-center rounded bg-muted font-semibold text-foreground'>
           {index + 1}
         </span>
-        <span className='font-medium text-foreground'>
-          {citation.documentTitle || '未命名文档'}
-        </span>
+        {isWikiSynced(citation) ? (
+          <button
+            type='button'
+            className='font-medium text-foreground hover:text-primary hover:underline'
+            title='在个人 Wiki（编译库）中查看'
+            onClick={() => openInWiki(citation)}
+          >
+            {wikiBaseName(citation)}
+          </button>
+        ) : (
+          <span className='font-medium text-foreground'>
+            {citation.documentTitle || '未命名文档'}
+          </span>
+        )}
+        {isWikiSynced(citation) && (
+          <Link
+            to={wikiLinkTarget(citation)}
+            className='inline-flex items-center gap-0.5 rounded-full border border-sky-500/20 bg-sky-500/10 px-2 py-0.5 text-[10px] font-medium text-sky-700 transition-colors hover:bg-sky-500/20 dark:text-sky-400'
+            title='跳转个人 Wiki 浏览原文'
+          >
+            <ExternalLink className='size-3' />
+            Wiki
+          </Link>
+        )}
         {citation.sourceType === 'flash' && (
           <span className='rounded-full border border-amber-500/20 bg-amber-500/10 px-2 py-0.5 text-[10px] font-medium text-amber-700 dark:text-amber-400'>
             ⚡ 闪念

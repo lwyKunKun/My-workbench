@@ -664,6 +664,10 @@ export interface KbChatHistory {
 export interface KbCitation {
   documentId?: string
   documentTitle?: string
+  /** 文件名（Wiki 同步 = 相对路径） */
+  fileName?: string
+  /** Wiki 同步来源标记：存在即可跳转个人 Wiki 浏览（值为相对路径） */
+  wikiPath?: string
   sectionPath?: string
   chunkNo?: string
   content?: string

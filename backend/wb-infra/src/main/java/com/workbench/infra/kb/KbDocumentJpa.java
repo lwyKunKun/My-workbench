@@ -30,5 +30,7 @@ public interface KbDocumentJpa extends JpaRepository<KbDocumentEntity, Long> {
 
     List<KbDocumentEntity> findBySpaceIdAndFileName(Long spaceId, String fileName);
 
+    List<KbDocumentEntity> findBySpaceIdAndSourceType(Long spaceId, String sourceType);
+
     List<KbDocumentEntity> findByIdIn(List<Long> ids);
 }

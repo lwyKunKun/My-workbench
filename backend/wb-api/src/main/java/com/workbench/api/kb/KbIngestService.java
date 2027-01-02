@@ -58,15 +58,26 @@ public class KbIngestService {
         return doIngest(space, fileName, bytes.length, sha256(bytes), null, content, createBy, "upload", null);
     }
 
-    /** Wiki 同步摄取：带来源标记（sourceType=wiki_sync/raw_sync），fileName 即相对路径 */
-    public KbDocumentEntity ingestWikiFile(Long spaceId, String relPath, InputStream in, String createBy, String sourceType) {
+    /** Wiki 同步摄取结果：skipped=true 表示同空间同 hash 已存在（增量跳过，未重新 embedding） */
+    public record WikiIngestOutcome(KbDocumentEntity doc, boolean skipped) {}
+
+    /** Wiki 同步摄取：带来源标记（sourceType=wiki_sync/raw_sync），fileName 即相对路径；同 hash 幂等跳过 */
+    public WikiIngestOutcome ingestWikiFile(Long spaceId, String relPath, InputStream in, String createBy, String sourceType) {
         KbSpaceEntity space = requireSpace(spaceId);
         byte[] bytes = readAll(in);
         String content = new String(bytes, StandardCharsets.UTF_8);
         if (!StringUtils.hasText(content.strip())) {
             throw new ServiceException("文件内容为空或不是 UTF-8 文本（一期仅支持 md/txt）");
         }
-        return doIngest(space, relPath, bytes.length, sha256(bytes), null, content, createBy, sourceType, relPath);
+        String hash = sha256(bytes);
+        // 增量：同空间同 hash 已存在 → 直接跳过（内容没变，不重复 embedding）
+        KbDocumentEntity dup = documents.findBySpaceIdAndFileHash(spaceId, hash).orElse(null);
+        if (dup != null) {
+            return new WikiIngestOutcome(dup, true);
+        }
+        return new WikiIngestOutcome(
+                doIngest(space, relPath, bytes.length, hash, null, content, createBy, sourceType, relPath),
+                false);
     }
 
     /** 纯文本直传摄取。失败留 failed 记录，故不开事务回滚 */
