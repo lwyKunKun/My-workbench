@@ -53,6 +53,55 @@ export interface WikiIngestResult {
   errors: string[]
 }
 
+/** 知识健康：索引规模 + 最近同步摘要（Wiki 页健康条） */
+export interface WikiHealth {
+  spaceId: number
+  completedDocs: number
+  failedDocs: number
+  totalChunks: number
+  syncedAt?: string
+  subdir?: string
+  ingested?: string
+  skipped?: string
+  failed?: string
+  removed?: string
+}
+
+export function wikiHealth() {
+  return request<WikiHealth>({
+    url: '/life/wiki/health',
+    method: 'get',
+  })
+}
+
+/** 黄金评测单条结果 */
+export interface WikiEvalCase {
+  question: string
+  expectPaths: string[]
+  hit: boolean
+  firstHitRank: number
+  hitDoc: string | null
+  hits: { rank: number; fileName: string; snippet: string }[]
+}
+
+/** 黄金评测报告 */
+export interface WikiEvalReport {
+  caseCount: number
+  hitCount: number
+  hitRate: number
+  avgFirstHitRank: number
+  costMs: number
+  cases: WikiEvalCase[]
+}
+
+/** 对「个人 Wiki」跑黄金评测集（固定问题回归） */
+export function wikiEval() {
+  return request<WikiEvalReport>({
+    url: '/life/wiki/eval',
+    method: 'post',
+  })
+}
+
 export function ingestWiki(subdir: 'main' | 'wiki' | 'raw' | 'kb') {
   return request<WikiIngestResult>({
     url: '/life/wiki/ingest',

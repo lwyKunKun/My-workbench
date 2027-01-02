@@ -32,5 +32,11 @@ public interface KbDocumentJpa extends JpaRepository<KbDocumentEntity, Long> {
 
     List<KbDocumentEntity> findBySpaceIdAndSourceType(Long spaceId, String sourceType);
 
+    long countBySpaceIdAndIngestStatus(Long spaceId, String ingestStatus);
+
+    @org.springframework.data.jpa.repository.Query(
+            "select coalesce(sum(d.chunkCount), 0) from KbDocumentEntity d where d.spaceId = :spaceId")
+    long sumChunkCountBySpaceId(@org.springframework.data.repository.query.Param("spaceId") Long spaceId);
+
     List<KbDocumentEntity> findByIdIn(List<Long> ids);
 }

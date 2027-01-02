@@ -173,6 +173,98 @@ public class LifeWorkspaceController {
         return R.ok(out);
     }
 
+    /** 知识健康：索引规模 + 最近同步摘要（P1 健康条数据源） */
+    @GetMapping("/wiki/health")
+    public R<Map<String, Object>> wikiHealth() {
+        SecurityUtils.getLoginUser();
+        Long spaceId = ensureWikiSpace(SecurityUtils.getLoginUser().getUsername());
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("spaceId", spaceId);
+        out.put("completedDocs", documents.countBySpaceIdAndIngestStatus(spaceId, "completed"));
+        out.put("failedDocs", documents.countBySpaceIdAndIngestStatus(spaceId, "failed"));
+        out.put("totalChunks", documents.sumChunkCountBySpaceId(spaceId));
+        var space = spaces.findById(spaceId).orElse(null);
+        String remark = space == null ? null : space.remark;
+        if (remark != null && remark.contains("syncedAt=")) {
+            for (String part : remark.split(";")) {
+                int i = part.indexOf('=');
+                if (i > 0) out.put(part.substring(0, i).trim(), part.substring(i + 1).trim());
+            }
+        }
+        return R.ok(out);
+    }
+
+    /** 黄金评测集（固定问题 + 期望文档，回归同步/模型变更用） */
+    private static final List<Map<String, Object>> GOLDEN_SET = List.of(
+            golden("我的个人 Wiki 覆盖哪些主题范围？", "CLAUDE.md", "index.md"),
+            golden("Wiki 的目录结构和分类约定是什么？", "CLAUDE.md", "index.md"),
+            golden("哪些页面曾入库失败需要恢复？", "CLAUDE.md", "index.md"),
+            golden("磁盘 Wiki 和知识库检索索引的关系是什么？", "CLAUDE.md"),
+            golden("待恢复清单里有哪些简放相关的页面？", "index.md", "CLAUDE.md"));
+
+    private static Map<String, Object> golden(String question, String... expectPaths) {
+        Map<String, Object> m = new LinkedHashMap<>();
+        m.put("question", question);
+        m.put("expectPaths", List.of(expectPaths));
+        return m;
+    }
+
+    /** 对「个人 Wiki」跑黄金评测集：检索命中期望文档即通过，输出逐条结果与汇总 */
+    @PostMapping("/wiki/eval")
+    public R<Map<String, Object>> wikiEval() {
+        SecurityUtils.getLoginUser();
+        Long spaceId = ensureWikiSpace(SecurityUtils.getLoginUser().getUsername());
+        KbSpaceEntity space = spaces.findById(spaceId).orElse(null);
+        int topK = space == null || space.topK == null || space.topK <= 0 ? 5 : space.topK;
+        long start = System.currentTimeMillis();
+        int hitCount = 0;
+        int rankSum = 0;
+        List<Map<String, Object>> cases = new ArrayList<>();
+        for (Map<String, Object> g : GOLDEN_SET) {
+            String question = String.valueOf(g.get("question"));
+            @SuppressWarnings("unchecked")
+            List<String> expectPaths = (List<String>) g.get("expectPaths");
+            var hits = ingest.searchWiki(spaceId, question, topK);
+            int firstRank = 0;
+            String hitDoc = null;
+            List<Map<String, Object>> hitDetails = new ArrayList<>();
+            for (int i = 0; i < hits.size(); i++) {
+                var d = hits.get(i);
+                String fn = String.valueOf(d.getMetadata().getOrDefault("file_name", ""));
+                Map<String, Object> hd = new LinkedHashMap<>();
+                hd.put("rank", i + 1);
+                hd.put("fileName", fn);
+                hd.put("snippet", d.getText() == null ? "" : d.getText().substring(0, Math.min(60, d.getText().length())));
+                hitDetails.add(hd);
+                if (firstRank == 0 && expectPaths.contains(fn)) {
+                    firstRank = i + 1;
+                    hitDoc = fn;
+                }
+            }
+            boolean hit = firstRank > 0;
+            if (hit) {
+                hitCount++;
+                rankSum += firstRank;
+            }
+            Map<String, Object> c = new LinkedHashMap<>();
+            c.put("question", question);
+            c.put("expectPaths", expectPaths);
+            c.put("hit", hit);
+            c.put("firstHitRank", firstRank);
+            c.put("hitDoc", hitDoc);
+            c.put("hits", hitDetails);
+            cases.add(c);
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("caseCount", GOLDEN_SET.size());
+        out.put("hitCount", hitCount);
+        out.put("hitRate", GOLDEN_SET.isEmpty() ? 0 : Math.round(hitCount * 1000.0 / GOLDEN_SET.size()) / 1000.0);
+        out.put("avgFirstHitRank", hitCount == 0 ? 0 : Math.round(rankSum * 100.0 / hitCount) / 100.0);
+        out.put("costMs", System.currentTimeMillis() - start);
+        out.put("cases", cases);
+        return R.ok(out);
+    }
+
     /** main 同步时排除的辅助目录名（raw 原文 / 日志 / 反馈 / 问答沉淀） */
     private static final List<String> AUX_DIRS = List.of("raw", "log", "audit", "outputs");
 

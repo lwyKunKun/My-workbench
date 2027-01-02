@@ -244,6 +244,11 @@ public class KbIngestService {
         }
     }
 
+    /** 按空间混合检索（黄金评测用） */
+    public java.util.List<org.springframework.ai.document.Document> searchWiki(Long spaceId, String query, int topK) {
+        return vectors.hybridSearch(query, topK, java.util.List.of(spaceId));
+    }
+
     public KbSpaceEntity requireSpace(Long id) {
         return spaces.findById(id).orElseThrow(() -> new ServiceException("空间不存在"));
     }

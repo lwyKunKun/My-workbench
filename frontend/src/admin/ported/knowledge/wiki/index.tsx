@@ -1,12 +1,14 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Folder, FileText, ArrowLeft, ExternalLink, RefreshCw, Loader2, Search } from 'lucide-react'
+import { Folder, FileText, ArrowLeft, ExternalLink, RefreshCw, Loader2, Search, FlaskConical, Activity } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   listWiki,
   fetchWikiRaw,
   ingestWiki,
+  wikiHealth,
+  wikiEval,
   type FsEntry,
 } from '@/admin/pw-api/life'
 import { listKbSpaces } from '@/admin/pw-api/kb'
@@ -15,6 +17,13 @@ import { Button } from '@/admin/components/ui/button'
 import { Input } from '@/admin/components/ui/input'
 import { Badge } from '@/admin/components/ui/badge'
 import { ConfirmDialog } from '@/admin/components/confirm-dialog'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/admin/components/ui/dialog'
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/admin/components/ui/table'
@@ -71,6 +80,19 @@ export function WikiPage() {
     queryFn: () => listKbSpaces({ pageNum: 1, pageSize: 50 }),
     staleTime: 10_000,
   })
+  // 知识健康：文档数/切片数/失败数 + 最近同步摘要
+  const healthQuery = useQuery({
+    queryKey: ['wikiHealth'],
+    queryFn: wikiHealth,
+    staleTime: 15_000,
+  })
+  const health = healthQuery.data
+  // 黄金评测
+  const [evalOpen, setEvalOpen] = useState(false)
+  const evalMutation = useMutation({
+    mutationFn: wikiEval,
+    onSuccess: () => void healthQuery.refetch(),
+  })
   const wikiSpace = (spacesQuery.data?.rows ?? []).find((s) => s.name === '个人 Wiki')
   const syncInfo = useMemo(() => parseSyncRemark(wikiSpace?.remark), [wikiSpace?.remark])
 
@@ -84,6 +106,7 @@ export function WikiPage() {
       toast.success(`已同步到检索索引（${label}）：新增 ${res.ingested}，跳过 ${res.skipped}`)
     }
     void spacesQuery.refetch()
+    void healthQuery.refetch()
   }
 
   const mainSync = useMutation({
@@ -176,9 +199,53 @@ export function WikiPage() {
       }
     >
       <div className='flex flex-1 flex-col gap-3'>
+        {/* 知识健康条：索引规模 + 失败 + 评测入口 */}
+        <div className='flex flex-wrap items-center gap-x-4 gap-y-1 rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground'>
+          <span className='inline-flex items-center gap-1 font-medium text-foreground'>
+            <Activity className='size-3.5' />
+            知识健康
+          </span>
+          <span>
+            文档 <span className='font-medium text-foreground'>{health?.completedDocs ?? '—'}</span>
+          </span>
+          <span>
+            切片 <span className='font-medium text-foreground'>{health?.totalChunks ?? '—'}</span>
+          </span>
+          <span>
+            失败{' '}
+            <span
+              className={
+                (health?.failedDocs ?? 0) > 0
+                  ? 'font-medium text-destructive'
+                  : 'font-medium text-foreground'
+              }
+            >
+              {health?.failedDocs ?? '—'}
+            </span>
+          </span>
+          <Button
+            variant='outline'
+            size='sm'
+            className='h-7 px-2 text-xs'
+            disabled={evalMutation.isPending}
+            title='用固定问题集对「个人 Wiki」检索做回归评测'
+            onClick={() => {
+              setEvalOpen(true)
+              if (!evalMutation.data) evalMutation.mutate()
+            }}
+          >
+            {evalMutation.isPending ? (
+              <Loader2 className='size-3.5 animate-spin' />
+            ) : (
+              <FlaskConical className='size-3.5' />
+            )}
+            黄金评测
+          </Button>
+        </div>
+
         {/* 同步状态条 */}
         <div className='flex flex-wrap items-center gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground'>
-          {syncInfo ? (
+          {syncInfo ?(
             <>
               <span>
                 上次同步：
@@ -292,6 +359,77 @@ export function WikiPage() {
           共 {filtered.length} 项 · 同步按内容哈希幂等（内容不变自动跳过）；摄取状态可在「知识库（检索库）→ 文档」查看
         </p>
       </div>
+
+      {/* 黄金评测结果 */}
+      <Dialog open={evalOpen} onOpenChange={setEvalOpen}>
+        <DialogContent className='max-h-[85svh] overflow-y-auto sm:max-w-2xl'>
+          <DialogHeader>
+            <DialogTitle>黄金评测 · 个人 Wiki 检索回归</DialogTitle>
+            <DialogDescription>
+              固定问题集对「个人 Wiki」空间做混合检索回归；同步或换模型后跑一次，观察命中率变化。
+            </DialogDescription>
+          </DialogHeader>
+          {evalMutation.isPending ? (
+            <div className='flex items-center justify-center gap-2 py-10 text-sm text-muted-foreground'>
+              <Loader2 className='size-4 animate-spin' />
+              正在跑评测…
+            </div>
+          ) : evalMutation.isError ? (
+            <p className='py-6 text-center text-sm text-destructive'>
+              评测失败：{String(evalMutation.error)}
+            </p>
+          ) : evalMutation.data ? (
+            <div className='space-y-3'>
+              <div className='flex flex-wrap items-center gap-x-5 gap-y-1 text-xs text-muted-foreground'>
+                <span>
+                  命中率{' '}
+                  <span className='text-base font-semibold text-foreground'>
+                    {Math.round((evalMutation.data.hitRate ?? 0) * 100)}%
+                  </span>
+                </span>
+                <span>
+                  {evalMutation.data.hitCount}/{evalMutation.data.caseCount} 通过
+                </span>
+                <span>
+                  平均首命中排名{' '}
+                  <span className='font-medium text-foreground'>
+                    {evalMutation.data.avgFirstHitRank || '—'}
+                  </span>
+                </span>
+                <span>耗时 {evalMutation.data.costMs}ms</span>
+              </div>
+              <div className='space-y-2'>
+                {evalMutation.data.cases.map((c) => (
+                  <div
+                    key={c.question}
+                    className='rounded-lg border p-2.5 text-xs'
+                  >
+                    <div className='flex items-center gap-2'>
+                      <Badge
+                        variant='outline'
+                        className={
+                          c.hit
+                            ? 'border-emerald-500/20 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400'
+                            : 'border-rose-500/20 bg-rose-500/10 text-rose-700 dark:text-rose-400'
+                        }
+                      >
+                        {c.hit ? `通过 #${c.firstHitRank}` : '未命中'}
+                      </Badge>
+                      <span className='flex-1 font-medium text-foreground'>
+                        {c.question}
+                      </span>
+                    </div>
+                    <p className='mt-1 text-muted-foreground'>
+                      期望：{c.expectPaths.join(' / ')}
+                      {c.hit && c.hitDoc ? ` · 实际命中：${c.hitDoc}` : ''}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </DialogContent>
+      </Dialog>
 
       <ConfirmDialog
         open={rawConfirmOpen}
