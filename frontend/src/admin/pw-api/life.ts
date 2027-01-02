@@ -53,7 +53,7 @@ export interface WikiIngestResult {
   errors: string[]
 }
 
-export function ingestWiki(subdir: 'wiki' | 'raw' | 'kb') {
+export function ingestWiki(subdir: 'main' | 'wiki' | 'raw' | 'kb') {
   return request<WikiIngestResult>({
     url: '/life/wiki/ingest',
     method: 'post',

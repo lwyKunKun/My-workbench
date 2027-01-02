@@ -57,6 +57,13 @@ const ingestStatusText: Record<string, string> = {
   failed: '失败',
 }
 
+/** 文档来源：wiki_sync=Wiki 主目录同步 / raw_sync=raw 原文同步 / upload=手动上传 */
+const sourceTypeText: Record<string, string> = {
+  wiki_sync: 'Wiki 同步',
+  raw_sync: 'raw 同步',
+  upload: '上传',
+}
+
 const ingestStatusClass: Record<string, string> = {
   pending:
     'border-amber-500/20 bg-amber-500/10 text-amber-700 dark:text-amber-400',
@@ -343,13 +350,14 @@ export function KbDocumentManagement() {
       </div>
 
       <div className='-mx-4 flex-1 overflow-auto px-4 md:-mx-6 md:px-6'>
-        <div className='min-w-[1100px] rounded-lg border'>
+        <div className='min-w-[1180px] rounded-lg border'>
           <Table>
             <TableHeader>
               <TableRow>
                 <TableHead>文件名</TableHead>
                 <TableHead className='w-20'>类型</TableHead>
                 <TableHead className='w-24'>大小</TableHead>
+                <TableHead className='w-24'>来源</TableHead>
                 <TableHead className='w-24'>摄取状态</TableHead>
                 <TableHead className='w-20'>切片数</TableHead>
                 <TableHead>错误信息</TableHead>
@@ -360,13 +368,13 @@ export function KbDocumentManagement() {
             <TableBody>
               {isLoading ? (
                 <TableRow>
-                  <TableCell colSpan={8} className='h-32 text-center'>
+                  <TableCell colSpan={9} className='h-32 text-center'>
                     加载中...
                   </TableCell>
                 </TableRow>
               ) : rows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={8} className='h-32 text-center'>
+                  <TableCell colSpan={9} className='h-32 text-center'>
                     暂无数据,请先上传文档
                   </TableCell>
                 </TableRow>
@@ -380,6 +388,9 @@ export function KbDocumentManagement() {
                       {row.fileType || '-'}
                     </TableCell>
                     <TableCell>{formatBytes(row.fileSize)}</TableCell>
+                    <TableCell className='text-muted-foreground'>
+                      {sourceTypeText[row.sourceType ?? 'upload'] ?? '上传'}
+                    </TableCell>
                     <TableCell>
                       <Badge
                         variant='outline'

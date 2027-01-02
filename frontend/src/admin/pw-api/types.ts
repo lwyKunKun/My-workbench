@@ -580,6 +580,10 @@ export interface KbDocument {
   chunkCount?: number
   status?: NormalDisable
   ingestStatus?: KbIngestStatus
+  /** 来源：wiki_sync=Wiki 主目录同步 / raw_sync=raw 原文同步 / upload=手动上传 */
+  sourceType?: string
+  /** Wiki 相对路径（用于按路径回读重建索引） */
+  sourcePath?: string
   errorMsg?: string
   remark?: string
   createBy?: string

@@ -100,35 +100,40 @@ public class LifeWorkspaceController {
     public R<Map<String, Object>> wikiIngest(@RequestBody(required = false) Map<String, Object> body) {
         var loginUser = SecurityUtils.getLoginUser();
         String by = loginUser.getUsername();
-        String subdir = body == null || body.get("subdir") == null ? "wiki"
+        // main=默认同步（整个知识树，排除 raw/log/audit/outputs 等辅助目录）；raw=原文（高噪声需确认）；wiki/kb 兼容旧布局
+        String subdir = body == null || body.get("subdir") == null ? "main"
                 : String.valueOf(body.get("subdir")).trim();
-        if (!List.of("wiki", "raw", "kb").contains(subdir)) {
-            throw new ServiceException("subdir 只能是 wiki / raw / kb");
+        if (!List.of("main", "wiki", "raw", "kb").contains(subdir)) {
+            throw new ServiceException("subdir 只能是 main / wiki / raw / kb");
         }
         Long spaceId = ensureWikiSpace(by);
-        Path root = wikiRoot().resolve(subdir).normalize();
-        if (!Files.isDirectory(root)) {
-            throw new ServiceException("Wiki 目录不存在：" + root.getFileName());
+        Path root = wikiRoot();
+        Path scan = "main".equals(subdir) ? root : root.resolve(subdir).normalize();
+        if (!Files.isDirectory(scan)) {
+            throw new ServiceException("Wiki 目录不存在：" + scan.getFileName());
         }
-        int ok = 0, failed = 0, skipped = 0;
-        List<String> errors = new ArrayList<>();
-        try (Stream<Path> stream = Files.walk(root)) {
+        String sourceType = "raw".equals(subdir) ? "raw_sync" : "wiki_sync";
+        final int[] ok = {0}, failed = {0}, skipped = {0};
+        List<String> errors = new java.util.concurrent.CopyOnWriteArrayList<>();
+        try (Stream<Path> stream = Files.walk(scan)) {
             List<Path> files = stream.filter(Files::isRegularFile)
                     .filter(p -> {
                         String n = p.getFileName().toString().toLowerCase();
                         return n.endsWith(".md") || n.endsWith(".txt");
                     })
+                    // main 模式排除辅助目录（原文/日志/反馈/问答沉淀不进检索索引）
+                    .filter(p -> !"main".equals(subdir) || !underAuxDir(root, p))
                     .toList();
             for (Path f : files) {
                 String rel = root.relativize(f).toString();
                 try {
-                    ingest.ingestUpload(spaceId, rel, Files.newInputStream(f), by);
-                    ok++;
+                    ingest.ingestWikiFile(spaceId, rel, Files.newInputStream(f), by, sourceType);
+                    ok[0]++;
                 } catch (Exception e) {
                     String msg = e.getMessage() == null ? "" : e.getMessage();
-                    if (msg.contains("内容为空")) skipped++;
+                    if (msg.contains("内容为空")) skipped[0]++;
                     else {
-                        failed++;
+                        failed[0]++;
                         if (errors.size() < 10) errors.add(rel + ": " + abbreviate(msg));
                     }
                 }
@@ -139,11 +144,29 @@ public class LifeWorkspaceController {
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("spaceId", spaceId);
         out.put("subdir", subdir);
-        out.put("ingested", ok);
-        out.put("skipped", skipped);
-        out.put("failed", failed);
+        out.put("ingested", ok[0]);
+        out.put("skipped", skipped[0]);
+        out.put("failed", failed[0]);
         out.put("errors", errors);
+        out.put("syncedAt", java.time.Instant.now().toString());
+        // 同步摘要固化到空间备注，页头/健康条随时可读
+        spaces.findById(spaceId).ifPresent(s -> {
+            s.remark = "syncedAt=" + out.get("syncedAt") + ";subdir=" + subdir
+                    + ";ingested=" + ok[0] + ";skipped=" + skipped[0] + ";failed=" + failed[0];
+            s.updateTime = java.time.Instant.now();
+            spaces.save(s);
+        });
         return R.ok(out);
+    }
+
+    /** main 同步时排除的辅助目录名（raw 原文 / 日志 / 反馈 / 问答沉淀） */
+    private static final List<String> AUX_DIRS = List.of("raw", "log", "audit", "outputs");
+
+    private boolean underAuxDir(Path root, Path file) {
+        for (Path part : root.relativize(file.getParent())) {
+            if (AUX_DIRS.contains(part.toString())) return true;
+        }
+        return false;
     }
 
     private Long ensureWikiSpace(String by) {

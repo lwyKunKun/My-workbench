@@ -5,6 +5,9 @@ import com.workbench.infra.kb.KbDocumentEntity;
 import com.workbench.infra.kb.KbDocumentJpa;
 import com.workbench.infra.kb.KbSpaceEntity;
 import com.workbench.infra.kb.KbSpaceJpa;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -13,25 +16,35 @@ import org.springframework.util.StringUtils;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.security.MessageDigest;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.HexFormat;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 
 /** 知识库摄取：分块 → embedding → vector_store；同空间同 hash 覆盖更新。 */
 @Service
 public class KbIngestService {
 
+    private static final Logger log = LoggerFactory.getLogger(KbIngestService.class);
+
     private final KbSpaceJpa spaces;
     private final KbDocumentJpa documents;
     private final KbVectorService vectors;
     private final JdbcTemplate jdbc;
+    private final String wikiRootConfig;
 
-    public KbIngestService(KbSpaceJpa spaces, KbDocumentJpa documents, KbVectorService vectors, JdbcTemplate jdbc) {
+    public KbIngestService(KbSpaceJpa spaces, KbDocumentJpa documents, KbVectorService vectors, JdbcTemplate jdbc,
+                           @Value("${workbench.wiki-root:}") String wikiRootConfig) {
         this.spaces = spaces;
         this.documents = documents;
         this.vectors = vectors;
         this.jdbc = jdbc;
+        this.wikiRootConfig = wikiRootConfig == null ? "" : wikiRootConfig.trim();
     }
 
     /** 上传文件摄取（一期支持 md/txt 纯文本；pdf 等二进制后续接 Tika）。失败留 failed 记录，故不开事务回滚 */
@@ -42,7 +55,18 @@ public class KbIngestService {
         if (!StringUtils.hasText(content.strip())) {
             throw new ServiceException("文件内容为空或不是 UTF-8 文本（一期仅支持 md/txt）");
         }
-        return doIngest(space, fileName, bytes.length, sha256(bytes), null, content, createBy);
+        return doIngest(space, fileName, bytes.length, sha256(bytes), null, content, createBy, "upload", null);
+    }
+
+    /** Wiki 同步摄取：带来源标记（sourceType=wiki_sync/raw_sync），fileName 即相对路径 */
+    public KbDocumentEntity ingestWikiFile(Long spaceId, String relPath, InputStream in, String createBy, String sourceType) {
+        KbSpaceEntity space = requireSpace(spaceId);
+        byte[] bytes = readAll(in);
+        String content = new String(bytes, StandardCharsets.UTF_8);
+        if (!StringUtils.hasText(content.strip())) {
+            throw new ServiceException("文件内容为空或不是 UTF-8 文本（一期仅支持 md/txt）");
+        }
+        return doIngest(space, relPath, bytes.length, sha256(bytes), null, content, createBy, sourceType, relPath);
     }
 
     /** 纯文本直传摄取。失败留 failed 记录，故不开事务回滚 */
@@ -50,17 +74,25 @@ public class KbIngestService {
         KbSpaceEntity space = requireSpace(spaceId);
         if (!StringUtils.hasText(content)) throw new ServiceException("内容不能为空");
         byte[] bytes = content.getBytes(StandardCharsets.UTF_8);
-        return doIngest(space, fileName, bytes.length, sha256(bytes), null, content, createBy);
+        return doIngest(space, fileName, bytes.length, sha256(bytes), null, content, createBy, "upload", null);
     }
 
     private KbDocumentEntity doIngest(KbSpaceEntity space, String fileName, long size,
-                                      String hash, Long ossId, String content, String createBy) {
+                                      String hash, Long ossId, String content, String createBy,
+                                      String sourceType, String sourcePath) {
         String safeName = StringUtils.hasText(fileName) ? fileName.trim() : "未命名.txt";
         // 同空间同 hash → 覆盖更新（删旧向量与旧行）
         KbDocumentEntity dup = documents.findBySpaceIdAndFileHash(space.id, hash).orElse(null);
         if (dup != null) {
             vectors.deleteByDocument(dup.id);
             documents.delete(dup);
+        }
+        // Wiki 同步：同空间同路径旧记录（内容已变）也替换，保证路径唯一、文档列表不堆重复行
+        if (StringUtils.hasText(sourcePath)) {
+            for (KbDocumentEntity samePath : documents.findBySpaceIdAndFileName(space.id, safeName)) {
+                vectors.deleteByDocument(samePath.id);
+                documents.delete(samePath);
+            }
         }
 
         KbDocumentEntity doc = new KbDocumentEntity();
@@ -71,6 +103,8 @@ public class KbIngestService {
         doc.fileSize = size;
         doc.fileHash = hash;
         doc.ingestStatus = "processing";
+        doc.sourceType = StringUtils.hasText(sourceType) ? sourceType : "upload";
+        doc.sourcePath = sourcePath;
         doc.createBy = createBy;
         doc.createTime = Instant.now();
         documents.save(doc);
@@ -103,16 +137,18 @@ public class KbIngestService {
         documents.deleteAllById(ids);
     }
 
-    /** 按当前向量库已存正文重新分块并向量化（用于失败重试 / 空间重建索引） */
+    /**
+     * 重新分块并向量化（失败重试 / 空间重建索引）。
+     * 正文来源优先序：① vector_store 已有切片 ② Wiki 根目录下与 fileName 同相对路径的文件。
+     */
     public KbDocumentEntity rebuildDocument(Long id) {
         KbDocumentEntity doc = documents.findById(id).orElseThrow(() -> new ServiceException("文档不存在"));
         KbSpaceEntity space = requireSpace(doc.spaceId);
-        List<String> parts = jdbc.queryForList(
-                "SELECT content FROM vector_store WHERE metadata->>'kb_document_id' = ? ORDER BY COALESCE(CAST(metadata->>'chunk_no' AS int), 0)",
-                String.class, String.valueOf(id));
-        if (parts.isEmpty()) {
+        String content = loadContentForRebuild(doc);
+        if (!StringUtils.hasText(content)) {
             doc.ingestStatus = "failed";
-            doc.errorMsg = "无可用原文切片，请重新上传该文档";
+            doc.errorMsg = "无可用原文：向量库无切片，且 Wiki 目录找不到「" + doc.fileName
+                    + "」。请把 md 放回 03-LLM-wiki 对应路径后重试，或删除后重新同步。";
             doc.updateTime = Instant.now();
             documents.save(doc);
             return doc;
@@ -122,19 +158,79 @@ public class KbIngestService {
         doc.updateTime = Instant.now();
         documents.save(doc);
         try {
-            List<String> chunks = KbChunker.chunk(String.join("\n\n", parts), space.chunkSize, space.chunkOverlap);
+            List<String> chunks = KbChunker.chunk(content, space.chunkSize, space.chunkOverlap);
             if (chunks.isEmpty()) throw new ServiceException("分块结果为空");
             vectors.deleteByDocument(doc.id);
             vectors.add(space.id, doc.id, doc.fileName, chunks);
             doc.chunkCount = chunks.size();
+            doc.fileSize = (long) content.getBytes(StandardCharsets.UTF_8).length;
+            doc.fileHash = sha256(content.getBytes(StandardCharsets.UTF_8));
             doc.ingestStatus = "completed";
             doc.errorMsg = null;
         } catch (Exception e) {
             doc.ingestStatus = "failed";
             doc.errorMsg = abbreviate(e.getMessage());
+            log.warn("rebuildDocument #{} 失败: {}", id, e.getMessage());
         }
         doc.updateTime = Instant.now();
         return documents.save(doc);
+    }
+
+    /** 批量重试某空间失败文档；返回统计 */
+    public Map<String, Object> rebuildFailedInSpace(Long spaceId) {
+        requireSpace(spaceId);
+        List<KbDocumentEntity> failed = documents.search(spaceId, null, "failed",
+                org.springframework.data.domain.PageRequest.of(0, 500)).getContent();
+        int ok = 0, stillFail = 0;
+        List<String> errors = new ArrayList<>();
+        for (KbDocumentEntity d : failed) {
+            KbDocumentEntity r = rebuildDocument(d.id);
+            if ("completed".equals(r.ingestStatus)) ok++;
+            else {
+                stillFail++;
+                if (errors.size() < 15) {
+                    errors.add(r.fileName + ": " + (r.errorMsg == null ? "失败" : r.errorMsg));
+                }
+            }
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("spaceId", spaceId);
+        out.put("tried", failed.size());
+        out.put("completed", ok);
+        out.put("failed", stillFail);
+        out.put("errors", errors);
+        return out;
+    }
+
+    private String loadContentForRebuild(KbDocumentEntity doc) {
+        List<String> parts = jdbc.queryForList(
+                "SELECT content FROM vector_store WHERE metadata->>'kb_document_id' = ? ORDER BY COALESCE(CAST(metadata->>'chunk_no' AS int), 0)",
+                String.class, String.valueOf(doc.id));
+        if (!parts.isEmpty()) {
+            return String.join("\n\n", parts);
+        }
+        return readWikiFile(doc.fileName);
+    }
+
+    /** 从 workbench.wiki-root 读相对路径文件；越界或不存在返回 null */
+    private String readWikiFile(String relative) {
+        if (!StringUtils.hasText(wikiRootConfig) || !StringUtils.hasText(relative)) return null;
+        try {
+            String rootStr = wikiRootConfig;
+            if (rootStr.startsWith("~")) {
+                rootStr = System.getProperty("user.home") + rootStr.substring(1);
+            }
+            Path root = Path.of(rootStr).normalize();
+            if (!Files.isDirectory(root)) return null;
+            String rel = relative.trim().replace('\\', '/');
+            while (rel.startsWith("/")) rel = rel.substring(1);
+            Path file = root.resolve(rel).normalize();
+            if (!file.startsWith(root) || !Files.isRegularFile(file)) return null;
+            return Files.readString(file, StandardCharsets.UTF_8);
+        } catch (Exception e) {
+            log.warn("readWikiFile({}) 失败: {}", relative, e.getMessage());
+            return null;
+        }
     }
 
     public KbSpaceEntity requireSpace(Long id) {

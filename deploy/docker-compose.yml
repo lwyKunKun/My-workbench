@@ -59,6 +59,8 @@ services:
       REDIS_PORT: "6379"
       # OSS 本地存储指向挂载进来的宿主机目录（路径与宿主机一致）
       WB_OSS_ROOT: ${HOME}/Documents/workbench-oss
+      # 个人 Wiki（llm-wiki）磁盘真源：浏览/入库/对话文件工具共用；目录挂载来自上方 ~/Documents
+      WB_WIKI_ROOT: ${HOME}/Documents/Obsidian Vault/03-LLM-wiki
       # 股票工作台数据目录（快照/报告归档落盘命名卷，重启不丢）
       WB_STOCK_DATA_DIR: /app/stock-data
       TZ: Asia/Shanghai

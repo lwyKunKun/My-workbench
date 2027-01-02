@@ -2,6 +2,7 @@ import {
   Braces,
   Compass,
   FolderClock,
+  NotebookPen,
   Zap,
   type LucideIcon,
 } from 'lucide-react'
@@ -15,6 +16,8 @@ interface ChatEmptyStateProps {
   onSummarize: () => void
   onOpenPrompts: () => void
   onOpenKb: () => void
+  /** 预填「编译进 Wiki」引导语到输入框（配合 llm_wiki Skill + 文件工具落盘） */
+  onCompileWiki: () => void
 }
 
 interface QuickAction {
@@ -33,7 +36,7 @@ function greeting(): string {
   return '晚上好'
 }
 
-/** 新对话空状态:欢迎语 + 三个紧凑快捷启动卡片 */
+/** 新对话空状态:欢迎语 + 四个紧凑快捷启动卡片 */
 export function ChatEmptyState({
   nickname,
   username,
@@ -42,10 +45,17 @@ export function ChatEmptyState({
   onSummarize,
   onOpenPrompts,
   onOpenKb,
+  onCompileWiki,
 }: ChatEmptyStateProps) {
   const displayName =
     username?.trim().toLowerCase() === 'admin' ? '' : nickname?.trim()
   const actions: QuickAction[] = [
+    {
+      title: '编译到 Wiki',
+      description: '把素材摄取进个人 Wiki 并落盘',
+      icon: NotebookPen,
+      onClick: onCompileWiki,
+    },
     {
       title: '总结当前空间',
       description: '基于核心文档提炼要点与结论',
@@ -78,7 +88,7 @@ export function ChatEmptyState({
           : '早上好，开始今天的工作'}
       </h1>
       <p className='mt-2 text-sm text-muted-foreground'>
-        从知识库出发，开始今天的工作。
+        从个人知识出发：Wiki 整理 · 知识库回忆 · 对话表达
       </p>
       {spaceName && (
         <p className='mt-1 text-xs text-muted-foreground'>
@@ -86,7 +96,7 @@ export function ChatEmptyState({
         </p>
       )}
 
-      <div className='mt-8 grid w-full gap-2 sm:grid-cols-3'>
+      <div className='mt-8 grid w-full grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4'>
         {actions.map((action) => (
           <button
             key={action.title}

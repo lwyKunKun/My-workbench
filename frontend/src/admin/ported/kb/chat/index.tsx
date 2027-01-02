@@ -20,6 +20,10 @@ import { useKbChat } from './use-kb-chat'
 const SUMMARY_PROMPT =
   '请基于当前知识库空间的核心文档，总结主要内容和关键结论，并标注引用来源。'
 
+/** 「编译到 Wiki」卡片预填语：引导走 llm_wiki Skill 的 ingest 流程（素材粘贴在下方） */
+const WIKI_COMPILE_PROMPT =
+  '请按 llm_wiki 规程把下面的素材摄取（ingest）进我的个人 Wiki：先读 CLAUDE.md 与 wiki/index.md，给出将触及的页面计划，确认后写盘并更新目录与当日 log。\n\n【素材】\n'
+
 /**
  * 工作台主视图:进入即对话。
  * 空状态下欢迎语/快捷卡片/输入框作为一组居中;发出第一条消息后
@@ -78,9 +82,10 @@ export function WorkspaceChat() {
         ? '当前模型不支持工具调用，无法开启联网搜索'
         : undefined
   const spaces = spacesQuery.data?.rows ?? []
-  // 默认选中第一个普通空间:内部空间(闪念/思维导图)只参与检索合并,
-  // 避免主对话首次进入时落入空的内部空间
+  // 默认空间：优先「个人 Wiki」（编译库索引），其次第一个普通空间；
+  // 内部空间(闪念/思维导图)只参与检索合并，不作为默认
   const defaultSpace =
+    spaces.find((space) => space.name === '个人 Wiki' && (!space.internal || space.internal === '0')) ??
     spaces.find((space) => !space.internal || space.internal === '0') ??
     spaces[0]
   // 默认选中第一个可用空间(派生值,避免在 effect 中 setState)
@@ -270,6 +275,11 @@ export function WorkspaceChat() {
                 onSummarize={() => submit(SUMMARY_PROMPT)}
                 onOpenPrompts={() => openTool('prompt')}
                 onOpenKb={() => openTool('kb')}
+                onCompileWiki={() => {
+                  setInput(WIKI_COMPILE_PROMPT)
+                  // 等受控输入渲染后聚焦输入框，方便直接粘贴素材
+                  requestAnimationFrame(() => textareaRef.current?.focus())
+                }}
               />
             ) : (
               <div className='space-y-8'>

@@ -32,13 +32,15 @@ public class KbChatController {
     private final WebSearchTool webSearchTool;
     private final KbSkillLoaderTool skillLoaderTool;
     private final KbSkillRegistry skillRegistry;
+    private final KbWikiTool wikiTool;
     private final com.workbench.infra.m4.TaskJpa tasks;
     private final com.workbench.api.admin.AiUsageService usageService;
     private final RagProperties ragProperties;
 
     public KbChatController(KbVectorService vectors, AiChatModelResolver chatResolver,
                             WebSearchTool webSearchTool, KbSkillLoaderTool skillLoaderTool,
-                            KbSkillRegistry skillRegistry, com.workbench.infra.m4.TaskJpa tasks,
+                            KbSkillRegistry skillRegistry, KbWikiTool wikiTool,
+                            com.workbench.infra.m4.TaskJpa tasks,
                             com.workbench.api.admin.AiUsageService usageService,
                             RagProperties ragProperties) {
         this.vectors = vectors;
@@ -46,6 +48,7 @@ public class KbChatController {
         this.webSearchTool = webSearchTool;
         this.skillLoaderTool = skillLoaderTool;
         this.skillRegistry = skillRegistry;
+        this.wikiTool = wikiTool;
         this.tasks = tasks;
         this.usageService = usageService;
         this.ragProperties = ragProperties;
@@ -146,6 +149,10 @@ public class KbChatController {
         if (resolved.supportsToolCalling()) {
             system.append("\n你可以调用 add_task / list_open_tasks / complete_task 管理用户的待办任务")
                     .append("（与「待办」工作台、后台任务管理同步）。用户要记事、列待办、勾完成时优先用工具，不要只口头答应。");
+            // LLM-wiki 文件工具：配合 llm_wiki Skill 做编译/查询/整理；未配置 wiki-root 时工具会返回引导文本
+            system.append("\n你也可以调用 list_wiki / read_wiki / write_wiki / move_audit 直接操作用户的个人 Wiki")
+                    .append("（磁盘真源，限 Wiki 根目录内；raw/ 只读）。当用户要「编译进 Wiki / 整理 Wiki / 处理 Wiki 反馈」")
+                    .append("时先加载对应 Skill 再用这些工具落实修改。");
         }
         String historyBlock = historyBlock(body.history());
         String promptText = context.isEmpty()
@@ -172,6 +179,7 @@ public class KbChatController {
             }
             if (resolved.supportsToolCalling()) {
                 promptSpec.tools(new KbTaskTool(tasks, loginUserId));
+                promptSpec.tools(wikiTool);
             }
             promptSpec.stream()
                     .chatResponse()

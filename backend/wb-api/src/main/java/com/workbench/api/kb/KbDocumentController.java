@@ -122,6 +122,14 @@ public class KbDocumentController {
         return R.ok(ingest.rebuildDocument(id));
     }
 
+    /** 批量重试某空间全部 failed 文档（可从 Wiki 磁盘回读正文） */
+    @Log(title = "知识库文档批量重试", businessType = "UPDATE")
+    @PostMapping("/retry-failed")
+    public R<Map<String, Object>> retryFailed(@RequestParam Long spaceId) {
+        SecurityUtilsKb.login();
+        return R.ok(ingest.rebuildFailedInSpace(spaceId));
+    }
+
     @GetMapping("/{id:\\d+}/chunks")
     public R<List<Map<String, Object>>> chunks(@PathVariable Long id) {
         SecurityUtilsKb.login();

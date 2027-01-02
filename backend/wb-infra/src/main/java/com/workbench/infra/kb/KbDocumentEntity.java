@@ -30,6 +30,12 @@ public class KbDocumentEntity {
     /** pending / processing / completed / failed */
     @Column(name = "ingest_status", nullable = false, length = 16)
     public String ingestStatus = "pending";
+    /** 来源：wiki_sync=Wiki 主目录同步 / raw_sync=raw 原文同步 / upload=手动上传 */
+    @Column(name = "source_type", nullable = false, length = 16)
+    public String sourceType = "upload";
+    /** Wiki 相对路径（用于按路径回读重建索引） */
+    @Column(name = "source_path", length = 500)
+    public String sourcePath;
     @Column(name = "error_msg", length = 500)
     public String errorMsg;
     @Column(length = 500)

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { Folder, FileText, ArrowLeft, ExternalLink, Database, Loader2, Search } from 'lucide-react'
+import { Folder, FileText, ArrowLeft, ExternalLink, RefreshCw, Loader2, Search } from 'lucide-react'
 import { toast } from 'sonner'
 import {
   listWiki,
@@ -8,47 +8,61 @@ import {
   ingestWiki,
   type FsEntry,
 } from '@/admin/pw-api/life'
+import { listKbSpaces } from '@/admin/pw-api/kb'
 import { PageShell } from '@/admin/components/layout/page-shell'
 import { Button } from '@/admin/components/ui/button'
 import { Input } from '@/admin/components/ui/input'
+import { Badge } from '@/admin/components/ui/badge'
+import { ConfirmDialog } from '@/admin/components/confirm-dialog'
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from '@/admin/components/ui/table'
 
 const ROOT_LABEL = 'wiki-kb'
-const SUBDIRS: { key: 'wiki' | 'raw' | 'kb'; label: string; desc: string }[] = [
-  { key: 'wiki', label: '编译产物 wiki/', desc: '已整理的概念与方法论页' },
-  { key: 'raw', label: '原始 raw/', desc: '采集的原始素材' },
-  { key: 'kb', label: '全部 kb/', desc: '整个知识目录' },
-]
 
 /**
- * 个人 Wiki：浏览 llmwiki 绑定的知识目录 + 一键把 wiki/raw 入库到固定知识库空间
- * 「个人 Wiki」，之后工作台问答即可检索（RAG）。
+ * 个人 Wiki（编译库）：浏览 Obsidian Wiki 真源目录 + 同步到检索索引。
+ * 默认只同步知识树（main：排除 raw/log/audit/outputs）；raw 原文为高级操作需二次确认。
+ * 磁盘是真源，知识库空间「个人 Wiki」只是检索索引。
  */
 export function WikiPage() {
   const [dir, setDir] = useState('')
   const [keyword, setKeyword] = useState('')
+  const [rawConfirmOpen, setRawConfirmOpen] = useState(false)
 
   const { data, isLoading } = useQuery({
     queryKey: ['wikiFiles', dir],
     queryFn: () => listWiki(dir),
   })
 
-  const ingestMutation = useMutation({
-    mutationFn: (subdir: 'wiki' | 'raw' | 'kb') => ingestWiki(subdir),
-    onSuccess: (res) => {
-      if (res.failed > 0) {
-        toast.warning(
-          `入库完成：成功 ${res.ingested}，跳过 ${res.skipped}，失败 ${res.failed}` +
-            (res.errors.length ? `；首个失败：${res.errors[0]}` : '')
-        )
-      } else {
-        toast.success(
-          `已入库到知识库空间「个人 Wiki」：成功 ${res.ingested}，跳过 ${res.skipped}`
-        )
-      }
-    },
+  // 「个人 Wiki」空间的同步摘要（remark: syncedAt=...;subdir=...;ingested=...;skipped=...;failed=...）
+  const spacesQuery = useQuery({
+    queryKey: ['kbSpacesForWiki'],
+    queryFn: () => listKbSpaces({ pageNum: 1, pageSize: 50 }),
+    staleTime: 10_000,
+  })
+  const wikiSpace = (spacesQuery.data?.rows ?? []).find((s) => s.name === '个人 Wiki')
+  const syncInfo = useMemo(() => parseSyncRemark(wikiSpace?.remark), [wikiSpace?.remark])
+
+  const onSynced = (res: { ingested: number; skipped: number; failed: number; errors: string[] }, label: string) => {
+    if (res.failed > 0) {
+      toast.warning(
+        `同步完成：新增 ${res.ingested}，跳过 ${res.skipped}，失败 ${res.failed}` +
+          (res.errors.length ? `；首个失败：${res.errors[0]}` : '')
+      )
+    } else {
+      toast.success(`已同步到检索索引（${label}）：新增 ${res.ingested}，跳过 ${res.skipped}`)
+    }
+    void spacesQuery.refetch()
+  }
+
+  const mainSync = useMutation({
+    mutationFn: () => ingestWiki('main'),
+    onSuccess: (res) => onSynced(res, '知识树'),
+  })
+  const rawSync = useMutation({
+    mutationFn: () => ingestWiki('raw'),
+    onSuccess: (res) => onSynced(res, 'raw 原文'),
   })
 
   const entries = useMemo(() => {
@@ -88,8 +102,8 @@ export function WikiPage() {
 
   return (
     <PageShell
-      title='个人 Wiki'
-      description='浏览知识目录；入库后可在工作台问答中直接检索（知识库空间「个人 Wiki」）'
+      title='个人 Wiki（编译库）'
+      description='Obsidian 知识真源：在这里浏览与整理；同步后可在工作台对话中检索（检索库空间「个人 Wiki」）'
       actions={
         <div className='flex items-center gap-2'>
           <div className='relative'>
@@ -101,27 +115,58 @@ export function WikiPage() {
               className='w-52 pl-8'
             />
           </div>
-          {SUBDIRS.map((s) => (
-            <Button
-              key={s.key}
-              variant='outline'
-              size='sm'
-              disabled={ingestMutation.isPending}
-              title={s.desc}
-              onClick={() => ingestMutation.mutate(s.key)}
-            >
-              {ingestMutation.isPending ? (
-                <Loader2 className='size-4 animate-spin' />
-              ) : (
-                <Database className='size-4' />
-              )}
-              入库{s.label}
-            </Button>
-          ))}
+          <Button
+            size='sm'
+            disabled={mainSync.isPending}
+            title='把整个知识树（排除 raw/log/audit/outputs）同步到检索索引'
+            onClick={() => mainSync.mutate()}
+          >
+            {mainSync.isPending ? (
+              <Loader2 className='size-4 animate-spin' />
+            ) : (
+              <RefreshCw className='size-4' />
+            )}
+            同步到检索索引
+          </Button>
+          <Button
+            variant='outline'
+            size='sm'
+            disabled={rawSync.isPending}
+            title='原文噪声高、默认不参与检索；确需引用原文时使用'
+            onClick={() => setRawConfirmOpen(true)}
+          >
+            同步 raw 原文…
+          </Button>
         </div>
       }
     >
       <div className='flex flex-1 flex-col gap-3'>
+        {/* 同步状态条 */}
+        <div className='flex flex-wrap items-center gap-2 rounded-lg border bg-muted/20 px-3 py-2 text-xs text-muted-foreground'>
+          {syncInfo ? (
+            <>
+              <span>
+                上次同步：
+                <span className='font-medium text-foreground'>{fmtTime(Number(syncInfo.syncedAt) * 1000 || Date.parse(syncInfo.syncedAt))}</span>
+              </span>
+              <span className='text-muted-foreground/50'>·</span>
+              <span>新增 <span className='font-medium text-emerald-600 dark:text-emerald-400'>{syncInfo.ingested}</span></span>
+              <span>跳过 <span className='font-medium'>{syncInfo.skipped}</span></span>
+              <span>
+                失败 <span className={Number(syncInfo.failed) > 0 ? 'font-medium text-destructive' : 'font-medium'}>{syncInfo.failed}</span>
+              </span>
+              <Badge variant='outline' className='ml-1'>
+                范围：{syncInfo.subdir === 'raw' ? 'raw 原文' : syncInfo.subdir === 'main' ? '知识树' : syncInfo.subdir}
+              </Badge>
+            </>
+          ) : (
+            <span>尚未同步过。点击右上角「同步到检索索引」后，对话即可检索 Wiki 内容。</span>
+          )}
+          <span className='ml-auto'>
+            磁盘为真源 · 索引在知识库空间「个人 Wiki」
+          </span>
+        </div>
+
         <div className='flex items-center gap-1 text-sm text-muted-foreground'>
           {dir && (
             <Button
@@ -209,11 +254,35 @@ export function WikiPage() {
           </Table>
         </div>
         <p className='text-xs text-muted-foreground'>
-          共 {filtered.length} 项 · 入库按内容哈希幂等（同内容只保留一份）；摄取进度可在「知识库 → 文档管理」查看
+          共 {filtered.length} 项 · 同步按内容哈希幂等（内容不变自动跳过）；摄取状态可在「知识库（检索库）→ 文档」查看
         </p>
       </div>
+
+      <ConfirmDialog
+        open={rawConfirmOpen}
+        onOpenChange={setRawConfirmOpen}
+        title='同步 raw 原文？'
+        desc='raw/ 是原始素材，篇幅长、与 wiki 编译页语义重叠，默认不参与检索以避免召回噪声。确需「按原文引用/考证」时再同步，同步后会打上 raw 来源标记。'
+        confirmText='仍要同步 raw'
+        isLoading={rawSync.isPending}
+        handleConfirm={() => {
+          setRawConfirmOpen(false)
+          rawSync.mutate()
+        }}
+      />
     </PageShell>
   )
+}
+
+/** 解析空间 remark 里的同步摘要（syncedAt=...;subdir=...;ingested=N;skipped=N;failed=N） */
+function parseSyncRemark(remark?: string): Record<string, string> | null {
+  if (!remark || !remark.includes('syncedAt=')) return null
+  const out: Record<string, string> = {}
+  for (const part of remark.split(';')) {
+    const i = part.indexOf('=')
+    if (i > 0) out[part.slice(0, i).trim()] = part.slice(i + 1).trim()
+  }
+  return out.syncedAt ? out : null
 }
 
 function fmtSize(bytes: number): string {
@@ -224,7 +293,7 @@ function fmtSize(bytes: number): string {
 }
 
 function fmtTime(ts: number): string {
-  if (!ts) return '—'
+  if (!ts || Number.isNaN(ts)) return '—'
   const d = new Date(ts)
   const pad = (n: number) => String(n).padStart(2, '0')
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
