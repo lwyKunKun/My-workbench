@@ -1,7 +1,8 @@
 import { useState } from 'react'
-import { Bot, Copy, ListTodo, Loader2, RotateCcw, Zap } from 'lucide-react'
+import { Bot, Copy, ListTodo, Loader2, NotebookPen, RotateCcw, Zap } from 'lucide-react'
 import { toast } from 'sonner'
 import { addFlashNote } from '@/admin/pw-api/flash'
+import { wikiDraft } from '@/admin/pw-api/life'
 import { addTask } from '@/admin/pw-api/task'
 import { stripMarkdownTitle } from '@/admin/pw-lib/markdown-title'
 import { Button } from '@/admin/components/ui/button'
@@ -26,6 +27,7 @@ export function ChatMessage({
 }: ChatMessageProps) {
   const [savingFlash, setSavingFlash] = useState(false)
   const [savingTask, setSavingTask] = useState(false)
+  const [savingWiki, setSavingWiki] = useState(false)
 
   if (message.role === 'user') {
     return (
@@ -64,6 +66,21 @@ export function ChatMessage({
       // 失败原因由请求拦截器统一提示
     } finally {
       setSavingFlash(false)
+    }
+  }
+
+  /** P2 知识飞轮:沉淀为 Wiki 草稿(outputs/queries,是否 promote 由用户在 Obsidian 决定) */
+  const handleSaveWiki = async () => {
+    if (savingWiki) return
+    setSavingWiki(true)
+    try {
+      const title = stripMarkdownTitle(message.content).slice(0, 40)
+      const res = await wikiDraft({ content: message.content, title })
+      toast.success(`已沉淀为 Wiki 草稿:outputs/queries/${res.path.split('/').pop()}，可在个人 Wiki 页或 Obsidian 查看`)
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : '沉淀失败')
+    } finally {
+      setSavingWiki(false)
     }
   }
 
@@ -160,6 +177,18 @@ export function ChatMessage({
           >
             <ListTodo className='size-3.5' />
             {savingTask ? '保存中…' : '存为待办'}
+          </Button>
+          <Button
+            type='button'
+            variant='ghost'
+            size='sm'
+            disabled={savingWiki}
+            onClick={() => void handleSaveWiki()}
+            className='h-7 gap-1 rounded-md px-2 text-[11px] font-normal text-muted-foreground hover:bg-accent hover:text-accent-foreground'
+            title='写入个人 Wiki 的 outputs/queries/ 草稿区'
+          >
+            <NotebookPen className='size-3.5' />
+            {savingWiki ? '沉淀中…' : '沉淀 Wiki'}
           </Button>
           {canRegenerate && (
             <Button

@@ -31,14 +31,17 @@ public class LifeWorkspaceController {
 
     private final KbIngestService ingest;
     private final com.workbench.infra.kb.KbDocumentJpa documents;
+    private final com.workbench.infra.m4.FlashNoteJpa flashNotes;
     private final KbSpaceJpa spaces;
     private final String wikiRootConfig;
 
     public LifeWorkspaceController(KbIngestService ingest, com.workbench.infra.kb.KbDocumentJpa documents,
+                                   com.workbench.infra.m4.FlashNoteJpa flashNotes,
                                    KbSpaceJpa spaces,
                                    @Value("${workbench.wiki-root:}") String wikiRootConfig) {
         this.ingest = ingest;
         this.documents = documents;
+        this.flashNotes = flashNotes;
         this.spaces = spaces;
         this.wikiRootConfig = wikiRootConfig == null ? "" : wikiRootConfig.trim();
     }
@@ -263,6 +266,115 @@ public class LifeWorkspaceController {
         out.put("costMs", System.currentTimeMillis() - start);
         out.put("cases", cases);
         return R.ok(out);
+    }
+
+    /**
+     * P2 对话沉淀草稿：把对话回答写入 outputs/queries/YYYY-MM-DD-<slug>.md。
+     * outputs 不参与同步索引；是否 promote 进 wiki/ 由用户在 Obsidian 决定。
+     */
+    @PostMapping("/wiki/draft")
+    public R<Map<String, Object>> wikiDraft(@RequestBody(required = false) Map<String, Object> body) {
+        var loginUser = SecurityUtils.getLoginUser();
+        String content = body == null || body.get("content") == null ? ""
+                : String.valueOf(body.get("content"));
+        String title = body == null || body.get("title") == null ? ""
+                : String.valueOf(body.get("title")).trim();
+        if (content.isBlank()) throw new ServiceException("内容不能为空");
+        Path root = wikiRoot();
+        Path dir = root.resolve("outputs").resolve("queries");
+        try {
+            Files.createDirectories(dir);
+        } catch (IOException e) {
+            throw new ServiceException("创建目录失败：" + e.getMessage());
+        }
+        String slug = slugOf(title.isBlank() ? content : title);
+        String date = java.time.LocalDate.now().toString();
+        Path file = uniqueFile(dir, date + "-" + slug + ".md");
+        String header = "# " + (title.isBlank() ? firstLine(content) : title) + "\n\n"
+                + "> 沉淀自工作台对话 · " + java.time.LocalDateTime.now()
+                        .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm")) + "\n\n";
+        try {
+            Files.writeString(file, header + content.strip() + "\n", java.nio.charset.StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new ServiceException("写入草稿失败：" + e.getMessage());
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("path", root.relativize(file).toString());
+        out.put("chars", content.length());
+        return R.ok(out);
+    }
+
+    /**
+     * P2 闪念提升：把闪念/笔记原文落进 raw/notes/YYYYMMDD-<slug>.md（原始素材区）。
+     * raw 只读约定针对 AI；用户主动提升属人工写入。后续可对话编译进 wiki/ 或在 Obsidian 处理。
+     */
+    @PostMapping("/wiki/promote-flash")
+    public R<Map<String, Object>> wikiPromoteFlash(@RequestBody(required = false) Map<String, Object> body) {
+        SecurityUtils.getLoginUser();
+        if (body == null || body.get("flashId") == null) throw new ServiceException("flashId 必填");
+        long flashId;
+        try {
+            flashId = Long.parseLong(String.valueOf(body.get("flashId")));
+        } catch (NumberFormatException e) {
+            throw new ServiceException("flashId 不合法");
+        }
+        var note = flashNotes.findById(flashId).orElseThrow(() -> new ServiceException("闪念不存在"));
+        Path root = wikiRoot();
+        Path dir = root.resolve("raw").resolve("notes");
+        try {
+            Files.createDirectories(dir);
+        } catch (IOException e) {
+            throw new ServiceException("创建目录失败：" + e.getMessage());
+        }
+        String slug = slugOf(note.title == null || note.title.isBlank() ? note.content : note.title);
+        String date = java.time.LocalDate.now().format(java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd"));
+        Path file = uniqueFile(dir, date + "-" + slug + ".md");
+        StringBuilder sb = new StringBuilder();
+        if (note.title != null && !note.title.isBlank()) sb.append("# ").append(note.title.strip()).append("\n\n");
+        sb.append("> 提升自闪念/笔记 #").append(note.id)
+                .append(" · ").append(java.time.LocalDateTime.now()
+                        .format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))).append("\n\n");
+        sb.append(note.content == null ? "" : note.content.strip()).append("\n");
+        try {
+            Files.writeString(file, sb.toString(), java.nio.charset.StandardCharsets.UTF_8);
+        } catch (IOException e) {
+            throw new ServiceException("写入失败：" + e.getMessage());
+        }
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("path", root.relativize(file).toString());
+        out.put("flashId", note.id);
+        return R.ok(out);
+    }
+
+    /** slug：中文保留，去路径非法字符，限 24 字 */
+    private static String slugOf(String text) {
+        String base = text.strip().replaceAll("(?m)^#{1,6}\\s*", "").split("\\n")[0];
+        String slug = base.replaceAll("[\\\\/:*?\"<>|\\s#`。，,！!？?；;：:、（）()【】「」『』]", "-").replaceAll("-{2,}", "-");
+        slug = slug.replaceAll("^-+|-+$", "");
+        if (slug.isBlank()) slug = "untitled";
+        return slug.length() > 24 ? slug.substring(0, 24) : slug;
+    }
+
+    private static String firstLine(String text) {
+        String line = text.strip().split("\\n")[0].replaceAll("(?m)^#{1,6}\\s*", "").strip();
+        return line.length() > 40 ? line.substring(0, 40) : line;
+    }
+
+    /** 同名文件自动加序号 -2、-3…（永不覆盖已有草稿） */
+    private static Path uniqueFile(Path dir, String fileName) {
+        Path f = dir.resolve(fileName);
+        if (!Files.exists(f)) return f;
+        String name = fileName;
+        String ext = "";
+        int dot = fileName.lastIndexOf('.');
+        if (dot > 0) {
+            name = fileName.substring(0, dot);
+            ext = fileName.substring(dot);
+        }
+        for (int i = 2; ; i++) {
+            Path candidate = dir.resolve(name + "-" + i + ext);
+            if (!Files.exists(candidate)) return candidate;
+        }
     }
 
     /** main 同步时排除的辅助目录名（raw 原文 / 日志 / 反馈 / 问答沉淀） */

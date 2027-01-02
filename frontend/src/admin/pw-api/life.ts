@@ -102,6 +102,24 @@ export function wikiEval() {
   })
 }
 
+/** P2 对话沉淀草稿：写入 outputs/queries/YYYY-MM-DD-<slug>.md */
+export function wikiDraft(data: { content: string; title?: string }) {
+  return request<{ path: string; chars: number }>({
+    url: '/life/wiki/draft',
+    method: 'post',
+    data,
+  })
+}
+
+/** P2 闪念提升：闪念原文落进 raw/notes/YYYYMMDD-<slug>.md */
+export function wikiPromoteFlash(flashId: number) {
+  return request<{ path: string; flashId: number }>({
+    url: '/life/wiki/promote-flash',
+    method: 'post',
+    data: { flashId },
+  })
+}
+
 export function ingestWiki(subdir: 'main' | 'wiki' | 'raw' | 'kb') {
   return request<WikiIngestResult>({
     url: '/life/wiki/ingest',

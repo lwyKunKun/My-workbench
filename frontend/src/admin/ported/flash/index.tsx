@@ -6,6 +6,7 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { toast } from 'sonner'
+import { wikiPromoteFlash } from '@/admin/pw-api/life'
 import {
   addFlashNote,
   convertFlashNote,
@@ -69,6 +70,7 @@ export function FlashNotesPage({
   const [editTarget, setEditTarget] = useState<FlashNote | null>(null)
   const [noteTarget, setNoteTarget] = useState<FlashNote | null>(null)
   const [deleteTarget, setDeleteTarget] = useState<FlashNote | null>(null)
+  const [promoteTarget, setPromoteTarget] = useState<FlashNote | null>(null)
   const [selecting, setSelecting] = useState(false)
   const [selectedIds, setSelectedIds] = useState<number[]>([])
   const [mergeOpen, setMergeOpen] = useState(false)
@@ -249,6 +251,13 @@ export function FlashNotesPage({
       invalidate()
     },
   })
+  const promoteWikiMutation = useMutation({
+    mutationFn: (id: number) => wikiPromoteFlash(id),
+    onSuccess: (res) => {
+      toast.success(`已提升到 Wiki:raw/notes/${res.path.split('/').pop()}，可对话编译或在 Obsidian 处理`)
+      invalidate()
+    },
+  })
   const resyncMutation = useMutation({
     mutationFn: resyncFlashNote,
     onSuccess: () => {
@@ -411,6 +420,7 @@ export function FlashNotesPage({
               onResync={(note) => resyncMutation.mutate(note.id as number)}
               onOpenNote={openNote}
               onOrganize={setOrganizeTarget}
+              onPromoteWiki={setPromoteTarget}
             />
           </div>
 
@@ -516,6 +526,19 @@ export function FlashNotesPage({
           }
         }}
         onSaved={invalidate}
+      />
+
+      <ConfirmDialog
+        open={promoteTarget !== null}
+        onOpenChange={(open) => !open && setPromoteTarget(null)}
+        title='提升到 Wiki'
+        desc={`把这条${promoteTarget && String(promoteTarget.noteType) === 'NOTE' ? '笔记' : '闪念'}原文写入个人 Wiki 的 raw/notes/ 素材区？写入后可对话编译进 wiki，或在 Obsidian 处理。`}
+        confirmText='提升'
+        isLoading={promoteWikiMutation.isPending}
+        handleConfirm={() => {
+          if (promoteTarget?.id != null) promoteWikiMutation.mutate(promoteTarget.id)
+          setPromoteTarget(null)
+        }}
       />
 
       <ConfirmDialog

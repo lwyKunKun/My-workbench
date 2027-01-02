@@ -16,6 +16,7 @@ interface FlashListProps {
   onResync: (note: FlashNote) => void
   onOpenNote: (note: FlashNote) => void
   onOrganize: (note: FlashNote) => void
+  onPromoteWiki: (note: FlashNote) => void
 }
 
 /** 双栏瀑布流(columns-1 md:columns-2,卡片内部 break-inside-avoid) */
@@ -33,6 +34,7 @@ export function FlashList({
   onResync,
   onOpenNote,
   onOrganize,
+  onPromoteWiki,
 }: FlashListProps) {
   if (loading) {
     return (
@@ -75,6 +77,7 @@ export function FlashList({
           onResync={onResync}
           onOpenNote={onOpenNote}
           onOrganize={onOrganize}
+              onPromoteWiki={onPromoteWiki}
         />
       ))}
     </div>

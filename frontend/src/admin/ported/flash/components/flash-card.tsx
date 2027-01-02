@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  NotebookPen,
   ChevronDown,
   ChevronUp,
   Copy,
@@ -49,6 +50,7 @@ interface FlashCardProps {
   onResync: (note: FlashNote) => void
   onOpenNote: (note: FlashNote) => void
   onOrganize: (note: FlashNote) => void
+  onPromoteWiki: (note: FlashNote) => void
 }
 
 /** 瀑布流单卡片:等宽时间戳 / 折叠正文 / 类型徽章 + 标签胶囊 + RAG 状态点 */
@@ -65,6 +67,7 @@ export function FlashCard({
   onResync,
   onOpenNote,
   onOrganize,
+  onPromoteWiki,
 }: FlashCardProps) {
   const [overflowing, setOverflowing] = useState(false)
   const [expanded, setExpanded] = useState(false)
@@ -158,6 +161,10 @@ export function FlashCard({
                   AI 整理
                 </DropdownMenuItem>
               )}
+              <DropdownMenuItem onClick={() => onPromoteWiki(note)}>
+                <NotebookPen />
+                提升到 Wiki
+              </DropdownMenuItem>
               {note.noteType !== 'NOTE' && (
                 <DropdownMenuItem onClick={() => onConvert(note)}>
                   <FileText />
