@@ -91,6 +91,8 @@ const nodeFormSchema = z.object({
   highlighted: z.boolean(),
   noteMode: z.enum(['INLINE', 'LINK']),
   linkedNoteId: z.string().regex(/^\d*$/, '关联笔记 id 须为数字'),
+  /** 弱关联个人 Wiki 相对路径，可空 */
+  wikiPath: z.string().max(500, 'Wiki 路径过长'),
 }).superRefine((values, ctx) => {
   if (
     values.noteMode === 'LINK' &&
@@ -117,6 +119,7 @@ const emptyFormValues: NodeFormValues = {
   highlighted: false,
   noteMode: 'INLINE',
   linkedNoteId: '',
+  wikiPath: '',
 }
 
 function nodeToFormValues(node: KnowledgeNode): NodeFormValues {
@@ -131,6 +134,7 @@ function nodeToFormValues(node: KnowledgeNode): NodeFormValues {
     highlighted: Boolean(node.highlighted),
     noteMode: node.noteMode ?? 'INLINE',
     linkedNoteId: node.linkedNoteId != null ? String(node.linkedNoteId) : '',
+    wikiPath: node.wikiPath ?? '',
   }
 }
 
@@ -276,6 +280,7 @@ export function NodeDetailSheet({
           values.noteMode === 'LINK'
             ? parseLinkedNoteId(values.linkedNoteId)
             : null,
+        wikiPath: values.wikiPath.trim() || null,
         sortOrder:
           values.sortOrder.trim() === ''
             ? undefined
@@ -374,6 +379,15 @@ export function NodeDetailSheet({
     const url = edit
       ? `/notes?note=${noteId}&edit=1`
       : `/notes?note=${noteId}`
+    window.open(url, '_blank', 'noopener,noreferrer')
+  }
+
+  /** 弱关联 Wiki：跳转个人 Wiki 深链浏览（path=目录 file=文件名） */
+  const openWikiPath = (wikiPath: string) => {
+    const segments = wikiPath.replace(/^\/+/, '').split('/')
+    const file = segments.pop() ?? ''
+    const dir = segments.join('/')
+    const url = `/knowledge/wiki?path=${encodeURIComponent(dir)}&file=${encodeURIComponent(file)}`
     window.open(url, '_blank', 'noopener,noreferrer')
   }
 
@@ -515,6 +529,21 @@ export function NodeDetailSheet({
                     关联笔记
                   </Badge>
                 )}
+                {initialNode.wikiPath && (
+                  <Badge
+                    variant='outline'
+                    className={cn(
+                      'gap-1 rounded-full text-[11px] font-normal',
+                      initialNode.wikiPathExists === false
+                        ? 'border-rose-500/20 text-rose-700 dark:text-rose-400'
+                        : 'text-sky-700 dark:text-sky-400'
+                    )}
+                  >
+                    <FileText className='size-3' />
+                    Wiki
+                    {initialNode.wikiPathExists === false ? ' · 失效' : ''}
+                  </Badge>
+                )}
                 {isMain && initialNode.highlighted && (
                   <Badge
                     variant='outline'
@@ -545,6 +574,37 @@ export function NodeDetailSheet({
                       {tag}
                     </Badge>
                   ))}
+                </div>
+              )}
+
+              {initialNode.wikiPath && (
+                <div className='mt-4 rounded-xl border border-sky-500/15 bg-sky-500/5 p-3'>
+                  <div className='flex items-start gap-2'>
+                    <FileText className='mt-0.5 size-4 shrink-0 text-sky-600 dark:text-sky-400' />
+                    <div className='min-w-0 flex-1'>
+                      <p className='text-xs font-medium text-sky-800 dark:text-sky-300'>
+                        弱关联个人 Wiki
+                        {initialNode.wikiPathExists === false && (
+                          <span className='ms-1 text-rose-600 dark:text-rose-400'>
+                            （文件不存在或已移动）
+                          </span>
+                        )}
+                      </p>
+                      <p className='mt-0.5 truncate font-mono text-[11px] text-muted-foreground'>
+                        {initialNode.wikiPath}
+                      </p>
+                    </div>
+                    <Button
+                      type='button'
+                      variant='outline'
+                      size='sm'
+                      className='h-7 shrink-0 gap-1 px-2 text-xs'
+                      onClick={() => openWikiPath(initialNode.wikiPath!)}
+                    >
+                      <ExternalLink className='size-3.5' />
+                      打开
+                    </Button>
+                  </div>
                 </div>
               )}
 
@@ -793,6 +853,42 @@ export function NodeDetailSheet({
                       </FormControl>
                       <FormDescription>
                         最多 12 个标签，详情抽屉中展示为标签胶囊。
+                      </FormDescription>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+
+                <FormField
+                  control={form.control}
+                  name='wikiPath'
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>弱关联个人 Wiki（可选）</FormLabel>
+                      <div className='flex gap-2'>
+                        <FormControl>
+                          <Input
+                            maxLength={500}
+                            placeholder='如 index.md 或 personal-growth/concepts/选择必含代价.md'
+                            className='font-mono text-xs'
+                            {...field}
+                          />
+                        </FormControl>
+                        {field.value.trim() && (
+                          <Button
+                            type='button'
+                            variant='outline'
+                            size='sm'
+                            className='h-9 shrink-0 gap-1 px-2 text-xs'
+                            onClick={() => openWikiPath(field.value.trim())}
+                          >
+                            <ExternalLink className='size-3.5' />
+                            打开
+                          </Button>
+                        )}
+                      </div>
+                      <FormDescription>
+                        仅存路径引用，不合并存储。图谱是结构表达，Wiki 仍是知识真源。清空即解除关联。
                       </FormDescription>
                       <FormMessage />
                     </FormItem>

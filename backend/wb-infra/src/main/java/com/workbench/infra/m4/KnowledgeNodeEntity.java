@@ -39,6 +39,9 @@ public class KnowledgeNodeEntity {
     /** 关联笔记 id（仅 LINK 模式有效） */
     @Column(name = "linked_note_id")
     public Long linkedNoteId;
+    /** 弱关联个人 Wiki 相对路径（磁盘真源；与笔记 LINK 模式正交） */
+    @Column(name = "wiki_path", length = 500)
+    public String wikiPath;
     @Column(length = 500)
     public String remark;
     @Column(name = "create_by", length = 64)

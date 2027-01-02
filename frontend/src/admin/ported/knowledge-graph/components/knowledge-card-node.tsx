@@ -1,5 +1,5 @@
 import { Handle, Position, type NodeProps } from '@xyflow/react'
-import { ChevronDown, ChevronUp, Link2, Unlink } from 'lucide-react'
+import { ChevronDown, ChevronUp, FileText, Link2, Unlink } from 'lucide-react'
 import {
   BRANCH_HEIGHT,
   BRANCH_WIDTH,
@@ -74,6 +74,35 @@ function LinkedNoteBadge({
   )
 }
 
+/** 弱关联 Wiki 徽标（路径引用，非合并存储） */
+function WikiPathBadge({
+  missing,
+  path,
+}: {
+  missing?: boolean
+  path?: string | null
+}) {
+  return (
+    <span
+      title={
+        missing
+          ? `Wiki 路径失效：${path ?? ''}`
+          : path
+            ? `弱关联 Wiki：${path}`
+            : '弱关联 Wiki'
+      }
+      aria-label={missing ? 'Wiki 路径失效' : '弱关联 Wiki'}
+      className={
+        missing
+          ? 'inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-rose-200 bg-rose-50 text-rose-400'
+          : 'inline-flex size-5 shrink-0 items-center justify-center rounded-full border border-sky-200 bg-sky-50 text-sky-500'
+      }
+    >
+      <FileText className='size-3' strokeWidth={1.75} />
+    </span>
+  )
+}
+
 /**
  * 主轴阶段节点与侧边分支节点共用的自定义卡片:
  * - 纯白圆角卡片、极浅边框、柔和投影,无渐变;
@@ -84,6 +113,9 @@ export function KnowledgeCardNode({ data }: NodeProps<KnowledgeFlowNode>) {
   const linked = data.node?.noteMode === 'LINK'
   const linkedMissing = linked && data.node?.linkedNoteExists === false
   const linkedTitle = data.node?.linkedNoteTitle
+  const wikiLinked = Boolean(data.node?.wikiPath)
+  const wikiMissing = wikiLinked && data.node?.wikiPathExists === false
+  const wikiPath = data.node?.wikiPath
 
   if (data.kind === 'branch') {
     return (
@@ -96,9 +128,14 @@ export function KnowledgeCardNode({ data }: NodeProps<KnowledgeFlowNode>) {
             <span className='truncate text-[10px] leading-4 font-medium tracking-[0.14em] text-zinc-400 uppercase'>
               {data.category || '分支'}
             </span>
-            {linked && (
-              <LinkedNoteBadge missing={linkedMissing} title={linkedTitle} />
-            )}
+            <span className='flex shrink-0 items-center gap-0.5'>
+              {wikiLinked && (
+                <WikiPathBadge missing={wikiMissing} path={wikiPath} />
+              )}
+              {linked && (
+                <LinkedNoteBadge missing={linkedMissing} title={linkedTitle} />
+              )}
+            </span>
           </div>
           <h4 className='mt-1 truncate text-[15px] leading-5 font-semibold tracking-tight text-zinc-900'>
             {data.title}
@@ -164,9 +201,14 @@ export function KnowledgeCardNode({ data }: NodeProps<KnowledgeFlowNode>) {
           <h3 className='min-w-0 flex-1 truncate text-base leading-6 font-semibold tracking-tight text-zinc-900'>
             {data.title}
           </h3>
-          {linked && (
-            <LinkedNoteBadge missing={linkedMissing} title={linkedTitle} />
-          )}
+          <span className='flex shrink-0 items-center gap-0.5'>
+            {wikiLinked && (
+              <WikiPathBadge missing={wikiMissing} path={wikiPath} />
+            )}
+            {linked && (
+              <LinkedNoteBadge missing={linkedMissing} title={linkedTitle} />
+            )}
+          </span>
         </div>
         <p className='mt-2 line-clamp-2 text-[13px] leading-5 text-zinc-500'>
           {data.summary}

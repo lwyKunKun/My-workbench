@@ -11,10 +11,13 @@ import com.workbench.infra.m4.KnowledgeGraphJpa;
 import com.workbench.infra.m4.KnowledgeNodeEntity;
 import com.workbench.infra.m4.KnowledgeNodeJpa;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -23,6 +26,7 @@ import java.util.Map;
 /**
  * 知识图谱：MAIN 根节点 + BRANCH 邻接树（移植 personal-work /graphs）。
  * graph_plan 一期为单轮 AI 生成草案（朋友的多轮澄清会话后续升级）。
+ * 节点可弱关联个人 Wiki 路径（wiki_path），不与笔记 LINK 模式合并。
  */
 @Service
 public class KnowledgeGraphService {
@@ -32,15 +36,18 @@ public class KnowledgeGraphService {
     private final FlashNoteJpa flashNotes;
     private final AiChatModelResolver chatResolver;
     private final AiUsageService usageService;
+    private final String wikiRootConfig;
 
     public KnowledgeGraphService(KnowledgeGraphJpa graphs, KnowledgeNodeJpa nodes,
                                  FlashNoteJpa flashNotes, AiChatModelResolver chatResolver,
-                                 AiUsageService usageService) {
+                                 AiUsageService usageService,
+                                 @Value("${workbench.wiki-root:}") String wikiRootConfig) {
         this.graphs = graphs;
         this.nodes = nodes;
         this.flashNotes = flashNotes;
         this.chatResolver = chatResolver;
         this.usageService = usageService;
+        this.wikiRootConfig = wikiRootConfig == null ? "" : wikiRootConfig.trim();
     }
 
     public List<Map<String, Object>> list() {
@@ -121,6 +128,8 @@ public class KnowledgeGraphService {
             m.put("highlighted", n.highlighted == null ? "0" : n.highlighted);
             m.put("noteMode", StringUtils.hasText(n.noteMode) ? n.noteMode : "INLINE");
             m.put("linkedNoteId", n.linkedNoteId);
+            m.put("wikiPath", StringUtils.hasText(n.wikiPath) ? n.wikiPath : null);
+            m.put("wikiPathExists", StringUtils.hasText(n.wikiPath) && wikiFileExists(n.wikiPath));
             m.put("remark", n.remark);
             m.put("createTime", n.createTime);
             m.put("updateTime", n.updateTime);
@@ -136,6 +145,28 @@ public class KnowledgeGraphService {
             out.add(m);
         }
         return out;
+    }
+
+    /** 相对 Wiki 根路径是否存在（越界/未配置均视为不存在） */
+    private boolean wikiFileExists(String relative) {
+        Path root = wikiRootOrNull();
+        if (root == null || !StringUtils.hasText(relative)) return false;
+        try {
+            String rel = relative.trim().replace('\\', '/');
+            while (rel.startsWith("/")) rel = rel.substring(1);
+            Path file = root.resolve(rel).normalize();
+            return file.startsWith(root) && Files.isRegularFile(file);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private Path wikiRootOrNull() {
+        if (!StringUtils.hasText(wikiRootConfig)) return null;
+        String pr = wikiRootConfig;
+        if (pr.startsWith("~")) pr = System.getProperty("user.home") + pr.substring(1);
+        Path root = Path.of(pr).normalize();
+        return Files.isDirectory(root) ? root : null;
     }
 
     @Transactional
@@ -248,6 +279,20 @@ public class KnowledgeGraphService {
             if (!flashNotes.existsById(db.linkedNoteId)) throw new ServiceException("关联的笔记不存在或已被删除");
         } else {
             db.linkedNoteId = null;
+        }
+
+        // 弱关联 Wiki：与笔记模式正交；空串/null 清除
+        if (body.containsKey("wikiPath")) {
+            Object wp = body.get("wikiPath");
+            if (wp == null || !StringUtils.hasText(String.valueOf(wp))) {
+                db.wikiPath = null;
+            } else {
+                String rel = String.valueOf(wp).trim().replace('\\', '/');
+                while (rel.startsWith("/")) rel = rel.substring(1);
+                if (rel.contains("..")) throw new ServiceException("Wiki 路径不能包含 ..");
+                if (rel.length() > 500) throw new ServiceException("Wiki 路径过长");
+                db.wikiPath = rel;
+            }
         }
     }
 

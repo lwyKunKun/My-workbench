@@ -45,6 +45,10 @@ export interface KnowledgeNode {
   linkedNoteExists?: boolean
   /** 关联笔记最新标题 */
   linkedNoteTitle?: string | null
+  /** 弱关联个人 Wiki 相对路径（磁盘真源） */
+  wikiPath?: string | null
+  /** Wiki 路径对应文件是否仍存在 */
+  wikiPathExists?: boolean
 }
 
 export interface KnowledgeGraphDetail {
@@ -70,6 +74,8 @@ export interface KnowledgeNodeCreatePayload {
   highlighted?: boolean
   noteMode?: KnowledgeNodeNoteMode
   linkedNoteId?: number | null
+  /** 弱关联 Wiki 相对路径，空串清除 */
+  wikiPath?: string | null
 }
 
 export type KnowledgeNodeUpdatePayload = Omit<
